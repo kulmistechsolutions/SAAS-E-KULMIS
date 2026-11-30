@@ -16,7 +16,15 @@ export const CERT_W = 297;
 export const CERT_H = 210;
 
 /** The four frames a certificate can sit in. */
-export type CertificateDesign = "CLASSIC" | "MODERN" | "ROYAL" | "HERITAGE";
+export type CertificateDesign =
+  | "CLASSIC"
+  | "MODERN"
+  | "ROYAL"
+  | "HERITAGE"
+  | "EMERALD"
+  | "NOIR"
+  | "RIBBON"
+  | "AZURE";
 
 export const CERTIFICATE_DESIGNS: {
   id: CertificateDesign;
@@ -28,7 +36,100 @@ export const CERTIFICATE_DESIGNS: {
   { id: "MODERN", name: "Modern", hint: "Clean white with bold colour bands", accent: "#4f46e5" },
   { id: "ROYAL", name: "Royal Navy", hint: "Deep navy frame, gold trim", accent: "#c9a227" },
   { id: "HERITAGE", name: "Heritage", hint: "Geometric border, green and gold", accent: "#047857" },
+  { id: "EMERALD", name: "Emerald Leaves", hint: "Green waves in the corners, gold line", accent: "#059669" },
+  { id: "NOIR", name: "Black & Gold", hint: "Black border, gold frame, luxury", accent: "#d4af37" },
+  { id: "RIBBON", name: "Ribbon & Medal", hint: "Red sash with a gold medal", accent: "#b91c1c" },
+  { id: "AZURE", name: "Azure Geometric", hint: "Blue triangles, crisp and modern", accent: "#0369a1" },
 ];
+
+/**
+ * The kinds of certificate a school hands out. Each starts with its own
+ * wording and a frame that suits it; the school can change both, and each
+ * kind keeps its own saved design.
+ */
+export type CertificateType =
+  | "GRADUATION"
+  | "HONOR"
+  | "BEST_STUDENT"
+  | "BEST_TEACHER"
+  | "APPRECIATION"
+  | "EXCELLENCE"
+  | "PARTICIPATION"
+  | "ATTENDANCE"
+  | "QURAN"
+  | "CUSTOM";
+
+export const CERTIFICATE_TYPES: {
+  id: CertificateType;
+  name: string;
+  so: string;
+  /** Who it is for: students, teachers & staff, or either. */
+  audience: "student" | "staff" | "any";
+  design: CertificateDesign;
+  title: string;
+  subtitle: string;
+  body: string;
+}[] = [
+  {
+    id: "GRADUATION", name: "Graduation", so: "Shahaadada qalin-jabinta", audience: "student", design: "CLASSIC",
+    title: "Certificate of Graduation", subtitle: "This certificate is proudly presented to",
+    body: "for successfully completing {class} at {school} in the academic year {year}, having fulfilled all the requirements set by the school.",
+  },
+  {
+    id: "HONOR", name: "Certificate of Honor", so: "Shahaado sharaf", audience: "any", design: "ROYAL",
+    title: "Certificate of Honor", subtitle: "This certificate of honor is awarded to",
+    body: "in recognition of outstanding conduct, dedication and the honor brought to {school} during the academic year {year}.",
+  },
+  {
+    id: "BEST_STUDENT", name: "Best Student Award", so: "Ardayga ugu wanaagsan", audience: "student", design: "RIBBON",
+    title: "Best Student Award", subtitle: "Proudly presented to",
+    body: "for being the best student of {class} at {school} in the academic year {year}, with excellent results and exemplary character. {grade}",
+  },
+  {
+    id: "BEST_TEACHER", name: "Best Teacher Award", so: "Abaal-marinta macallinka ugu wanaagsan", audience: "staff", design: "NOIR",
+    title: "Best Teacher Award", subtitle: "This award is proudly presented to",
+    body: "in recognition of exceptional teaching, dedication to students and outstanding service to {school} during the academic year {year}.",
+  },
+  {
+    id: "APPRECIATION", name: "Certificate of Appreciation", so: "Shahaado mahadnaq", audience: "any", design: "EMERALD",
+    title: "Certificate of Appreciation", subtitle: "With sincere thanks, presented to",
+    body: "in appreciation of valuable contribution, hard work and commitment to {school} during the academic year {year}.",
+  },
+  {
+    id: "EXCELLENCE", name: "Academic Excellence", so: "Heer sare oo waxbarasho", audience: "student", design: "AZURE",
+    title: "Certificate of Excellence", subtitle: "Awarded with distinction to",
+    body: "for academic excellence in {class} at {school} in the academic year {year}. {grade}",
+  },
+  {
+    id: "PARTICIPATION", name: "Participation", so: "Ka-qaybgal", audience: "any", design: "MODERN",
+    title: "Certificate of Participation", subtitle: "This certifies that",
+    body: "took an active part in the activities of {school} during the academic year {year}.",
+  },
+  {
+    id: "ATTENDANCE", name: "Perfect Attendance", so: "Imaansho buuxda", audience: "student", design: "EMERALD",
+    title: "Perfect Attendance Award", subtitle: "Presented to",
+    body: "for perfect attendance and punctuality in {class} at {school} throughout the academic year {year}.",
+  },
+  {
+    id: "QURAN", name: "Qur'an Completion", so: "Dhammaystirka Qur'aanka", audience: "student", design: "HERITAGE",
+    title: "Certificate of Qur'an Completion", subtitle: "With gratitude to Allah, this is awarded to",
+    body: "for completing the memorisation / recitation of the Holy Qur'an at {school} in the academic year {year}. {grade}",
+  },
+  {
+    id: "CUSTOM", name: "Custom Certificate", so: "Shahaado gaar ah", audience: "any", design: "CLASSIC",
+    title: "Certificate", subtitle: "This certificate is presented to",
+    body: "Write your own text here — {name}, {class}, {school}, {year} and {date} are filled in for each person.",
+  },
+];
+
+export function certificateType(id: string) {
+  return CERTIFICATE_TYPES.find((t) => t.id === id) ?? CERTIFICATE_TYPES[0]!;
+}
+
+/** Where each kind's design is saved; graduation keeps the original key. */
+export function certificateKey(type: CertificateType): string {
+  return type === "GRADUATION" ? "CERTIFICATE" : `CERTIFICATE_${type}`;
+}
 
 /**
  * The fields a certificate offers, mapped onto the card engine's keys so the
@@ -144,7 +245,7 @@ export function defaultLayout(design: CertificateDesign, accent: string): CardDe
     id: newElementId(p.type),
     ...p,
   });
-  const dark = design === "ROYAL" ? "#0f1d3d" : "#1f2937";
+  const dark = design === "ROYAL" ? "#0f1d3d" : design === "NOIR" ? "#1c1917" : "#1f2937";
   return {
     width: CERT_W,
     height: CERT_H,
@@ -168,15 +269,19 @@ export function defaultLayout(design: CertificateDesign, accent: string): CardDe
   };
 }
 
-export function defaultSettings(design: CertificateDesign = "CLASSIC"): CertificateSettings {
+export function defaultSettings(
+  design?: CertificateDesign,
+  type: CertificateType = "GRADUATION",
+): CertificateSettings {
+  const kind = certificateType(type);
+  design = design ?? kind.design;
   const accent = CERTIFICATE_DESIGNS.find((d) => d.id === design)!.accent;
   return {
     design,
     accent: "",
-    title: "Certificate of Graduation",
-    subtitle: "This certificate is proudly presented to",
-    body:
-      "for successfully completing {class} at {school} in the academic year {year}, having fulfilled all the requirements set by the school.",
+    title: kind.title,
+    subtitle: kind.subtitle,
+    body: kind.body,
     numberPrefix: "CERT",
     layout: defaultLayout(design, accent),
   };
@@ -280,6 +385,50 @@ export function frameHtml(design: CertificateDesign, accent: string): string {
         ].map((p) =>
           box(`${p};width:14mm;height:14mm;border:0.8mm solid #d4af37;background:#ffffff;transform:rotate(45deg)`),
         ),
+      ].join("");
+    case "EMERALD":
+      return [
+        box(`inset:0;background:#fbfdf9`),
+        box(`width:110mm;height:110mm;border-radius:50%;background:${A};opacity:.9;top:-80mm;left:-70mm`),
+        box(`width:70mm;height:70mm;border-radius:50%;background:${A};opacity:.45;top:-48mm;left:-30mm`),
+        box(`width:110mm;height:110mm;border-radius:50%;background:${A};opacity:.9;bottom:-80mm;right:-70mm`),
+        box(`width:70mm;height:70mm;border-radius:50%;background:${A};opacity:.45;bottom:-48mm;right:-30mm`),
+        box(`inset:10mm;border:0.8mm solid #d4af37;border-radius:3mm`),
+        box(`inset:13mm;border:0.3mm solid #d4af37;border-radius:2mm`),
+      ].join("");
+    case "NOIR":
+      return [
+        box(`inset:0;background:#111111`),
+        box(`inset:7mm;background:#fffdf7;border:1.4mm solid ${A}`),
+        box(`inset:11mm;border:0.4mm solid ${A}`),
+        box(`top:7mm;left:50%;width:70mm;margin-left:-35mm;height:3mm;background:${A}`),
+        box(`bottom:7mm;left:50%;width:70mm;margin-left:-35mm;height:3mm;background:${A}`),
+        ...[
+          "top:3mm;left:3mm",
+          "top:3mm;right:3mm",
+          "bottom:3mm;left:3mm",
+          "bottom:3mm;right:3mm",
+        ].map((p) => box(`${p};width:9mm;height:9mm;border:0.8mm solid ${A};transform:rotate(45deg);background:#111`)),
+      ].join("");
+    case "RIBBON":
+      return [
+        box(`inset:0;background:#fffaf5`),
+        box(`inset:8mm;border:1mm solid #e5d3b3`),
+        box(`width:20mm;height:80mm;background:${A};top:-10mm;left:31mm;transform:rotate(45deg);opacity:.95`),
+        box(`width:5mm;height:80mm;background:#d4af37;top:-10mm;left:52mm;transform:rotate(45deg)`),
+        box(`width:34mm;height:34mm;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#d4af37 55%,#a16207);top:16mm;left:22mm;box-shadow:0 0 0 1.5mm #fff,0 0 0 2.2mm #d4af37`),
+        box(`width:8mm;height:18mm;background:${A};top:46mm;left:28mm;transform:skewY(12deg)`),
+        box(`width:8mm;height:18mm;background:${A};top:46mm;left:42mm;transform:skewY(-12deg)`),
+      ].join("");
+    case "AZURE":
+      return [
+        box(`inset:0;background:#ffffff`),
+        box(`width:0;height:0;top:0;left:0;border-top:50mm solid ${A};border-right:80mm solid transparent`),
+        box(`width:0;height:0;top:0;left:0;border-top:30mm solid #38bdf8;border-right:50mm solid transparent;opacity:.85`),
+        box(`width:0;height:0;top:0;right:0;border-top:50mm solid ${A};border-left:80mm solid transparent`),
+        box(`width:0;height:0;top:0;right:0;border-top:30mm solid #38bdf8;border-left:50mm solid transparent;opacity:.85`),
+        box(`left:0;right:0;bottom:0;height:4mm;background:linear-gradient(90deg,${A},#38bdf8,${A})`),
+        box(`inset:9mm;border:0.5mm solid #cbd5e1`),
       ].join("");
     case "CLASSIC":
     default:
