@@ -217,6 +217,7 @@ const core = {
     additionalIncome: "Additional Income",
     categories: "Categories",
     createExam: "Create Exam",
+    manageExams: "Manage Exams",
     enterMarks: "Enter Marks",
     importMarks: "Import Marks",
     monitoring: "Monitoring",

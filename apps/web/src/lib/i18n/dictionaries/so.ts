@@ -216,6 +216,7 @@ const curated: PartialDictionary = {
     additionalIncome: "Dakhli Dheeraad ah",
     categories: "Noocyada",
     createExam: "Abuur Imtixaan",
+    manageExams: "Maamulka Imtixaannada",
     enterMarks: "Geli Dhibcaha",
     importMarks: "Soo geli Dhibcaha",
     monitoring: "Kormeerka",

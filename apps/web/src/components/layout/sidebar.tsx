@@ -165,6 +165,7 @@ const EXPENSE_CHILDREN: NavChild[] = [
 const EXAM_CHILDREN: NavChild[] = [
   { label: "nav.dashboard", href: "/examinations" },
   { label: "nav.createExam", href: "/examinations/create" },
+  { label: "nav.manageExams", href: "/examinations/manage" },
   { label: "nav.enterMarks", href: "/examinations/marks" },
   { label: "nav.importMarks", href: "/examinations/marks-import" },
   { label: "nav.monitoring", href: "/examinations/monitoring" },

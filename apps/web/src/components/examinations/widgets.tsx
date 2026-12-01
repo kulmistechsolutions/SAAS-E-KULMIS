@@ -12,6 +12,7 @@ import {
   Clock,
   FileText,
   Home,
+  ListChecks,
   Lock,
   Monitor,
   PenLine,
@@ -103,6 +104,7 @@ export function MonitoringTable({ rows }: { rows: MonitoringRow[] }) {
 const NAV: { label: TranslationKey | string; href: string; icon: LucideIcon }[] = [
   { label: "Overview", href: "/examinations", icon: Home },
   { label: "examinationsWidgets.createExam", href: "/examinations/create", icon: Plus },
+  { label: "examinationsWidgets.manageExams", href: "/examinations/manage", icon: ListChecks },
   { label: "examinationsWidgets.enterMarks", href: "/examinations/marks", icon: PenLine },
   { label: "examinationsWidgets.examGroups", href: "/examinations/groups", icon: Users },
   { label: "Timetable & Rooms", href: "/examinations/timetable", icon: CalendarClock },

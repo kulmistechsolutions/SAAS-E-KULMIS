@@ -211,6 +211,7 @@ const curated: PartialDictionary = {
     additionalIncome: "دخل إضافي",
     categories: "الفئات",
     createExam: "إنشاء امتحان",
+    manageExams: "إدارة الامتحانات",
     enterMarks: "إدخال الدرجات",
     importMarks: "استيراد الدرجات",
     monitoring: "المتابعة",
