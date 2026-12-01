@@ -410,7 +410,7 @@ function Picker({
       </button>
       {open && (
         <span
-          className="absolute z-30 mt-1 flex min-w-36 flex-col rounded-lg border bg-popover p-1 shadow-lg"
+          className="absolute z-30 mt-1 flex min-w-36 flex-col rounded-lg border bg-card text-card-foreground p-1 shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
           {items.map((it) => (

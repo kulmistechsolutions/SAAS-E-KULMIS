@@ -56,7 +56,7 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
       {open && (
         <div
           role="listbox"
-          className="absolute end-0 z-50 mt-1 min-w-40 overflow-hidden rounded-lg border bg-popover p-1 shadow-lg"
+          className="absolute end-0 z-50 mt-1 min-w-40 overflow-hidden rounded-lg border bg-card text-card-foreground p-1 shadow-lg"
         >
           {LANGUAGES.map((l) => (
             <button

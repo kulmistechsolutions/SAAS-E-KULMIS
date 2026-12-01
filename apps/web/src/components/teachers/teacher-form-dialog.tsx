@@ -69,7 +69,7 @@ function ShiftMultiSelect({
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
       {open && (
-        <div className="absolute z-10 mt-1 w-full rounded-lg border bg-popover p-1.5 shadow-md">
+        <div className="absolute z-50 mt-1 w-full rounded-lg border bg-card text-card-foreground p-1.5 shadow-xl">
           {options.length === 0 ? (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">
               {t("teachersTeacherFormDialog.noShiftsSetUp")}
