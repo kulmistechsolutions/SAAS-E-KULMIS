@@ -139,6 +139,7 @@ const ACTION_RULES: { method?: string; test: RegExp; action: string }[] = [
     action: "YEAR_BILLING_SET_UP",
   },
   { method: "POST", test: /\/fees\/charge$/, action: "FEE_CHARGED" },
+  { method: "POST", test: /\/fees\/student-month$/, action: "STUDENT_MONTH_BILLED" },
   { method: "POST", test: /\/fees\/extra\/[^/]+\/apply$/, action: "EXTRA_FEE_APPLIED" },
   { method: "POST", test: /\/fees\/extra$/, action: "EXTRA_FEE_CREATED" },
   { method: "POST", test: /\/fees\/adjustments$/, action: "FEE_ADJUSTED" },

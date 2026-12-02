@@ -80,7 +80,7 @@ import { PromotionTypeBadge } from "@/components/promotions/badges";
 import { dateTime } from "@/lib/promotions/format";
 import { apiStudentCasesForStudent } from "@/lib/student-cases/api";
 import { apiResetStudentPortalPassword } from "@/lib/students/api";
-import { ApiError } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import type { StudentOwnCase } from "@/lib/student-cases/types";
 import type { StudentStatus, StudentWithParent } from "@/lib/students/types";
 import { studentClassLabel } from "@/lib/students/types";
@@ -816,6 +816,35 @@ function FeesTab({ student }: { student: StudentWithParent }) {
   const [reversingPayment, setReversingPayment] = useState<FeePayment | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<AdjustTarget | null>(null);
   const [changingFee, setChangingFee] = useState(false);
+  // Bill this one student for a month: one they missed, or one voided by mistake.
+  const [billMonthOpen, setBillMonthOpen] = useState(false);
+  const [billMonth, setBillMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [billing, setBilling] = useState(false);
+  async function billStudentMonth(key: string) {
+    const [y, m] = key.split("-").map(Number);
+    if (!y || !m) return;
+    setBilling(true);
+    try {
+      const res = await api<{ result: "created" | "reactivated"; amount: number }>("/fees/student-month", {
+        method: "POST",
+        body: { studentId: student.id, year: y, month: m },
+      });
+      toast(
+        `${monthLabel(key)} ${res.result === "reactivated" ? "re-activated" : "billed"} — ${feeMoney(res.amount)}.`,
+        "success",
+      );
+      setBillMonthOpen(false);
+      loadLedger();
+      loadPosition();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Could not bill the month.", "error");
+    } finally {
+      setBilling(false);
+    }
+  }
   // The engine's own view of this student, which the invoice is rendered
   // from — so a printed invoice and the screen behind it cannot disagree.
   const [position, setPosition] = useState<StudentPosition | null>(null);
@@ -892,7 +921,37 @@ function FeesTab({ student }: { student: StudentWithParent }) {
         >
           {tr("feesAdjust.changeFeeTitle")}
         </Button>
+        <Button className="h-9" onClick={() => setBillMonthOpen(true)}>
+          Bill a month
+        </Button>
       </div>
+
+      <Dialog
+        open={billMonthOpen}
+        onClose={() => setBillMonthOpen(false)}
+        title="Bill a month for this student"
+        description="For a month this student was missed (joined after the setup) or one marked Inactive by mistake. Only this student is charged, at their monthly fee."
+        className="max-w-md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setBillMonthOpen(false)}>Cancel</Button>
+            <Button disabled={billing || !billMonth} onClick={() => void billStudentMonth(billMonth)}>
+              {billing ? "Billing…" : "Bill this month"}
+            </Button>
+          </>
+        }
+      >
+        <label className="mb-1.5 block text-sm font-medium">Month</label>
+        <input
+          type="month"
+          value={billMonth}
+          onChange={(e) => setBillMonth(e.target.value)}
+          className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Monthly fee: <b>{feeMoney(ledger?.student.monthlyFee ?? student.monthlyFee)}</b>
+        </p>
+      </Dialog>
 
       <FeeChangeDialog
         open={changingFee}
@@ -1002,6 +1061,17 @@ function FeesTab({ student }: { student: StudentWithParent }) {
                       <FeeStatusBadge status={r.status} />
                     </td>
                     <td className="px-4 py-2.5 text-end">
+                      {r.status === "INACTIVE" && (!r.kind || r.kind === "MONTHLY") && r.paidAmount === 0 && (
+                        <button
+                          type="button"
+                          disabled={billing}
+                          className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                          title="Bill this month for the student"
+                          onClick={() => void billStudentMonth(monthKey(r.year, r.month))}
+                        >
+                          Activate
+                        </button>
+                      )}
                       {r.status !== "PAID" && r.status !== "INACTIVE" && (
                         <button
                           type="button"

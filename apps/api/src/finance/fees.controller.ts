@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   BadRequestException,
   Body,
@@ -62,6 +63,21 @@ export class FeesController {
     const parsed = chargeMonthSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.fees.chargeMonth(me.schoolId, parsed.data);
+  }
+
+  /** Bill one student for one month (a missed or wrongly voided month). */
+  @RequirePermission("fees.create")
+  @Post("student-month")
+  billStudentMonth(@CurrentUser() me: AuthUser, @Body() body: unknown) {
+    const parsed = z
+      .object({
+        studentId: z.string().min(1),
+        year: z.number().int().min(2000).max(2100),
+        month: z.number().int().min(1).max(12),
+      })
+      .safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.fees.billStudentMonth(me.schoolId, parsed.data);
   }
 
   /** Monthly fee setup — turn billing on for a month, all or chosen classes. */

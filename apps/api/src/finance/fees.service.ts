@@ -80,6 +80,31 @@ function notYetBillable(
   return year * 100 + month < y * 100 + m;
 }
 
+/**
+ * A month that was voided and never paid, brought back when the school bills
+ * that month on purpose.
+ *
+ * Paying ahead raises next month's charge; reversing that payment voids it
+ * (INACTIVE) so a family is not shown a debt for a month nobody billed. But
+ * when the school then set the month up, the voided row counted as "already
+ * charged" and was skipped — so that one student sat at Inactive while the
+ * whole class owed the month. HANUUNIYE's STD0149 was one of 21 such months
+ * across five schools. Running the setup is the school saying "bill this
+ * month", so a voided, unpaid row is billed again at the student's fee.
+ */
+async function reviveVoidedMonth(
+  tx: { feeCharge: { update(args: unknown): Promise<unknown> } },
+  existing: { id: string; status: string; paidAmount: number },
+  amount: number,
+): Promise<boolean> {
+  if (existing.status !== "INACTIVE" || existing.paidAmount > 0) return false;
+  await tx.feeCharge.update({
+    where: { id: existing.id },
+    data: { amount, status: amount === 0 ? "PAID" : "UNPAID" },
+  });
+  return true;
+}
+
 @Injectable()
 export class FeesService {
   constructor(
@@ -203,10 +228,11 @@ export class FeesService {
             month: dto.month,
             kind: "MONTHLY",
           },
-          select: { id: true },
+          select: { id: true, status: true, paidAmount: true },
         });
         if (existing) {
-          skipped++;
+          if (await reviveVoidedMonth(tx, existing, dto.amount ?? s.monthlyFee)) charged++;
+          else skipped++;
           continue;
         }
         const amount = dto.amount ?? s.monthlyFee;
@@ -236,6 +262,57 @@ export class FeesService {
    * charges the students already enrolled. This is the deliberate act that
    * starts monthly billing — nothing bills before it.
    */
+  /**
+   * Bill one student for one month — the desk's answer when a single child
+   * was missed (joined after the setup ran) or a month of theirs was voided
+   * by mistake. Creates the month at their fee, or brings back a voided one;
+   * a month they already owe or have paid is left alone and says so.
+   */
+  async billStudentMonth(schoolId: string, dto: { studentId: string; year: number; month: number }) {
+    const config = await this.schoolConfig(schoolId);
+    if (config.billingMode === "ACADEMIC_YEAR") {
+      throw new BadRequestException(
+        "This school bills by academic year; set the month up from Academic Year billing.",
+      );
+    }
+    return this.prisma.forTenant(schoolId, async (tx) => {
+      const student = await tx.student.findFirst({
+        where: { id: dto.studentId },
+        select: { id: true, monthlyFee: true, feeWaived: true, status: true },
+      });
+      if (!student) throw new NotFoundException("Student not found");
+      if (student.feeWaived) {
+        throw new BadRequestException("This student's fee is waived; turn the waiver off to bill a month.");
+      }
+      const existing = await tx.feeCharge.findFirst({
+        where: { studentId: student.id, year: dto.year, month: dto.month, kind: "MONTHLY" },
+        select: { id: true, status: true, paidAmount: true },
+      });
+      if (existing) {
+        if (await reviveVoidedMonth(tx as never, existing, student.monthlyFee)) {
+          return { result: "reactivated" as const, amount: student.monthlyFee };
+        }
+        throw new BadRequestException(
+          existing.status === "INACTIVE"
+            ? "That month holds money already and cannot be re-billed from here."
+            : "This student is already billed for that month.",
+        );
+      }
+      const amount = student.monthlyFee;
+      await tx.feeCharge.create({
+        data: {
+          schoolId,
+          studentId: student.id,
+          year: dto.year,
+          month: dto.month,
+          amount,
+          status: amount === 0 ? "PAID" : "UNPAID",
+        },
+      });
+      return { result: "created" as const, amount };
+    });
+  }
+
   async setupMonth(schoolId: string, dto: SetupMonthInput) {
     const config = await this.schoolConfig(schoolId);
     if (config.billingMode === "ACADEMIC_YEAR") {
@@ -319,10 +396,11 @@ export class FeesService {
                 month: dto.month,
                 kind: "MONTHLY",
               },
-              select: { id: true },
+              select: { id: true, status: true, paidAmount: true },
             });
             if (existing) {
-              skipped++;
+              if (await reviveVoidedMonth(tx, existing, dto.amount ?? s.monthlyFee)) charged++;
+              else skipped++;
               continue;
             }
             const amount = dto.amount ?? s.monthlyFee;
