@@ -427,8 +427,19 @@ export async function apiGetSettings(): Promise<SettingsState> {
   return mapApiSchoolToSettings(row);
 }
 
+/**
+ * One branding request at a time: the login page and the settings store both
+ * ask on first paint, and over a slow line each extra round trip is felt.
+ */
+let brandingInFlight: { at: number; p: Promise<ApiBranding> } | null = null;
 export async function apiGetBranding(): Promise<ApiBranding> {
-  return api<ApiBranding>("/settings/branding", { auth: false });
+  if (brandingInFlight && Date.now() - brandingInFlight.at < 5000) return brandingInFlight.p;
+  const p = api<ApiBranding>("/settings/branding", { auth: false });
+  brandingInFlight = { at: Date.now(), p };
+  p.catch(() => {
+    brandingInFlight = null;
+  });
+  return p;
 }
 
 export async function apiUploadSchoolLogo(

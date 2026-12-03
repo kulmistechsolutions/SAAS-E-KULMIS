@@ -40,7 +40,7 @@ const STATUSES = [
   "SENT",
   "DELIVERED",
   "FAILED",
-  "REJECTED",
+  "CANCELLED",
 ] as const;
 
 function statusTone(status: string): string {

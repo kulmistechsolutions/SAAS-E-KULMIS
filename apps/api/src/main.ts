@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import compression from "compression";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
@@ -85,6 +86,10 @@ async function bootstrap() {
   // Security headers. The API serves JSON and a few images, never HTML, so the
   // HTML-oriented CSP is off; the rest (nosniff, frameguard, HSTS, referrer
   // policy) all apply.
+  // Gzip the JSON: a class list or a fee ledger shrinks to a fraction, which
+  // matters far more over a phone connection than any server-side tweak.
+  app.use(compression({ threshold: 1024 }));
+
   app.use(
     helmet({
       contentSecurityPolicy: false,
@@ -101,6 +106,11 @@ async function bootstrap() {
     origin: buildCorsOrigin(),
     credentials: true,
     exposedHeaders: ["Content-Disposition"],
+    // Every call carries Authorization and x-tenant-subdomain, so the browser
+    // asks permission (an OPTIONS round trip) before each one. Letting it
+    // remember the answer for two hours (Chrome's ceiling) halves the round
+    // trips of a page — on a slow line, the difference users feel.
+    maxAge: 7200,
   });
 
   // Behind Traefik: trust the proxy so req.ip is the real client address, which

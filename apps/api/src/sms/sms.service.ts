@@ -1,3 +1,4 @@
+import { SmsCategory, SmsDeliveryStatus } from "@prisma/client";
 import {
   BadRequestException,
   ForbiddenException,
@@ -1624,10 +1625,19 @@ export class SmsService {
       createdAt.lte = to;
     }
 
+    // An unknown filter (an old bookmark, "REJECTED") is no filter, not a 500.
+    const status =
+      opts.status && (Object.values(SmsDeliveryStatus) as string[]).includes(opts.status)
+        ? opts.status
+        : undefined;
+    const category =
+      opts.category && (Object.values(SmsCategory) as string[]).includes(opts.category)
+        ? opts.category
+        : undefined;
     const where = {
       schoolId,
-      status: opts.status as never,
-      category: opts.category as never,
+      status: status as never,
+      category: category as never,
       ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),
       OR: opts.q
         ? [
@@ -1657,6 +1667,10 @@ export class SmsService {
    *  credit/transaction ledger untouched — this is a log of what was
    *  attempted, not the financial record of what was charged. */
   async clearMessages(schoolId: string, status?: string) {
+    // A filter that matches nothing must never widen into "delete everything".
+    if (status && !(Object.values(SmsDeliveryStatus) as string[]).includes(status)) {
+      throw new BadRequestException(`Unknown SMS status "${status}"`);
+    }
     const result = await this.prisma.forTenant(schoolId, (tx) =>
       tx.smsMessage.deleteMany({
         where: {
