@@ -1432,7 +1432,6 @@ export class ExaminationsService {
       rowHeight: 18,
       fitOnePage: true,
       minRowHeight: 11,
-      bannerMaxRatio: 0.14,
       portrait: opts.portrait ?? subjects.length <= 6,
     });
     const safe = `${exam.name}-${exam.class.name}-${exam.section?.name ?? "All"}`

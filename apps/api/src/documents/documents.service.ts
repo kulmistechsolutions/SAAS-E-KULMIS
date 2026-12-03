@@ -136,7 +136,9 @@ export class DocumentsService {
               openImage(b: Buffer): { width: number; height: number };
             }).openImage(opts.bannerBuffer);
             const MM = 72 / 25.4;
-            const maxH = PAGE_H * (opts.bannerMaxRatio ?? 0.22);
+            // "Fit width" means edge to edge: the letterhead spans the page at its own
+            // proportions. Only a freakishly tall picture is held back.
+            const maxH = PAGE_H * (opts.bannerMaxRatio ?? 0.35);
             const wanted =
               opts.bannerHeightMm && opts.bannerHeightMm > 0
                 ? opts.bannerHeightMm * MM
