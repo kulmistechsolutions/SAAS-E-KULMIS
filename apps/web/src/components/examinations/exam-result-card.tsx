@@ -4,12 +4,13 @@
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { Printer } from "lucide-react";
+import { Eye, Printer } from "lucide-react";
+import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { gradeFromAverage } from "@/lib/examinations/format";
-import { printExamResultCard } from "@/lib/examinations/print";
+import { examResultCardHtml, printExamResultCard } from "@/lib/examinations/print";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 
 /** One subject line on the card. */
@@ -111,6 +112,8 @@ export function ExamResultCard({ data }: { data: ExamResultCardData }) {
   const branding = useSchoolBranding();
   const [qr, setQr] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
+  /** The card as it will print, shown before printing. */
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
 
   const scanUrl = useMemo(
     () => publicResultUrl(data.studentCode),
@@ -422,15 +425,32 @@ export function ExamResultCard({ data }: { data: ExamResultCardData }) {
           <p className="text-xs text-muted-foreground">
             {branding.name} {t("examinationsExamResultCard.officialExaminationResult")}
           </p>
-          <Button
-            variant="outline"
-            onClick={handlePrint}
-            className="h-9 px-3 text-sm"
-          >
-            <Printer className="me-1.5 h-4 w-4" />
-            {t("examinationsExamResultCard.print")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setPreviewHtml(examResultCardHtml(data, qr))}
+              className="h-9 px-3 text-sm"
+            >
+              <Eye className="me-1.5 h-4 w-4" />
+              Preview
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handlePrint}
+              className="h-9 px-3 text-sm"
+            >
+              <Printer className="me-1.5 h-4 w-4" />
+              {t("examinationsExamResultCard.print")}
+            </Button>
+          </div>
         </div>
+        <DocumentPreviewDialog
+          open={!!previewHtml}
+          title="Result card preview"
+          description={`${data.studentName} · ${data.examName}`}
+          html={previewHtml}
+          onClose={() => setPreviewHtml(null)}
+        />
     </div>
   );
 }

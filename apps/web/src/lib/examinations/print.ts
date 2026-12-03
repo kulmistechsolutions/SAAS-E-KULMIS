@@ -38,20 +38,40 @@ export function printExamResultCard(
   data: ExamResultCardData,
   qrDataUrl: string | null,
 ) {
-  const school = schoolBranding();
   const w = window.open("", "_blank", "width=900,height=1000");
   if (!w) return;
+  w.document.write(examResultCardHtml(data, qrDataUrl));
+  w.document.close();
+  w.focus();
+  // Images (logo, banner, photo) must load before the print dialog snapshots
+  // the page; whichever comes first prints, once.
+  let printed = false;
+  const go = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      w.print();
+    } catch {
+      /* window closed */
+    }
+  };
+  w.onload = go;
+  setTimeout(go, 1200);
+}
 
+/**
+ * The result card as one complete HTML document, in the school's chosen
+ * design — what is previewed is exactly what gets printed.
+ */
+export function examResultCardHtml(
+  data: ExamResultCardData,
+  qrDataUrl: string | null,
+): string {
+  const school = schoolBranding();
   // The school's chosen design, when it has chosen the branded one. Everything
   // below is the original card and stays exactly as it was.
   const premium = resultCardDocumentHtml(data, qrDataUrl);
-  if (premium) {
-    w.document.write(premium);
-    w.document.close();
-    w.focus();
-    w.print();
-    return;
-  }
+  if (premium) return premium;
 
   const logo = school.logoUrl
     ? `<img src="${school.logoUrl}" alt="" class="logo-img"/>`
@@ -130,7 +150,7 @@ export function printExamResultCard(
     ? `<img src="${qrDataUrl}" alt="QR" class="qr-img"/>`
     : "";
 
-  w.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(data.studentName)} — Exam Result</title>
+  return `<!DOCTYPE html><html><head><title>${escapeHtml(data.studentName)} — Exam Result</title>
   <style>
     @page { size: A4; margin: 16mm; }
     * { box-sizing: border-box; }
@@ -205,9 +225,7 @@ export function printExamResultCard(
     </div>
     <div class="foot">${escapeHtml(school.name)} · Official examination result</div>
   </div>
-  <script>window.onload = function(){ window.print(); }</script>
-  </body></html>`);
-  w.document.close();
+  </body></html>`;
 }
 
 export function exportMarksTemplate(

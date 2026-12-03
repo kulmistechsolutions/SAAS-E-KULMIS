@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Download,
+  Eye,
   FileText,
   Lock,
   Pencil,
@@ -45,6 +46,7 @@ import {
 import { toast } from "@/lib/toast";
 import { ExportMenu } from "@/components/export/export-menu";
 import { useSchoolBranding } from "@/lib/settings/use-school-branding";
+import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 import { exportTable, type ExportFormat } from "@/lib/export/table-export";
 
 type SortKey = "name" | "total" | "average" | "grade";
@@ -425,12 +427,39 @@ function ClassResultsContent() {
     window.print();
   }
 
-  async function downloadExport(kind: "pdf" | "xlsx") {
+  /** The results sheet PDF as it will download, shown first. */
+  const [sheetPreview, setSheetPreview] = useState<{ url: string; blob: Blob; filename: string } | null>(null);
+  useEffect(() => {
+    return () => {
+      if (sheetPreview) URL.revokeObjectURL(sheetPreview.url);
+    };
+  }, [sheetPreview]);
+
+  async function previewSheet() {
     if (!examId) return;
     setExportBusy(true);
     try {
-      const { blob, filename } = isCombined
-        ? await (kind === "pdf"
+      const { blob, filename } = await fetchExport("pdf");
+      setSheetPreview({ url: URL.createObjectURL(blob), blob, filename });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Preview failed", "error");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  function saveBlob(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function fetchExport(kind: "pdf" | "xlsx") {
+    return isCombined
+        ? (kind === "pdf"
             ? apiDownloadClassResultsCombinedPdf({
                 classId,
                 examGroupId: combinedGroupId,
@@ -441,7 +470,7 @@ function ClassResultsContent() {
                 examGroupId: combinedGroupId,
                 sectionId: sectionId || undefined,
               }))
-        : await (kind === "pdf"
+        : (kind === "pdf"
             ? apiDownloadClassResultsPdf({
                 classId,
                 examId,
@@ -458,12 +487,14 @@ function ClassResultsContent() {
                 sortBy,
                 sortDir,
               }));
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+  }
+
+  async function downloadExport(kind: "pdf" | "xlsx") {
+    if (!examId) return;
+    setExportBusy(true);
+    try {
+      const { blob, filename } = await fetchExport(kind);
+      saveBlob(blob, filename);
       toast(`${kind === "pdf" ? "PDF" : "Excel"} downloaded`, "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Export failed", "error");
@@ -707,6 +738,15 @@ function ClassResultsContent() {
               disabled={exportBusy || !examId || !data}
               onPick={(f) => void exportResults(f)}
             />
+            <Button
+              variant="outline"
+              className="h-9"
+              disabled={exportBusy || !examId || !data}
+              onClick={() => void previewSheet()}
+            >
+              <Eye className="me-2 h-4 w-4" />
+              Preview
+            </Button>
             <Button variant="outline" className="h-9" onClick={handlePrint}>
               <Printer className="me-2 h-4 w-4" />
               {t("examinationsResults.print")}
@@ -851,6 +891,19 @@ function ClassResultsContent() {
       >
         {cardData ? <ExamResultCard data={cardData} /> : null}
       </Dialog>
+
+      <DocumentPreviewDialog
+        open={!!sheetPreview}
+        title="Results sheet preview"
+        description={sheetPreview?.filename}
+        src={sheetPreview?.url}
+        onClose={() => setSheetPreview(null)}
+        onDownload={() => {
+          if (!sheetPreview) return;
+          saveBlob(sheetPreview.blob, sheetPreview.filename);
+          toast("PDF downloaded", "success");
+        }}
+      />
     </div>
   );
 }
