@@ -192,7 +192,8 @@ export function examResultCardHtml(
     .qr-img { width: 120px; height: 120px; }
     .side .code { margin: 8px 0 0; font-size: 9px; color: #64748b; word-break: break-all; }
     ${BANNER_CSS}
-    .ek-banner { margin: 0; padding: 14px 18px 0; }
+    .ek-banner { margin: 0; padding: 0; }
+    .ek-banner img.fit { width: 100%; height: auto; }
     .banner-kicker { margin: 10px 24px 0; padding-bottom: 8px; border-bottom: 3px solid ${school.primaryColor || "#4f46e5"}; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; font-weight: 700; color: #334155; }
     .foot { border-top: 1px solid #e2e8f0; padding: 12px 24px; font-size: 11px; color: #64748b; background: #f8fafc; }
   </style></head><body>

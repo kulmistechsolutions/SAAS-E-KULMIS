@@ -155,9 +155,9 @@ export function ExamResultCard({ data }: { data: ExamResultCardData }) {
     >
         {/* The school's own letterhead, when it has one switched on. */}
         {branding.headerImage ? (
-          <div className="border-b bg-white px-4 pt-3">
+          <div className="border-b bg-white">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={branding.headerImage.url} alt="" className="mx-auto block h-auto max-h-40 w-full object-contain" />
+            <img src={branding.headerImage.url} alt="" className="block h-auto w-full" />
             <p className="border-t-2 border-primary py-2 text-center text-xs font-bold uppercase tracking-wide text-slate-700">
               {t("examinationsExamResultCard.examinationResult")}
             </p>
