@@ -150,7 +150,16 @@ export function ExamResultCard({ data }: { data: ExamResultCardData }) {
           : "border-t-4 border-t-rose-500"
       }`}
     >
-        {/* Header band */}
+        {/* The school's own letterhead, when it has one switched on. */}
+        {branding.headerImage ? (
+          <div className="border-b bg-white px-4 pt-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={branding.headerImage.url} alt="" className="mx-auto block h-auto max-h-40 w-full object-contain" />
+            <p className="border-t-2 border-primary py-2 text-center text-xs font-bold uppercase tracking-wide text-slate-700">
+              {t("examinationsExamResultCard.examinationResult")}
+            </p>
+          </div>
+        ) : (
         <div className="flex items-center gap-4 bg-gradient-to-r from-primary/90 to-primary px-6 py-5 text-primary-foreground">
           {branding.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -178,6 +187,7 @@ export function ExamResultCard({ data }: { data: ExamResultCardData }) {
             </p>
           </div>
         </div>
+        )}
 
         <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto]">
           {/* Left: student + subjects */}

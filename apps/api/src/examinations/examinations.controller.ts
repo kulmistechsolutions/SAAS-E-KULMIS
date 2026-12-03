@@ -550,6 +550,33 @@ export class ExaminationsController {
     return this.exams.examRoster(me.schoolId, id, me.userId, me.role);
   }
 
+  /** A printable exam sheet (PDF) for one exam: students × chosen subjects. */
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER, UserRole.TEACHER)
+  @RequirePermission("examinations.view")
+  @Get(":id/sheet")
+  async examSheetPdf(
+    @CurrentUser() me: AuthUser,
+    @Param("id") id: string,
+    @Query("subjects") subjects: string | string[] | undefined,
+    @Query("total") total: string | undefined,
+    @Query("orientation") orientation: string | undefined,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.exams.examSheetPdf(me.schoolId, id, {
+      // One `subjects` per subject, so a name holding a comma survives.
+      subjectIds: (Array.isArray(subjects) ? subjects : subjects ? [subjects] : []).filter(Boolean),
+      withTotal: total !== "0",
+      portrait:
+        orientation === "portrait" ? true : orientation === "landscape" ? false : undefined,
+      userId: me.userId,
+      role: me.role,
+      preparedBy: me.username,
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", contentDispositionHeader(filename));
+    res.send(buffer);
+  }
+
   /** Download an .xlsx mark-entry template for one exam + subject. */
   @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER, UserRole.TEACHER)
   @RequirePermission("examinations.update", "examinations.export")

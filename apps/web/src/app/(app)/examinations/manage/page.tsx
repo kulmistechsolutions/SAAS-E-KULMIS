@@ -3,8 +3,9 @@
 
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
-import { AlertTriangle, Loader2, LockOpen, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, FileDown, Loader2, LockOpen, Plus, Trash2 } from "lucide-react";
 import { AddExamSubjectsDialog } from "@/components/examinations/add-exam-subjects-dialog";
+import { ExamSheetDialog } from "@/components/examinations/exam-sheet-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,8 @@ export default function ExaminationsManagePage() {
   const [deleting, setDeleting] = useState<Exam | null>(null);
   /** The exam a missing subject is being added to. */
   const [addingTo, setAddingTo] = useState<Exam | null>(null);
+  /** The exam whose printable sheet (PDF) is being prepared. */
+  const [sheetFor, setSheetFor] = useState<Exam | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [bulkTyped, setBulkTyped] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -177,6 +180,16 @@ export default function ExaminationsManagePage() {
                   </td>
                   <td className="px-4 py-2.5 text-end">
                     <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSheetFor(e)}
+                        disabled={e.subjects.length === 0}
+                        title="Download this class's exam sheet as PDF"
+                        className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950/30"
+                      >
+                        <FileDown className="h-3.5 w-3.5" />
+                        Sheet PDF
+                      </button>
                       {e.status !== "ARCHIVED" && (
                         <button
                           type="button"
@@ -276,6 +289,7 @@ export default function ExaminationsManagePage() {
       </div>
 
       <AddExamSubjectsDialog exam={addingTo} onClose={() => setAddingTo(null)} />
+      <ExamSheetDialog exam={sheetFor} onClose={() => setSheetFor(null)} />
 
       <ConfirmDialog
         open={!!deleting}

@@ -871,23 +871,14 @@ export class ExaminationsService {
       { key: "result", label: "Result", width: 48 },
     ];
 
-    const school = await this.prisma.school.findFirst({
-      where: { id: schoolId },
-      select: { name: true, logoKey: true, resultFooter: true },
-    });
-    let logoBuffer: Buffer | null = null;
-    if (school?.logoKey) {
-      try {
-        const bucket = this.config.get<string>("MINIO_BUCKET") ?? "ekulmis";
-        logoBuffer = await this.storage.getObject(bucket, school.logoKey);
-      } catch {
-        logoBuffer = null;
-      }
-    }
+    const { school, logoBuffer, bannerBuffer, bannerHeightMm } =
+      await this.printBranding(schoolId);
 
     const buffer = await this.docs.buildBrandedPdfReport({
       schoolName: school?.name,
       logoBuffer,
+      bannerBuffer,
+      bannerHeightMm,
       title: "Combined Examination Results",
       headerLines: [`Exam Group: ${group.name}`, `Class: ${className}`],
       columns,
@@ -1307,6 +1298,144 @@ export class ExaminationsService {
         select: { id: true, code: true, fullName: true },
       }),
     );
+  }
+
+  /**
+   * The school's printed identity for a PDF: its name, logo, and — when it has
+   * switched one on in Settings — its own letterhead banner, so a results sheet
+   * looks like every other document the school prints.
+   */
+  private async printBranding(schoolId: string) {
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId },
+      select: {
+        name: true,
+        logoKey: true,
+        resultFooter: true,
+        headerImageKey: true,
+        headerImageEnabled: true,
+        headerImageHeightMm: true,
+      },
+    });
+    const bucket = this.config.get<string>("MINIO_BUCKET") ?? "ekulmis";
+    const load = async (key: string | null | undefined) => {
+      if (!key) return null;
+      try {
+        return await this.storage.getObject(bucket, key);
+      } catch {
+        return null;
+      }
+    };
+    const [logoBuffer, bannerBuffer] = await Promise.all([
+      load(school?.logoKey),
+      school?.headerImageEnabled ? load(school.headerImageKey) : Promise.resolve(null),
+    ]);
+    return {
+      school,
+      logoBuffer,
+      bannerBuffer,
+      bannerHeightMm: school?.headerImageHeightMm ?? 0,
+    };
+  }
+
+  /**
+   * A printable exam sheet for one exam's class: every student in register
+   * order, a blank column per chosen subject (all of the exam's subjects when
+   * none are chosen), on the school's letterhead. Teachers write marks on it
+   * in the hall and type them in later.
+   */
+  async examSheetPdf(
+    schoolId: string,
+    examId: string,
+    opts: {
+      subjectIds?: string[];
+      withTotal?: boolean;
+      portrait?: boolean;
+      userId?: string;
+      role?: string;
+      preparedBy?: string;
+    },
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const { exam, students } = await this.prisma.forTenant(schoolId, async (tx) => {
+      const exam = await tx.exam.findFirst({
+        where: { id: examId },
+        include: {
+          class: { select: { id: true, name: true } },
+          section: { select: { id: true, name: true } },
+          academicYear: { select: { name: true } },
+          subjects: { include: { subject: { select: { id: true, name: true } } } },
+        },
+      });
+      if (!exam) throw new NotFoundException("Exam not found");
+      if (opts.role === "TEACHER" && opts.userId) {
+        const teacher = await this.teachers.findByUserId(schoolId, opts.userId);
+        const allowed = teacher.assignments.some(
+          (a) =>
+            a.academicYearId === exam.academicYearId &&
+            a.classId === exam.classId &&
+            (a.sectionId === null || a.sectionId === exam.sectionId),
+        );
+        if (!allowed) {
+          throw new BadRequestException("You are not assigned to this exam's class and section");
+        }
+      }
+      return { exam, students: await this.examStudents(tx, exam) };
+    });
+
+    const all = exam.subjects.map((s) => s.subject);
+    // Chosen by id or by name (the web keeps an exam's subjects by name).
+    const wanted = opts.subjectIds?.length
+      ? new Set(opts.subjectIds.map((x) => x.trim().toLowerCase()))
+      : null;
+    const subjects = wanted
+      ? all.filter((s) => wanted.has(s.id.toLowerCase()) || wanted.has(s.name.trim().toLowerCase()))
+      : all;
+    if (subjects.length === 0) {
+      throw new BadRequestException("Choose at least one subject of this exam");
+    }
+
+    const columns: { key: string; label: string; width?: number }[] = [
+      { key: "sn", label: "#", width: 20 },
+      { key: "code", label: "Student ID", width: 56 },
+      { key: "name", label: "Student Name", width: subjects.length > 8 ? 120 : 140 },
+      // The max marks are in the heading, so a subject's column carries just its name.
+      ...subjects.map((s) => ({
+        key: `s_${s.id}`,
+        label: s.name,
+        width: Math.max(56, Math.min(90, s.name.length * 6 + 14)),
+      })),
+      ...(opts.withTotal === false ? [] : [{ key: "total", label: "Total", width: 44 }]),
+    ];
+    const rows = students.map((st, i) => ({
+      sn: st.serialNo ?? i + 1,
+      code: st.code,
+      name: st.fullName,
+    })) as Record<string, string | number>[];
+
+    const { school, logoBuffer, bannerBuffer, bannerHeightMm } =
+      await this.printBranding(schoolId);
+    const section = exam.section?.name ? ` · Section ${exam.section.name}` : "";
+    const buffer = await this.docs.buildBrandedPdfReport({
+      schoolName: school?.name,
+      logoBuffer,
+      bannerBuffer,
+      bannerHeightMm,
+      title: exam.name,
+      headerLines: [
+        `${exam.academicYear?.name ?? ""} · ${exam.term} · ${exam.class.name}${section}`,
+        `${students.length} student(s) · ${subjects.length} subject(s) · Max marks ${exam.maxMarks}`,
+      ],
+      columns,
+      rows,
+      preparedBy: opts.preparedBy,
+      signatures: ["Subject Teacher", "Exam Officer", "Principal"],
+      rowHeight: 18,
+      portrait: opts.portrait ?? subjects.length <= 5,
+    });
+    const safe = `${exam.name}-${exam.class.name}-${exam.section?.name ?? "All"}`
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "");
+    return { buffer, filename: `${safe || "exam"}-sheet.pdf` };
   }
 
   /**
@@ -2309,19 +2438,8 @@ export class ExaminationsService {
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const matrix = await this.classResultsMatrixCombined(schoolId, opts);
-    const school = await this.prisma.school.findFirst({
-      where: { id: schoolId },
-      select: { name: true, logoKey: true, resultFooter: true },
-    });
-    let logoBuffer: Buffer | null = null;
-    if (school?.logoKey) {
-      try {
-        const bucket = this.config.get<string>("MINIO_BUCKET") ?? "ekulmis";
-        logoBuffer = await this.storage.getObject(bucket, school.logoKey);
-      } catch {
-        logoBuffer = null;
-      }
-    }
+    const { school, logoBuffer, bannerBuffer, bannerHeightMm } =
+      await this.printBranding(schoolId);
 
     const columns = [
       { key: "code", label: "Student ID", width: 70 },
@@ -2352,6 +2470,8 @@ export class ExaminationsService {
     const buffer = await this.docs.buildBrandedPdfReport({
       schoolName: school?.name,
       logoBuffer,
+      bannerBuffer,
+      bannerHeightMm,
       title: "Combined Term Examination Results",
       headerLines: [
         `${matrix.exam.academicYear} · All Terms (Combined)`,
@@ -3284,19 +3404,8 @@ export class ExaminationsService {
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const matrix = await this.classResultsMatrix(schoolId, opts);
-    const school = await this.prisma.school.findFirst({
-      where: { id: schoolId },
-      select: { name: true, logoKey: true, resultFooter: true },
-    });
-    let logoBuffer: Buffer | null = null;
-    if (school?.logoKey) {
-      try {
-        const bucket = this.config.get<string>("MINIO_BUCKET") ?? "ekulmis";
-        logoBuffer = await this.storage.getObject(bucket, school.logoKey);
-      } catch {
-        logoBuffer = null;
-      }
-    }
+    const { school, logoBuffer, bannerBuffer, bannerHeightMm } =
+      await this.printBranding(schoolId);
 
     const columns = [
       { key: "code", label: "Student ID", width: 70 },
@@ -3333,6 +3442,8 @@ export class ExaminationsService {
     const buffer = await this.docs.buildBrandedPdfReport({
       schoolName: school?.name,
       logoBuffer,
+      bannerBuffer,
+      bannerHeightMm,
       title: "Class Examination Results",
       headerLines: [
         `${matrix.exam.academicYear} · ${matrix.exam.name}`,

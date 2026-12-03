@@ -346,7 +346,7 @@ export function ExamCreationWizard({
     try {
       const res = await apiCreateExamsBulk(bulkBody);
       await refreshExaminations();
-      toast(`Created ${res.count} examination(s) in Draft status`, "success");
+      toast(`Created ${res.count} examination(s) in Draft status. Each class's exam sheet (PDF) is in Manage Exams → Sheet PDF.`, "success");
       const href =
         successHref ?? (isTeacher ? "/teacher-portal/exams" : "/examinations");
       router.push(href);

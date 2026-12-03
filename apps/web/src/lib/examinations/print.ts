@@ -10,6 +10,7 @@ import { dirOf } from "@/lib/i18n/config";
 import { getStoredPaper, paperCss, type PaperSize } from "@/lib/print/paper";
 import type { DocTemplate } from "@/lib/print/template";
 import { designFor } from "@/lib/print/design-store";
+import { BANNER_CSS, bannerHtml } from "@/lib/print/header";
 import {
   accentColour,
   documentFooterHtml,
@@ -59,6 +60,9 @@ export function printExamResultCard(
   const photo = data.studentPhotoUrl
     ? `<img src="${data.studentPhotoUrl}" alt="" class="student-photo"/>`
     : "";
+  // The school's own letterhead, when it has one switched on, heads the card
+  // the way it heads every other document the school prints.
+  const banner = bannerHtml();
 
   const infoRows = [
     ["Student", data.studentName],
@@ -167,17 +171,20 @@ export function printExamResultCard(
     .side p:first-child { margin: 0 0 8px; font-size: 11px; color: #64748b; font-weight: 600; }
     .qr-img { width: 120px; height: 120px; }
     .side .code { margin: 8px 0 0; font-size: 9px; color: #64748b; word-break: break-all; }
+    ${BANNER_CSS}
+    .ek-banner { margin: 0; padding: 14px 18px 0; }
+    .banner-kicker { margin: 10px 24px 0; padding-bottom: 8px; border-bottom: 3px solid ${school.primaryColor || "#4f46e5"}; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; font-weight: 700; color: #334155; }
     .foot { border-top: 1px solid #e2e8f0; padding: 12px 24px; font-size: 11px; color: #64748b; background: #f8fafc; }
   </style></head><body>
   <div class="card">
-    <div class="head">
+    ${banner ? `${banner}<div class="banner-kicker">Examination Result</div>` : `<div class="head">
       ${logo}
       <div>
         <h1>${escapeHtml(school.name)}</h1>
         ${school.tagline ? `<p>${escapeHtml(school.tagline)}</p>` : ""}
         <p class="kicker">Examination Result</p>
       </div>
-    </div>
+    </div>`}
     <div class="body">
       <div class="main">
         <div class="info-row">${photo}<div class="info-grid">${infoRows}</div></div>

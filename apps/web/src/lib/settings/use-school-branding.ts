@@ -13,6 +13,7 @@ const STATIC_BRANDING = {
   loginBackgroundUrl: null as string | null,
   primaryColor: "#3b82f6",
   headerLayout: "LEFT" as "LEFT" | "CENTERED",
+  headerImage: null as { url: string; heightMm: number } | null,
 };
 
 /**

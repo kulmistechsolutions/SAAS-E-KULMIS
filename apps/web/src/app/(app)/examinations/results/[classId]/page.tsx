@@ -44,6 +44,7 @@ import {
 } from "@/lib/academics/store";
 import { toast } from "@/lib/toast";
 import { ExportMenu } from "@/components/export/export-menu";
+import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { exportTable, type ExportFormat } from "@/lib/export/table-export";
 
 type SortKey = "name" | "total" | "average" | "grade";
@@ -713,6 +714,7 @@ function ClassResultsContent() {
           </div>
 
           <div className="hidden print:block">
+            <PrintLetterhead />
             <h2 className="text-lg font-bold">
               {data.exam.name} — {data.exam.className}
               {data.exam.sectionName
@@ -899,6 +901,34 @@ function Stat({
       >
         {value}
       </p>
+    </div>
+  );
+}
+
+/** The school's letterhead on the printed results page: its banner, or its logo and name. */
+function PrintLetterhead() {
+  const b = useSchoolBranding();
+  if (b.headerImage) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={b.headerImage.url}
+        alt=""
+        className="mb-3 block w-full object-contain"
+        style={b.headerImage.heightMm > 0 ? { height: `${b.headerImage.heightMm}mm` } : undefined}
+      />
+    );
+  }
+  return (
+    <div className="mb-3 flex items-center gap-3 border-b-2 border-primary pb-2">
+      {b.logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={b.logoUrl} alt="" className="h-14 w-14 object-contain" />
+      ) : null}
+      <div>
+        <p className="text-xl font-bold">{b.name}</p>
+        {b.tagline ? <p className="text-xs text-muted-foreground">{b.tagline}</p> : null}
+      </div>
     </div>
   );
 }

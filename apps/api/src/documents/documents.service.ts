@@ -51,13 +51,17 @@ export class DocumentsService {
     preparedBy?: string;
     /** Signature blocks printed under the table, e.g. ["Class Teacher", "Principal"]. */
     signatures?: string[];
+    /** Minimum row height in points: a blank sheet needs room for handwriting. */
+    rowHeight?: number;
+    /** Portrait A4 instead of the default landscape. */
+    portrait?: boolean;
   }): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const M = 36;
       const doc = new PDFDocument({
         margin: M,
         size: "A4",
-        layout: "landscape",
+        layout: opts.portrait ? "portrait" : "landscape",
         // Page numbers are stamped after the last row, once the total is known.
         bufferPages: true,
       });
@@ -85,7 +89,7 @@ export class DocumentsService {
 
       // Tighten the type as the table gets wider so many-subject sheets stay legible.
       const FONT = cols.length > 14 ? 6.5 : cols.length > 10 ? 7 : 8;
-      const ROW_H = FONT + 8;
+      const ROW_H = Math.max(FONT + 8, opts.rowHeight ?? 0);
       const PAD = 3;
 
       /** Single-line text, ellipsized to fit the column. */
