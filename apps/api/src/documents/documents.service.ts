@@ -55,6 +55,14 @@ export class DocumentsService {
     rowHeight?: number;
     /** Portrait A4 instead of the default landscape. */
     portrait?: boolean;
+    /**
+     * Shrink the rows (never below `minRowHeight`) so the whole table and its
+     * signatures fit on the first page when that is possible.
+     */
+    fitOnePage?: boolean;
+    minRowHeight?: number;
+    /** Tallest the banner may be, as a share of the page height (default 0.22). */
+    bannerMaxRatio?: number;
   }): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const M = 36;
@@ -89,7 +97,7 @@ export class DocumentsService {
 
       // Tighten the type as the table gets wider so many-subject sheets stay legible.
       const FONT = cols.length > 14 ? 6.5 : cols.length > 10 ? 7 : 8;
-      const ROW_H = Math.max(FONT + 8, opts.rowHeight ?? 0);
+      let ROW_H = Math.max(FONT + 8, opts.rowHeight ?? 0);
       const PAD = 3;
 
       /** Single-line text, ellipsized to fit the column. */
@@ -109,6 +117,13 @@ export class DocumentsService {
         });
       };
 
+      /**
+       * The letterhead goes on the first page only: one document is one
+       * letterhead, and a later page carries on the same table under its
+       * column labels.
+       */
+      const drawContinuationHeader = (): number => M;
+
       /** Full branded header. Returns the y to start the table at. */
       const drawPageHeader = (): number => {
         let y = M;
@@ -121,7 +136,7 @@ export class DocumentsService {
               openImage(b: Buffer): { width: number; height: number };
             }).openImage(opts.bannerBuffer);
             const MM = 72 / 25.4;
-            const maxH = PAGE_H * 0.22;
+            const maxH = PAGE_H * (opts.bannerMaxRatio ?? 0.22);
             const wanted =
               opts.bannerHeightMm && opts.bannerHeightMm > 0
                 ? opts.bannerHeightMm * MM
@@ -205,12 +220,22 @@ export class DocumentsService {
       };
 
       let y = drawPageHeader();
+      if (opts.fitOnePage && opts.rows.length > 0) {
+        const sign = opts.signatures?.length ? 40 : 0;
+        const room = BOTTOM - y - sign;
+        // rows + the label band, all at one height
+        const each = Math.floor((room / (opts.rows.length + 1)) * 10) / 10;
+        const min = opts.minRowHeight ?? FONT + 6;
+        // Shrink only when that makes it one page; a class too big for one page
+        // keeps rows tall enough to write in and carries on overleaf.
+        if (each < ROW_H && each >= min) ROW_H = each;
+      }
       y = drawTableHead(y);
 
       opts.rows.forEach((row, index) => {
         if (y + ROW_H > BOTTOM) {
           doc.addPage();
-          y = drawPageHeader();
+          y = drawContinuationHeader();
           y = drawTableHead(y);
         }
 
@@ -245,7 +270,7 @@ export class DocumentsService {
       }
 
       if (opts.signatures?.length) {
-        const needed = 46;
+        const needed = 40;
         if (y + needed > BOTTOM) {
           doc.addPage();
           y = M;

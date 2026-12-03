@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileDown, Loader2 } from "lucide-react";
+import { ArrowLeft, Eye, FileDown, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
@@ -19,10 +19,24 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
   const [withTotal, setWithTotal] = useState(true);
   const [orientation, setOrientation] = useState<"auto" | "portrait" | "landscape">("auto");
   const [busy, setBusy] = useState(false);
+  /** The built sheet, shown before it is saved. */
+  const [preview, setPreview] = useState<{ url: string; blob: Blob; name: string } | null>(null);
 
   useEffect(() => {
     if (exam) setPicked(new Set(exam.subjects));
+    setPreview(null);
   }, [exam]);
+
+  // A preview belongs to the choices it was built from.
+  useEffect(() => {
+    setPreview(null);
+  }, [picked, withTotal, orientation]);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    };
+  }, [preview]);
 
   const subjects = exam?.subjects ?? [];
   const allOn = subjects.length > 0 && picked.size === subjects.length;
@@ -36,8 +50,8 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
     });
   }
 
-  async function download() {
-    if (!exam || picked.size === 0) return;
+  async function build(): Promise<{ blob: Blob; name: string } | null> {
+    if (!exam || picked.size === 0) return null;
     setBusy(true);
     try {
       const params = new URLSearchParams();
@@ -67,20 +81,42 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
       const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
       const plain = /filename="?([^";]+)"?/i.exec(cd)?.[1];
       const name = star ? decodeURIComponent(star) : plain ?? `${exam.name}-${exam.className}.pdf`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast("Exam sheet downloaded", "success");
-      onClose();
+      return { blob, name };
     } catch (e) {
       toast(e instanceof Error ? e.message : "Could not build the exam sheet.", "error");
+      return null;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function showPreview() {
+    const built = await build();
+    if (built) setPreview({ ...built, url: URL.createObjectURL(built.blob) });
+  }
+
+  async function download() {
+    const built = preview ?? (await build());
+    if (!built) return;
+    const url = URL.createObjectURL(built.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = built.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Exam sheet downloaded", "success");
+    onClose();
+  }
+
+  function printPreview() {
+    const frame = document.getElementById("exam-sheet-frame") as HTMLIFrameElement | null;
+    try {
+      frame?.contentWindow?.focus();
+      frame?.contentWindow?.print();
+    } catch {
+      if (preview) window.open(preview.url, "_blank");
     }
   }
 
@@ -94,19 +130,48 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
           ? `${exam.name} · ${exam.className}${exam.section && exam.section !== "—" ? ` — ${exam.section}` : ""} · ${exam.term}`
           : ""
       }
-      className="max-w-lg"
+      className={preview ? "max-w-5xl" : "max-w-lg"}
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={busy || picked.size === 0} onClick={() => void download()}>
-            {busy ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <FileDown className="me-2 h-4 w-4" />}
-            Download PDF
-          </Button>
-        </>
+        preview ? (
+          <>
+            <Button variant="outline" onClick={() => setPreview(null)}>
+              <ArrowLeft className="me-2 h-4 w-4" />
+              Change
+            </Button>
+            <Button variant="outline" onClick={printPreview}>
+              <Printer className="me-2 h-4 w-4" />
+              Print
+            </Button>
+            <Button onClick={() => void download()}>
+              <FileDown className="me-2 h-4 w-4" />
+              Download PDF
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button variant="outline" disabled={busy || picked.size === 0} onClick={() => void download()}>
+              <FileDown className="me-2 h-4 w-4" />
+              Download
+            </Button>
+            <Button disabled={busy || picked.size === 0} onClick={() => void showPreview()}>
+              {busy ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Eye className="me-2 h-4 w-4" />}
+              Preview
+            </Button>
+          </>
+        )
       }
     >
+      {preview ? (
+        <iframe
+          id="exam-sheet-frame"
+          src={preview.url}
+          title="Exam sheet preview"
+          className="h-[70vh] w-full rounded-xl border bg-muted"
+        />
+      ) : (
       <div className="space-y-4">
         <div>
           <div className="mb-2 flex items-center justify-between">
@@ -167,6 +232,7 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
           the class in register order and signature lines at the bottom.
         </p>
       </div>
+      )}
     </Dialog>
   );
 }

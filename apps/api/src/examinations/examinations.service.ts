@@ -1430,7 +1430,10 @@ export class ExaminationsService {
       preparedBy: opts.preparedBy,
       signatures: ["Subject Teacher", "Exam Officer", "Principal"],
       rowHeight: 18,
-      portrait: opts.portrait ?? subjects.length <= 5,
+      fitOnePage: true,
+      minRowHeight: 11,
+      bannerMaxRatio: 0.14,
+      portrait: opts.portrait ?? subjects.length <= 6,
     });
     const safe = `${exam.name}-${exam.class.name}-${exam.section?.name ?? "All"}`
       .replace(/[^\p{L}\p{N}]+/gu, "-")
