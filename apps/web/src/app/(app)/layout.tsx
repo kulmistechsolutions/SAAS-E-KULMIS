@@ -83,7 +83,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       // promise instead of a window blocks the popup.
       void loadPrintSettings();
     }
-  }, [user]);
+    // Keyed on who is signed in, not on the user object: a refreshed copy of
+    // the same user must not reload every store again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.userId, user?.role]);
 
   useEffect(() => {
     setMobileOpen(false);

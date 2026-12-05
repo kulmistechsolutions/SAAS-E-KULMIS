@@ -82,8 +82,35 @@ function setState(next: AcademicsState) {
   emit();
 }
 
+/**
+ * The one refresh in flight, shared by everyone who asks while it runs. A page
+ * mounts several widgets that each ask for the structure; without this each
+ * one fetched all seven lists again, five rounds deep before the page's own
+ * data was even requested.
+ */
+let inFlight: Promise<void> | null = null;
+/** A refresh asked for while one runs: it may follow a save, so it must see it. */
+let queued: Promise<void> | null = null;
+/** At least one refresh has completed — an empty school is still "loaded". */
+let fetchedOnce = false;
+
 /** Fetch the full academic structure from the API and map it to the UI shape. */
-export async function refreshAcademics(): Promise<void> {
+export function refreshAcademics(): Promise<void> {
+  if (inFlight) {
+    // One follow-up for everyone who asked meanwhile, never one each.
+    queued ??= inFlight.then(() => {
+      queued = null;
+      return refreshAcademics();
+    });
+    return queued;
+  }
+  inFlight = doRefreshAcademics().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function doRefreshAcademics(): Promise<void> {
   try {
     const years = await apiListYears();
 
@@ -161,6 +188,7 @@ export async function refreshAcademics(): Promise<void> {
       hideDefaultGrades: structureSettings?.hideDefaultGrades ?? false,
       customStructureEnabled: structureSettings?.customStructureEnabled ?? false,
     };
+    fetchedOnce = true;
     setState(mapped);
   } catch {
     /* keep existing cache; pages surface load errors via empty state */
@@ -223,10 +251,12 @@ export function activeAcademicYear(): string {
 
 /** Wait for API-backed academic structure when the cache is still empty. */
 export async function ensureAcademicsLoaded(): Promise<void> {
-  const s = ensure();
-  if (s.academicYears.length === 0 || s.classes.length === 0 || s.sections.length === 0) {
-    await refreshAcademics();
-  }
+  ensure();
+  // A school with no sections (or no classes yet) is a loaded school, not an
+  // unloaded cache: asking again on every call refetched everything each time.
+  if (fetchedOnce) return;
+  // Just reading: wait for the load already under way instead of starting another.
+  await (inFlight ?? refreshAcademics());
 }
 
 /** Notify dependent modules after the active academic year changes. */
