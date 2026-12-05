@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, FileDown, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { PdfPages } from "@/components/ui/pdf-pages";
 import { Select } from "@/components/ui/select";
 import { API_URL, TENANT, getAccessToken } from "@/lib/api";
 import type { Exam } from "@/lib/examinations/types";
@@ -111,14 +112,11 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
   }
 
   function printPreview() {
-    const frame = document.getElementById("exam-sheet-frame") as HTMLIFrameElement | null;
-    try {
-      frame?.contentWindow?.focus();
-      frame?.contentWindow?.print();
-    } catch {
-      if (preview) window.open(preview.url, "_blank");
-    }
+    if (!preview) return;
+    // The browser's own PDF viewer prints it; a phone opens it to share or print.
+    window.open(preview.url, "_blank");
   }
+
 
   return (
     <Dialog
@@ -165,12 +163,7 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
       }
     >
       {preview ? (
-        <iframe
-          id="exam-sheet-frame"
-          src={preview.url}
-          title="Exam sheet preview"
-          className="h-[70vh] w-full rounded-xl border bg-muted"
-        />
+        <PdfPages blob={preview.blob} className="h-[70vh]" />
       ) : (
       <div className="space-y-4">
         <div>

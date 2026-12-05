@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { PdfPages } from "@/components/ui/pdf-pages";
 
 /**
  * A document shown as it will print, before it is printed or saved: a built
@@ -14,6 +15,7 @@ export function DocumentPreviewDialog({
   title,
   description,
   src,
+  blob,
   html,
   onClose,
   onDownload,
@@ -23,6 +25,8 @@ export function DocumentPreviewDialog({
   title: string;
   description?: string;
   src?: string | null;
+  /** A built PDF, drawn page by page so it shows on phones too. */
+  blob?: Blob | null;
   html?: string | null;
   onClose: () => void;
   onDownload?: () => void;
@@ -31,6 +35,13 @@ export function DocumentPreviewDialog({
   const frame = useRef<HTMLIFrameElement>(null);
 
   function print() {
+    if (blob) {
+      // The browser's own PDF viewer prints it best; a phone opens it to share or print.
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return;
+    }
     const w = frame.current?.contentWindow;
     try {
       w?.focus();
@@ -65,7 +76,9 @@ export function DocumentPreviewDialog({
         </>
       }
     >
-      {open && (
+      {open && blob ? (
+        <PdfPages blob={blob} className="h-[72vh]" />
+      ) : open && (
         <iframe
           ref={frame}
           title={title}

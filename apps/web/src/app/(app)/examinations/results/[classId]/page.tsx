@@ -896,7 +896,7 @@ function ClassResultsContent() {
         open={!!sheetPreview}
         title="Results sheet preview"
         description={sheetPreview?.filename}
-        src={sheetPreview?.url}
+        blob={sheetPreview?.blob}
         onClose={() => setSheetPreview(null)}
         onDownload={() => {
           if (!sheetPreview) return;

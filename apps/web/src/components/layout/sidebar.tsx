@@ -406,7 +406,7 @@ export function Sidebar({
             const child = item.children[0]!;
             const active = isChildActive(child);
             return (
-              <Link
+              <Link prefetch={false}
                 key={item.label}
                 href={child.href}
                 onClick={onNavigate}
@@ -451,7 +451,7 @@ export function Sidebar({
                     {item.children.map((child) => {
                       const active = isChildActive(child, item.children);
                       return (
-                        <Link
+                        <Link prefetch={false}
                           key={child.href}
                           href={child.href}
                           onClick={onNavigate}
@@ -497,7 +497,7 @@ export function Sidebar({
 
           if (item.children && collapsed) {
             return (
-              <Link
+              <Link prefetch={false}
                 key={item.label}
                 href={defaultHref(item)}
                 onClick={onNavigate}
@@ -510,7 +510,7 @@ export function Sidebar({
           }
 
           return item.href ? (
-            <Link
+            <Link prefetch={false}
               key={item.label}
               href={item.href}
               onClick={onNavigate}
@@ -532,7 +532,7 @@ export function Sidebar({
               {t("nav.quickLinks")}
             </p>
             {QUICK_LINKS.map((q) => (
-              <Link
+              <Link prefetch={false}
                 key={q.href}
                 href={q.href}
                 onClick={onNavigate}
