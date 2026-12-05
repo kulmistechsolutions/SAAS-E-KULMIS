@@ -166,6 +166,13 @@ export default function CertificatesPage() {
     }
   }, [mounted]);
 
+  // The academic structure can arrive after the page mounts; until then there
+  // is no active year to read, and an empty year would leave the class list
+  // empty for good.
+  useEffect(() => {
+    if (mounted && !year) setYear(activeAcademicYear());
+  }, [mounted, year, academics.academicYears]);
+
   useEffect(() => {
     if (!mounted) return;
     void refreshTeachers();
