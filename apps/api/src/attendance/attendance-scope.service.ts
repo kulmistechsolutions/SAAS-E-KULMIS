@@ -47,6 +47,77 @@ function wallMinutes(at: Date, timezone: string): number {
   return get("hour") * 60 + get("minute");
 }
 
+interface GrantLike {
+  id: string;
+  classId: string;
+  sectionId: string | null;
+  shiftId: string | null;
+  class: { id: string; name: string; orderIndex: number };
+  section: { id: string; name: string } | null;
+  shift: { id: string; name: string } | null;
+}
+
+interface ShiftLike {
+  id: string;
+  name: string;
+  orderIndex: number;
+  classes: { classId: string }[];
+}
+
+/**
+ * One register per roll call, not one per grant.
+ *
+ * A grant with no shift covers every shift of its class. Counted as a single
+ * register, the first roll call of the day filled it and it showed "done",
+ * hiding a second and third roll call that had not been taken — exactly what
+ * a school taking the register three times a day needs to see. So such a
+ * grant is opened out into one register for each shift the class takes (a
+ * shift naming no classes is taken by all), and a class held twice — once
+ * with no shift, once for one of its shifts — still appears once per shift.
+ * A school with no shifts keeps its grants exactly as they were.
+ */
+export function expandAcrossShifts<G extends GrantLike>(
+  grants: G[],
+  shifts: ShiftLike[],
+): G[] {
+  const order = new Map(shifts.map((s, i) => [s.id, i]));
+  const out: G[] = [];
+  const seen = new Set<string>();
+  const push = (g: G) => {
+    const key = `${g.classId}|${g.sectionId ?? ""}|${g.shiftId ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(g);
+  };
+  for (const g of grants) {
+    if (g.shiftId !== null) {
+      push(g);
+      continue;
+    }
+    const taken = shifts.filter(
+      (s) => s.classes.length === 0 || s.classes.some((c) => c.classId === g.classId),
+    );
+    if (taken.length === 0) {
+      push(g);
+      continue;
+    }
+    for (const s of taken) {
+      push({
+        ...g,
+        id: `${g.id}:${s.id}`,
+        shiftId: s.id,
+        shift: { id: s.id, name: s.name },
+      });
+    }
+  }
+  return out.sort(
+    (a, b) =>
+      a.class.orderIndex - b.class.orderIndex ||
+      (a.section?.name ?? "").localeCompare(b.section?.name ?? "") ||
+      (order.get(a.shiftId ?? "") ?? -1) - (order.get(b.shiftId ?? "") ?? -1),
+  );
+}
+
 @Injectable()
 export class AttendanceScopeService {
   constructor(private readonly prisma: PrismaService) {}
@@ -152,7 +223,7 @@ export class AttendanceScopeService {
     }
 
     return this.prisma.forTenant(schoolId, async (tx) => {
-      const grants = await tx.attendanceAssignment.findMany({
+      const rawGrants = await tx.attendanceAssignment.findMany({
         where: { userId },
         include: {
           class: { select: { id: true, name: true, orderIndex: true } },
@@ -161,7 +232,21 @@ export class AttendanceScopeService {
         },
         orderBy: [{ class: { orderIndex: "asc" } }],
       });
-      if (grants.length === 0) return { date: dateStr, registers: [] };
+      if (rawGrants.length === 0) return { date: dateStr, registers: [] };
+
+      const grants = expandAcrossShifts(
+        rawGrants,
+        await tx.attendanceShift.findMany({
+          where: { status: "ACTIVE" },
+          select: {
+            id: true,
+            name: true,
+            orderIndex: true,
+            classes: { select: { classId: true } },
+          },
+          orderBy: [{ orderIndex: "asc" }, { name: "asc" }],
+        }),
+      );
 
       const classIds = [...new Set(grants.map((g) => g.classId))];
 
