@@ -1053,6 +1053,11 @@ export const soGenerated: PartialDictionary = {
     enterpriseExamCreationWorkflowSubjectsAre: "Habka abuurista imtixaanka — maadooyinka si toos ah ayaa looga soo qaadaa xilalka macallimiinta. Wuxuu taageeraa fasallo badan, qaybo, xilliyo miisaan leh iyo soo gelinta Excel-ka dugsiga.",
   },
   examinationsExamCreationWizard: {
+    excludeSubjectsTitle: "Maaddooyinka imtixaankan",
+    excludeSubjectsHelp: "Riix maaddo si aad uga reebto. Maaddada la reebo imtixaanka kuma jirto, dhibcahedana lama gelin doono. Mar kale riix si aad u soo celiso.",
+    excludeAllClasses: "Dhammaan fasallada",
+    excludedSubjects: "La reebay:",
+    subjectLeftOut: "la reebay",
     loadingClasses: "Fasallada waa la soo dejinayaa…",
     examInformation: "Macluumaadka imtixaanka",
     subjectsLoadAutomaticallyFromTeacherAssignments: "Maadooyinka si toos ah waxay ka soo baxaan hawlaha macallimiinta — weligaa gacanta kuma dooranayso.",

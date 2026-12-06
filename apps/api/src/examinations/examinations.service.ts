@@ -3114,12 +3114,19 @@ export class ExaminationsService {
           subjectName: string;
           teacherName: string | null;
         }[];
+        excludedSubjects: {
+          subjectId: string;
+          subjectName: string;
+          teacherName: string | null;
+        }[];
         duplicate: boolean;
         skipped: boolean;
         skipReason?: string;
       }[] = [];
 
       let totalStudents = 0;
+      // Left out for every class, as well as per class.
+      const leftOutEverywhere = new Set(dto.excludedSubjectIds ?? []);
 
       // Batch every lookup up-front. A per-target query loop here runs ~5×N
       // round-trips inside one transaction and expires on a slow pooler once the
@@ -3216,7 +3223,14 @@ export class ExaminationsService {
         const section = target.sectionId
           ? sectionById.get(target.sectionId)
           : null;
-        const subjects = subjectsFor(target.classId, target.sectionId ?? null);
+        // A subject a teacher is assigned to is still one the school may not
+        // examine this time. Left out here, it is never put on the exam, so
+        // nobody is asked for marks that will never exist.
+        const leftOut = new Set(target.excludedSubjectIds ?? []);
+        const assigned = subjectsFor(target.classId, target.sectionId ?? null);
+        const isLeftOut = (id: string) => leftOutEverywhere.has(id) || leftOut.has(id);
+        const subjects = assigned.filter((x) => !isLeftOut(x.subjectId));
+        const excludedSubjects = assigned.filter((x) => isLeftOut(x.subjectId));
         const studentCount = target.sectionId
           ? sectionCount.get(`${target.classId}|${target.sectionId}`) ?? 0
           : classCount.get(target.classId) ?? 0;
@@ -3232,10 +3246,13 @@ export class ExaminationsService {
           sectionName: section?.name ?? (target.sectionId ? null : "All"),
           studentCount,
           subjects,
+          excludedSubjects,
           duplicate,
           skipped,
           skipReason: skipped
-            ? "No assigned subjects for this class/section"
+            ? assigned.length > 0
+              ? "Every subject of this class was left out"
+              : "No assigned subjects for this class/section"
             : duplicate
               ? "Duplicate exam already exists for this year and term"
               : undefined,

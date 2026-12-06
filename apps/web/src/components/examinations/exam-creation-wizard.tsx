@@ -115,6 +115,11 @@ export function ExamCreationWizard({
     {},
   );
 
+  /** Subjects left out of the exam for every class. */
+  const [excludedEverywhere, setExcludedEverywhere] = useState<string[]>([]);
+  /** Subjects left out per class/section: "classId|sectionId" -> subject ids. */
+  const [excludedByTarget, setExcludedByTarget] = useState<Record<string, string[]>>({});
+
   const [preview, setPreview] = useState<ExamCreationPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -217,8 +222,11 @@ export function ExamCreationWizard({
         targets.push({ classId: cls.id, sectionId: sid });
       }
     }
-    return targets;
-  }, [selectedClasses, sectionsByClass, sectionModeAll, sectionPicks]);
+    return targets.map((t) => {
+      const left = excludedByTarget[`${t.classId}|${t.sectionId ?? ""}`] ?? [];
+      return left.length ? { ...t, excludedSubjectIds: left } : t;
+    });
+  }, [selectedClasses, sectionsByClass, sectionModeAll, sectionPicks, excludedByTarget]);
 
   const bulkBody = useMemo((): ExamCreationBulkBody | null => {
     if (!yearId || !name.trim()) return null;
@@ -235,8 +243,10 @@ export function ExamCreationWizard({
       startDate,
       endDate,
       targets,
+      ...(excludedEverywhere.length ? { excludedSubjectIds: excludedEverywhere } : {}),
     };
   }, [
+    excludedEverywhere,
     yearId,
     name,
     examGroupId,
@@ -293,7 +303,7 @@ export function ExamCreationWizard({
     return "Preview failed";
   }
 
-  async function loadPreview(): Promise<boolean> {
+  async function loadPreview(quiet = false): Promise<boolean> {
     if (!bulkBody) {
       toast(
         "Could not build preview. Check academic year, dates, and class selections.",
@@ -301,7 +311,7 @@ export function ExamCreationWizard({
       );
       return false;
     }
-    setPreviewLoading(true);
+    if (!quiet) setPreviewLoading(true);
     try {
       const res = await apiPreviewExamCreation(bulkBody);
       setPreview(res);
@@ -334,6 +344,42 @@ export function ExamCreationWizard({
       return;
     }
   }
+
+  // Leaving a subject out (or putting it back) redraws the preview from the
+  // server, so what is shown is exactly what Create will make.
+  useEffect(() => {
+    if (step === "preview") void loadPreview(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [excludedEverywhere, excludedByTarget]);
+
+  function toggleEverywhere(subjectId: string) {
+    setExcludedEverywhere((prev) =>
+      prev.includes(subjectId) ? prev.filter((x) => x !== subjectId) : [...prev, subjectId],
+    );
+  }
+
+  function toggleForTarget(key: string, subjectId: string) {
+    setExcludedByTarget((prev) => {
+      const cur = prev[key] ?? [];
+      const next = cur.includes(subjectId)
+        ? cur.filter((x) => x !== subjectId)
+        : [...cur, subjectId];
+      return { ...prev, [key]: next };
+    });
+  }
+
+  /** Every subject that appears in any class of the preview, once. */
+  const allPreviewSubjects = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const inst of preview?.instances ?? []) {
+      for (const x of [...inst.subjects, ...(inst.excludedSubjects ?? [])]) {
+        if (!m.has(x.subjectId)) m.set(x.subjectId, x.subjectName);
+      }
+    }
+    return [...m.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [preview]);
 
   function goBack() {
     const idx = STEPS.findIndex((s) => s.id === step);
@@ -727,6 +773,30 @@ export function ExamCreationWizard({
                     value={String(preview.subjectCount)}
                   />
                 </div>
+                {allPreviewSubjects.length > 0 && (
+                  <div className="space-y-2 rounded-xl border p-4">
+                    <p className="font-medium">
+                      {tr("examinationsExamCreationWizard.excludeSubjectsTitle")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {tr("examinationsExamCreationWizard.excludeSubjectsHelp")}
+                    </p>
+                    <p className="pt-1 text-xs font-medium text-muted-foreground">
+                      {tr("examinationsExamCreationWizard.excludeAllClasses")}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {allPreviewSubjects.map((x) => (
+                        <SubjectChip
+                          key={x.id}
+                          name={x.name}
+                          leftOut={excludedEverywhere.includes(x.id)}
+                          onClick={() => toggleEverywhere(x.id)}
+                          leftOutLabel={tr("examinationsExamCreationWizard.subjectLeftOut")}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-3">
                   {preview.instances.map((inst, i) => (
                     <div
@@ -752,16 +822,27 @@ export function ExamCreationWizard({
                           {inst.skipReason}
                         </p>
                       )}
-                      {inst.subjects.length > 0 && (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {tr("examinationsExamCreationWizard.subjects")}{" "}
-                          {inst.subjects
-                            .map(
-                              (s) =>
-                                `${s.subjectName}${s.teacherName ? ` (${s.teacherName})` : ""}`,
-                            )
-                            .join(", ")}
-                        </p>
+                      {(inst.subjects.length > 0 ||
+                        (inst.excludedSubjects?.length ?? 0) > 0) && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {[...inst.subjects, ...(inst.excludedSubjects ?? [])].map((sub) => {
+                            const key = `${inst.classId}|${inst.sectionId ?? ""}`;
+                            const everywhere = excludedEverywhere.includes(sub.subjectId);
+                            const leftOut =
+                              everywhere ||
+                              (excludedByTarget[key] ?? []).includes(sub.subjectId);
+                            return (
+                              <SubjectChip
+                                key={sub.subjectId}
+                                name={`${sub.subjectName}${sub.teacherName ? ` (${sub.teacherName})` : ""}`}
+                                leftOut={leftOut}
+                                disabled={everywhere}
+                                onClick={() => toggleForTarget(key, sub.subjectId)}
+                                leftOutLabel={tr("examinationsExamCreationWizard.subjectLeftOut")}
+                              />
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
                   ))}
@@ -815,6 +896,40 @@ export function ExamCreationWizard({
         )}
       </div>
     </div>
+  );
+}
+
+function SubjectChip({
+  name,
+  leftOut,
+  disabled,
+  onClick,
+  leftOutLabel,
+}: {
+  name: string;
+  leftOut: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  leftOutLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={!leftOut}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors",
+        leftOut
+          ? "border-dashed border-rose-400/60 bg-rose-500/5 text-rose-600 line-through dark:text-rose-400"
+          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
+        disabled && "cursor-not-allowed opacity-70",
+      )}
+    >
+      {leftOut ? null : <Check className="h-3 w-3" />}
+      {name}
+      {leftOut && <span className="no-underline">· {leftOutLabel}</span>}
+    </button>
   );
 }
 

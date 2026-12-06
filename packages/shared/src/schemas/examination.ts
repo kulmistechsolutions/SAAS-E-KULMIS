@@ -42,6 +42,11 @@ export const examCreationTargetSchema = z.object({
   classId: z.string().min(1),
   /** null = all sections of the class, or class has no sections */
   sectionId: z.string().nullable(),
+  /**
+   * Subjects this class does not sit in this exam, though a teacher is
+   * assigned to them. Left off the exam entirely, so no marks are asked for.
+   */
+  excludedSubjectIds: z.array(z.string().min(1)).max(200).optional(),
 });
 
 export type ExamCreationTarget = z.infer<typeof examCreationTargetSchema>;
@@ -64,6 +69,8 @@ export const examCreationBulkSchema = z
     targets: z
       .array(examCreationTargetSchema)
       .min(1, "Select at least one class"),
+    /** Subjects left out of the exam for every class it is created for. */
+    excludedSubjectIds: z.array(z.string().min(1)).max(200).optional(),
   })
   .refine((o) => o.endDate >= o.startDate, {
     message: "End date must be on or after start date",

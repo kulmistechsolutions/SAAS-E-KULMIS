@@ -189,6 +189,8 @@ export const apiCreateExam = (body: {
 export interface ExamCreationTarget {
   classId: string;
   sectionId: string | null;
+  /** Subjects this class does not sit in this exam. */
+  excludedSubjectIds?: string[];
 }
 
 export interface ExamCreationBulkBody {
@@ -202,6 +204,8 @@ export interface ExamCreationBulkBody {
   startDate: string;
   endDate: string;
   targets: ExamCreationTarget[];
+  /** Subjects left out for every class. */
+  excludedSubjectIds?: string[];
 }
 
 export interface ExamCreationPreview {
@@ -221,6 +225,12 @@ export interface ExamCreationPreview {
     sectionName: string | null;
     studentCount: number;
     subjects: {
+      subjectId: string;
+      subjectName: string;
+      teacherName: string | null;
+    }[];
+    /** Assigned, but left out of this exam. Older servers omit it. */
+    excludedSubjects?: {
       subjectId: string;
       subjectName: string;
       teacherName: string | null;

@@ -1052,6 +1052,11 @@ export const arGenerated: PartialDictionary = {
     enterpriseExamCreationWorkflowSubjectsAre: "سير عمل إنشاء الامتحانات — تُحمَّل المواد تلقائيًا من إسنادات المعلمين. يدعم عدة صفوف وشعب وفصولًا مرجّحة واستيراد Excel.",
   },
   examinationsExamCreationWizard: {
+    excludeSubjectsTitle: "مواد هذا الامتحان",
+    excludeSubjectsHelp: "انقر على مادة لاستبعادها. المادة المستبعدة لا تدخل في الامتحان ولا تُدخل لها درجات. انقر عليها مرة أخرى لإعادتها.",
+    excludeAllClasses: "جميع الفصول",
+    excludedSubjects: "مستبعدة:",
+    subjectLeftOut: "مستبعدة",
     loadingClasses: "جارٍ تحميل الصفوف…",
     examInformation: "معلومات الامتحان",
     subjectsLoadAutomaticallyFromTeacherAssignments: "تُحمّل المواد تلقائيًا من مهام المعلمين — لا تختارها يدويًا أبدًا.",

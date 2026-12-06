@@ -1053,6 +1053,11 @@ export const generated = {
     enterpriseExamCreationWorkflowSubjectsAre: "Enterprise exam creation workflow — subjects are loaded automatically from teacher assignments. Supports multiple classes, sections, weighted terms, and school Excel import.",
   },
   examinationsExamCreationWizard: {
+    excludeSubjectsTitle: "Subjects in this exam",
+    excludeSubjectsHelp: "Click a subject to leave it out. A subject left out is not on the exam, and no marks are entered for it. Click it again to put it back.",
+    excludeAllClasses: "All classes",
+    excludedSubjects: "Left out:",
+    subjectLeftOut: "left out",
     loadingClasses: "Loading classes…",
     examInformation: "Exam information",
     subjectsLoadAutomaticallyFromTeacherAssignments: "Subjects load automatically from teacher assignments — you never pick them manually.",
