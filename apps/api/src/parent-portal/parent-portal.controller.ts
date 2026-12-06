@@ -68,7 +68,7 @@ export class ParentPortalController {
 
   @Get("notifications")
   listNotifications(@CurrentUser() me: AuthUser) {
-    return this.notificationsService.list(me.schoolId, me.userId);
+    return this.notificationsService.list(me.schoolId, me.userId, undefined, undefined, "PARENT");
   }
 
   @Get("announcements")

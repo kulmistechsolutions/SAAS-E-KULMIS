@@ -30,6 +30,32 @@ export interface NotificationPolicy {
   events: Record<NotifyEvent, boolean>;
 }
 
+/**
+ * Event notices are written once, addressed to nobody, and used to be shown to
+ * everyone who opened the bell — so registering a student told every parent
+ * and every teacher in the school. Those broadcast rows are now office news:
+ * only office staff see them. A family or a teacher hears about an event only
+ * through a notice addressed to them (see `EventAudience`).
+ */
+export const EVENT_TYPES = [
+  "NEW_STUDENT",
+  "EXAM_PUBLISHED",
+  "RESULT_PUBLISHED",
+  "QUIZ_PUBLISHED",
+];
+
+/** Portal roles: they see only what is addressed to them, plus announcements. */
+const PORTAL_ROLES = new Set(["TEACHER", "PARENT", "STUDENT"]);
+
+/** The people an event concerns, beyond the office. */
+export interface EventAudience {
+  /** Classes (optionally one section) whose people should hear. */
+  classes: { classId: string; sectionId?: string | null }[];
+  parents?: boolean;
+  students?: boolean;
+  teachers?: boolean;
+}
+
 @Injectable()
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -81,21 +107,89 @@ export class NotificationsService {
     schoolId: string,
     event: NotifyEvent,
     data: { title: string; body: string; type?: string; userId?: string },
+    audience?: EventAudience,
   ): Promise<void> {
     if (!(await this.inAppAllowed(schoolId, event))) return;
+    const base = {
+      schoolId,
+      title: data.title,
+      body: data.body,
+      type: data.type ?? "INFO",
+    };
+    // The office's copy.
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.notification.create({
-        data: {
-          schoolId,
-          title: data.title,
-          body: data.body,
-          type: data.type ?? "INFO",
-          userId: data.userId ?? null,
-          parentId: null,
-          studentId: null,
-        },
+        data: { ...base, userId: data.userId ?? null, parentId: null, studentId: null },
       }),
     );
+    if (!audience || audience.classes.length === 0) return;
+
+    // Everyone else is addressed by name: the parents, students and teachers
+    // of these classes, and nobody outside them.
+    await this.prisma.forTenant(schoolId, async (tx) => {
+      const classWhere = audience.classes.map((c) =>
+        c.sectionId ? { classId: c.classId, sectionId: c.sectionId } : { classId: c.classId },
+      );
+      const rows: {
+        schoolId: string;
+        title: string;
+        body: string;
+        type: string;
+        userId: string | null;
+        parentId: null;
+        studentId: string | null;
+      }[] = [];
+
+      if (audience.parents || audience.students) {
+        const students = await tx.student.findMany({
+          where: { status: "ACTIVE", OR: classWhere },
+          select: { id: true, parent: { select: { userId: true } } },
+        });
+        if (audience.parents) {
+          const parentUsers = new Set(
+            students.map((s) => s.parent?.userId).filter((u): u is string => !!u),
+          );
+          for (const userId of parentUsers) {
+            rows.push({ ...base, userId, parentId: null, studentId: null });
+          }
+        }
+        if (audience.students) {
+          const school = await this.prisma.school.findUnique({
+            where: { id: schoolId },
+            select: { studentPortalEnabled: true },
+          });
+          if (school?.studentPortalEnabled) {
+            for (const s of students) {
+              rows.push({ ...base, userId: null, parentId: null, studentId: s.id });
+            }
+          }
+        }
+      }
+
+      if (audience.teachers) {
+        const assignments = await tx.teacherAssignment.findMany({
+          where: {
+            OR: audience.classes.map((c) =>
+              c.sectionId
+                ? { classId: c.classId, OR: [{ sectionId: c.sectionId }, { sectionId: null }] }
+                : { classId: c.classId },
+            ),
+          },
+          select: { teacher: { select: { userId: true, status: true } } },
+        });
+        const teacherUsers = new Set(
+          assignments
+            .filter((a) => a.teacher.status === "ACTIVE")
+            .map((a) => a.teacher.userId)
+            .filter((u): u is string => !!u),
+        );
+        for (const userId of teacherUsers) {
+          rows.push({ ...base, userId, parentId: null, studentId: null });
+        }
+      }
+
+      if (rows.length > 0) await tx.notification.createMany({ data: rows });
+    });
   }
 
   list(
@@ -103,7 +197,10 @@ export class NotificationsService {
     userId?: string,
     parentId?: string,
     studentId?: string,
+    /** Who is looking. Teachers, parents and students do not see office news. */
+    viewerRole?: string,
   ) {
+    const officeNews = !viewerRole || !PORTAL_ROLES.has(viewerRole);
     return this.prisma.forTenant(schoolId, (tx) =>
       tx.notification.findMany({
         where: {
@@ -114,7 +211,14 @@ export class NotificationsService {
             // The broadcast row — addressed to nobody in particular, so it
             // must be null on EVERY recipient column. Leaving studentId out
             // here would hand every student-only notice to all staff too.
-            { userId: null, parentId: null, studentId: null },
+            officeNews
+              ? { userId: null, parentId: null, studentId: null }
+              : {
+                  userId: null,
+                  parentId: null,
+                  studentId: null,
+                  type: { notIn: EVENT_TYPES },
+                },
           ],
         },
         orderBy: { createdAt: "desc" },

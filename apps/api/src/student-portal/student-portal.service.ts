@@ -179,6 +179,7 @@ export class StudentPortalService {
       undefined,
       undefined,
       studentId,
+      "STUDENT",
     );
   }
 }

@@ -1229,11 +1229,21 @@ export class QuizService {
       });
     });
 
-    await this.notifications.notifyEvent(schoolId, "quizPublished", {
-      title: "Quiz published",
-      body: `${published.title} is now open to students.`,
-      type: "QUIZ_PUBLISHED",
-    });
+    // A quiz is the students' business: the class it is set for hears, and
+    // the office keeps its copy. Parents and other teachers are not told.
+    await this.notifications.notifyEvent(
+      schoolId,
+      "quizPublished",
+      {
+        title: "Quiz published",
+        body: `${published.title} is now open to students.`,
+        type: "QUIZ_PUBLISHED",
+      },
+      {
+        classes: [{ classId: published.classId, sectionId: published.sectionId }],
+        students: true,
+      },
+    );
     return published;
   }
 

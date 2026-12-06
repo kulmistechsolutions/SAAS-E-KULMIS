@@ -40,7 +40,7 @@ export class NotificationsController {
 
   @Get()
   list(@CurrentUser() me: AuthUser) {
-    return this.notifications.list(me.schoolId, me.userId);
+    return this.notifications.list(me.schoolId, me.userId, undefined, undefined, me.role);
   }
 
   @Roles(UserRole.ADMINISTRATOR)

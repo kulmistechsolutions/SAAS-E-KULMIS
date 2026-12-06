@@ -35,7 +35,7 @@ export class TeacherPortalService {
   }
 
   notifications(schoolId: string, userId: string) {
-    return this.notificationsService.list(schoolId, userId);
+    return this.notificationsService.list(schoolId, userId, undefined, undefined, "TEACHER");
   }
 
   async studentResults(

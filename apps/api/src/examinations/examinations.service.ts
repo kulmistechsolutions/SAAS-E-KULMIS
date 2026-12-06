@@ -484,7 +484,13 @@ export class ExaminationsService {
     return { removed: result.removed };
   }
 
-  async updateExamStatus(schoolId: string, examId: string, status: string) {
+  async updateExamStatus(
+    schoolId: string,
+    examId: string,
+    status: string,
+    /** Set by a group publish, which sends one notice for the whole group. */
+    quiet = false,
+  ) {
     const updatedExam = await this.prisma.forTenant(schoolId, async (tx) => {
       const exam = await tx.exam.findFirst({ where: { id: examId } });
       if (!exam) throw new NotFoundException("Exam not found");
@@ -509,12 +515,22 @@ export class ExaminationsService {
       return updated;
     });
 
-    if (status === "PUBLISHED") {
-      await this.notifications.notifyEvent(schoolId, "examPublished", {
-        title: "Examination published",
-        body: `Results for ${updatedExam.name} are now published.`,
-        type: "EXAM_PUBLISHED",
-      });
+    if (status === "PUBLISHED" && !quiet) {
+      await this.notifications.notifyEvent(
+        schoolId,
+        "examPublished",
+        {
+          title: "Examination published",
+          body: `Results for ${updatedExam.name} are now published.`,
+          type: "EXAM_PUBLISHED",
+        },
+        {
+          classes: [{ classId: updatedExam.classId, sectionId: updatedExam.sectionId }],
+          parents: true,
+          students: true,
+          teachers: true,
+        },
+      );
     }
     return updatedExam;
   }
@@ -551,7 +567,10 @@ export class ExaminationsService {
     if (!group) throw new NotFoundException("Exam group not found");
 
     const exams = await this.prisma.forTenant(schoolId, (tx) =>
-      tx.exam.findMany({ where: { examGroupId }, select: { id: true, status: true } }),
+      tx.exam.findMany({
+        where: { examGroupId },
+        select: { id: true, status: true, classId: true, sectionId: true },
+      }),
     );
 
     let published = 0;
@@ -566,7 +585,7 @@ export class ExaminationsService {
         if (exam.status !== "LOCKED") {
           await this.updateExamStatus(schoolId, exam.id, "LOCKED");
         }
-        await this.updateExamStatus(schoolId, exam.id, "PUBLISHED");
+        await this.updateExamStatus(schoolId, exam.id, "PUBLISHED", true);
         published++;
       } catch {
         failed++;
@@ -584,11 +603,21 @@ export class ExaminationsService {
     });
 
     if (published > 0) {
-      await this.notifications.notifyEvent(schoolId, "resultPublished", {
-        title: "Results published",
-        body: `Results for ${group.name} are now visible to students and parents.`,
-        type: "RESULT_PUBLISHED",
-      });
+      await this.notifications.notifyEvent(
+        schoolId,
+        "resultPublished",
+        {
+          title: "Results published",
+          body: `Results for ${group.name} are now visible to students and parents.`,
+          type: "RESULT_PUBLISHED",
+        },
+        {
+          classes: exams.map((e) => ({ classId: e.classId, sectionId: e.sectionId })),
+          parents: true,
+          students: true,
+          teachers: true,
+        },
+      );
 
       // The families' own copy, if the school has asked for it. Only the
       // students this group actually holds marks for — publishing a group
