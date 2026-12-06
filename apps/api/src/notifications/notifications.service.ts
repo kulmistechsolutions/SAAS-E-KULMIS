@@ -42,6 +42,9 @@ export const EVENT_TYPES = [
   "EXAM_PUBLISHED",
   "RESULT_PUBLISHED",
   "QUIZ_PUBLISHED",
+  // The school's own bill is the office's business, not the families'.
+  "SUBSCRIPTION_EXPIRING",
+  "SUBSCRIPTION_EXPIRED",
 ];
 
 /** Portal roles: they see only what is addressed to them, plus announcements. */
