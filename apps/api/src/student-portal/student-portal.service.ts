@@ -154,7 +154,7 @@ export class StudentPortalService {
    * comes from the caller's own JWT (see StudentPortalController.photo). */
   async photo(schoolId: string, studentId: string) {
     await this.requireActiveStudent(schoolId, studentId);
-    return this.students.getPhoto(schoolId, studentId);
+    return this.students.getPhoto(schoolId, studentId, "view");
   }
 
   async timetableForStudent(schoolId: string, studentId: string) {

@@ -153,6 +153,6 @@ export class ParentPortalService {
       tx.student.findFirst({ where: { id: studentId, parentId }, select: { id: true } }),
     );
     if (!owns) throw new NotFoundException("Child not found");
-    return this.students.getPhoto(schoolId, studentId);
+    return this.students.getPhoto(schoolId, studentId, "view");
   }
 }

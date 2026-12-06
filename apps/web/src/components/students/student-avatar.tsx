@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
-import { useStudentPhoto } from "@/lib/students/photo";
+import { fetchStudentPhotoUrl, useStudentPhoto } from "@/lib/students/photo";
 import { cn } from "@/lib/utils";
 
 interface StudentAvatarProps {
@@ -42,6 +42,19 @@ export function StudentAvatar({
     apiPhotoUrl,
     previewUrl,
   );
+  // The enlarged view gets the larger copy, fetched only when it is opened;
+  // the thumbnail stands in while it arrives.
+  const [largeUrl, setLargeUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lightboxOpen || !studentId || previewUrl || !(hasPhoto ?? !!apiPhotoUrl)) return;
+    let active = true;
+    void fetchStudentPhotoUrl(studentId, "view").then((u) => {
+      if (active && u) setLargeUrl(u);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lightboxOpen, studentId, previewUrl, hasPhoto, apiPhotoUrl]);
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   const canPreview = Boolean(photoUrl && clickable);
 
@@ -88,7 +101,7 @@ export function StudentAvatar({
       {photoUrl ? (
         <ImageLightbox
           open={lightboxOpen}
-          src={photoUrl}
+          src={largeUrl ?? photoUrl}
           alt={name}
           onClose={() => setLightboxOpen(false)}
         />

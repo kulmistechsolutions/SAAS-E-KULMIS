@@ -1249,7 +1249,7 @@ function ExamsTab({ student }: { student: StudentWithParent }) {
   const [result, setResult] = useState<StudentFinalResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState<StudentExamResult | null>(null);
-  const resolvedPhotoUrl = useStudentPhoto(student.id, student.hasPhoto, student.photoUrl);
+  const resolvedPhotoUrl = useStudentPhoto(student.id, student.hasPhoto, student.photoUrl, null, "view");
 
   useEffect(() => {
     let active = true;

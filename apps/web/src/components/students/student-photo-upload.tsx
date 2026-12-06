@@ -48,6 +48,7 @@ export function StudentPhotoUpload({
     hasExistingPhoto,
     existingPhotoUrl,
     previewUrl,
+    "view",
   );
   const displayUrl = previewUrl ?? savedPhotoUrl;
 

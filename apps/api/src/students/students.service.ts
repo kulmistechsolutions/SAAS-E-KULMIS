@@ -18,6 +18,12 @@ import { AuditService } from "../audit/audit.service";
 import { rosterRanks, sectionRanks, spreadTies } from "./roster";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
+import {
+  ALL_VARIANTS,
+  renderVariant,
+  variantKey,
+  type PhotoVariant,
+} from "./photo-variants";
 import { FeesService } from "../finance/fees.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { hashPassword } from "../auth/password.util";
@@ -215,6 +221,7 @@ export class StudentsService {
     key: string | null | undefined,
   ): Promise<void> {
     if (!key) return;
+    await this.removePhotoVariants(key);
     try {
       await this.storage.removeObject(this.bucket, key);
       this.logger.log(
@@ -784,9 +791,55 @@ export class StudentsService {
     });
   }
 
+  /** The smaller copies go with the photo they were made from. */
+  private async removePhotoVariants(key: string): Promise<void> {
+    for (const v of ALL_VARIANTS) {
+      await this.storage
+        .removeObject(this.bucket, variantKey(key, v))
+        .catch(() => undefined);
+    }
+  }
+
+  /**
+   * A reduced copy of the photo, made the first time it is asked for and
+   * stored, so every later request is a small file read. If anything goes
+   * wrong making it, the original is served — a slow face beats no face.
+   */
+  private async photoVariant(
+    key: string,
+    variant: PhotoVariant,
+  ): Promise<Buffer | null> {
+    const vKey = variantKey(key, variant);
+    try {
+      return await this.storage.getObject(this.bucket, vKey);
+    } catch {
+      // Not made yet.
+    }
+    try {
+      const original = await this.storage.getObject(this.bucket, key);
+      const out = await renderVariant(original, variant);
+      // Never serve a "smaller" copy that is not smaller.
+      if (out.length >= original.length) return original;
+      await this.storage
+        .putObject(this.bucket, vKey, out, "image/jpeg")
+        .catch((err) =>
+          this.logger.warn(
+            `Could not store ${variant} photo ${vKey}: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+      return out;
+    } catch (err) {
+      this.logger.warn(
+        `Could not make ${variant} photo for ${key}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
+  }
+
   async getPhoto(
     schoolId: string,
     id: string,
+    variant?: PhotoVariant,
   ): Promise<{ buffer: Buffer; contentType: string }> {
     const row = await this.prisma.forTenant(schoolId, (tx) =>
       tx.student.findFirst({
@@ -796,6 +849,10 @@ export class StudentsService {
     );
     if (!row?.photoKey) {
       throw new NotFoundException("Student photo not found");
+    }
+    if (variant) {
+      const small = await this.photoVariant(row.photoKey, variant);
+      if (small) return { buffer: small, contentType: "image/jpeg" };
     }
     try {
       const buffer = await this.storage.getObject(this.bucket, row.photoKey);
@@ -836,6 +893,8 @@ export class StudentsService {
       if (existing.photoKey && existing.photoKey !== key) {
         await this.removePhotoObject(existing.photoKey);
       }
+      // Same key, new picture: the old small copies would show the old face.
+      await this.removePhotoVariants(key);
       this.logger.log(
         `Photo upload: student=${id} bucket=${this.bucket} key=${key} bytes=${buffer.length} mime=${mime}`,
       );

@@ -9,9 +9,11 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
 } from "@nestjs/common";
-import type { Response } from "express";
+import type { Request, Response } from "express";
+import { isPhotoVariant, sendPhoto } from "./photo-variants";
 import {
   addStudentClassSchema,
   registerStudentSchema,
@@ -198,16 +200,17 @@ export class StudentsController {
   async getPhoto(
     @CurrentUser() me: AuthUser,
     @Param("id") id: string,
+    @Query("size") size: string | undefined,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     await this.assertCanAccessStudent(me, id);
     const { buffer, contentType } = await this.students.getPhoto(
       me.schoolId,
       id,
+      isPhotoVariant(size) ? size : undefined,
     );
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.send(buffer);
+    sendPhoto(req, res, buffer, contentType);
   }
 
   @Roles(UserRole.ADMINISTRATOR)

@@ -180,6 +180,9 @@ const TENANT = process.env.NEXT_PUBLIC_TENANT_SUBDOMAIN ?? "demo";
 
 export async function apiFetchStudentPhotoBlob(
   studentId: string,
+  /** "thumb" (256px) for avatars, "view" (1024px) to look at; omit for the original. */
+  size?: "thumb" | "view",
+  version?: number,
 ): Promise<Blob> {
   const token = getAccessToken();
   const headers: Record<string, string> = {
@@ -187,9 +190,14 @@ export async function apiFetchStudentPhotoBlob(
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}/api/students/${studentId}/photo`, {
-    headers,
-  });
+  const q = new URLSearchParams();
+  if (size) q.set("size", size);
+  if (version) q.set("v", String(version));
+  const qs = q.toString();
+  const res = await fetch(
+    `${API_URL}/api/students/${studentId}/photo${qs ? `?${qs}` : ""}`,
+    { headers },
+  );
   if (!res.ok) {
     throw new Error(
       res.status === 404 ? "Photo not found" : "Failed to load photo",
