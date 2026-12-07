@@ -1052,6 +1052,17 @@ export const generated = {
     createExamination: "Create Examination",
     enterpriseExamCreationWorkflowSubjectsAre: "Enterprise exam creation workflow — subjects are loaded automatically from teacher assignments. Supports multiple classes, sections, weighted terms, and school Excel import.",
   },
+  platformPrompt: {
+    fromPlatform: "Message from eKulmis",
+    close: "Close",
+    later: "Later",
+    send: "Send answer",
+    sending: "Sending…",
+    yourAnswer: "Your answer",
+    answerPlaceholder: "Write your answer or suggestion here…",
+    thanks: "Thank you — your answer was sent.",
+    pickOrWrite: "Choose an answer or write one first.",
+  },
   examinationsExamCreationWizard: {
     excludeSubjectsTitle: "Subjects in this exam",
     excludeSubjectsHelp: "Click a subject to leave it out. A subject left out is not on the exam, and no marks are entered for it. Click it again to put it back.",

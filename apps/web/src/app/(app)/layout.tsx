@@ -14,6 +14,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { cn } from "@/lib/utils";
 import { SubscriptionBanner } from "@/components/subscriptions/subscription-banner";
+import { PlatformPromptHost } from "@/components/platform-prompts/prompt-host";
 import {
   isFullAccessRole,
   isPortalRole,
@@ -196,6 +197,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           ) : (
             <>
               <SubscriptionBanner />
+              <PlatformPromptHost />
               {children}
             </>
           )}

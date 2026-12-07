@@ -19,6 +19,7 @@ import {
   Settings2,
   Shield,
   Sparkles,
+  MessagesSquare,
   Layers,
   ExternalLink,
   BarChart3,
@@ -53,6 +54,7 @@ const NAV: {
     items: [
       { href: "/platform", label: "Dashboard", icon: LayoutDashboard, exact: true },
       { href: "/platform/notifications", label: "Notifications", icon: Bell },
+      { href: "/platform/prompts", label: "Messages & feedback", icon: MessagesSquare },
       { href: "/platform/schools", label: "Schools", icon: Building2 },
       { href: "/platform/school-activity", label: "School Activity", icon: Activity },
       { href: "/platform/system-health", label: "System Health", icon: Server },

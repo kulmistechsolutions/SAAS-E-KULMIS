@@ -11,6 +11,12 @@ import { PlatformService } from "./platform.service";
 import { DataHealthService } from "./data-health.service";
 import { SystemHealthService } from "./system-health.service";
 import { PlatformGuard } from "./platform.guard";
+import { PlatformRolesGuard } from "./platform-roles.guard";
+import { PlatformPromptsService } from "../platform-prompts/platform-prompts.service";
+import {
+  PlatformPromptsAdminController,
+  PlatformPromptsSchoolController,
+} from "../platform-prompts/platform-prompts.controller";
 
 /** Platform (Super Admin) layer — manages all tenants, separate from schools. */
 @Module({
@@ -29,6 +35,8 @@ import { PlatformGuard } from "./platform.guard";
     PlatformAuthController,
     SchoolsController,
     PlatformDashboardController,
+    PlatformPromptsAdminController,
+    PlatformPromptsSchoolController,
   ],
   providers: [DataHealthService, SystemHealthService, 
     PlatformAuthService,
@@ -36,6 +44,8 @@ import { PlatformGuard } from "./platform.guard";
     SchoolSignInService,
     PlatformService,
     PlatformGuard,
+    PlatformRolesGuard,
+    PlatformPromptsService,
   ],
 })
 export class PlatformModule {}

@@ -3539,3 +3539,82 @@ model ExamTimetable {
   @@index([schoolId])
   @@map("exam_timetables")
 }
+
+/// A message or question the platform owner puts in front of school staff:
+/// a price change, an update, or a question they can answer in a box.
+/// Platform-owned, so it has no schoolId; what each school did with it lives
+/// in PlatformPromptView / PlatformPromptResponse.
+model PlatformPrompt {
+  id          String    @id @default(cuid())
+  /// ANNOUNCEMENT (read and close) or QUESTION (answer wanted).
+  kind        String    @default("ANNOUNCEMENT")
+  /// INFO | OFFER | UPDATE | WARNING — only changes the colour.
+  tone        String    @default("INFO")
+  /// MODAL (pops up) or BANNER (a strip above the page).
+  display     String    @default("MODAL")
+  title       String
+  body        String
+  /// Answer buttons for a QUESTION; empty = free text only.
+  choices     String[]  @default([])
+  /// A QUESTION also shows a text box.
+  allowText   Boolean   @default(true)
+  ctaLabel    String?
+  ctaUrl      String?
+  /// Route prefixes it shows on ("/dashboard", "/finance"); empty = every page.
+  pages       String[]  @default([])
+  /// Roles it is for; empty = every staff role.
+  roles       String[]  @default(["ADMINISTRATOR", "SUPER_ADMINISTRATOR"])
+  /// Schools it is for; empty = every school.
+  schoolIds   String[]  @default([])
+  /// Times one person is shown it before it stops; 0 = until they close or answer.
+  maxViews    Int       @default(3)
+  dismissible Boolean   @default(true)
+  /// ACTIVE | PAUSED | ENDED
+  status      String    @default("ACTIVE")
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  views     PlatformPromptView[]
+  responses PlatformPromptResponse[]
+
+  @@index([status, startsAt])
+  @@map("platform_prompts")
+}
+
+model PlatformPromptView {
+  id          String    @id @default(cuid())
+  promptId    String
+  schoolId    String
+  userId      String
+  views       Int       @default(0)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  dismissedAt DateTime?
+
+  prompt PlatformPrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  @@unique([promptId, userId])
+  @@index([schoolId])
+  @@map("platform_prompt_views")
+}
+
+model PlatformPromptResponse {
+  id        String   @id @default(cuid())
+  promptId  String
+  schoolId  String
+  userId    String
+  username  String?
+  choice    String?
+  text      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prompt PlatformPrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+
+  @@unique([promptId, userId])
+  @@index([schoolId])
+  @@map("platform_prompt_responses")
+}

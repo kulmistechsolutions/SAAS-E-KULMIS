@@ -1052,6 +1052,17 @@ export const soGenerated: PartialDictionary = {
     createExamination: "Abuur Imtixaan",
     enterpriseExamCreationWorkflowSubjectsAre: "Habka abuurista imtixaanka — maadooyinka si toos ah ayaa looga soo qaadaa xilalka macallimiinta. Wuxuu taageeraa fasallo badan, qaybo, xilliyo miisaan leh iyo soo gelinta Excel-ka dugsiga.",
   },
+  platformPrompt: {
+    fromPlatform: "Fariin ka timid eKulmis",
+    close: "Xir",
+    later: "Mar dambe",
+    send: "Dir jawaabta",
+    sending: "Waa la dirayaa…",
+    yourAnswer: "Jawaabtaada",
+    answerPlaceholder: "Halkan ku qor jawaabtaada ama talobixintaada…",
+    thanks: "Mahadsanid — jawaabtaada waa la diray.",
+    pickOrWrite: "Marka hore dooro jawaab ama qor mid.",
+  },
   examinationsExamCreationWizard: {
     excludeSubjectsTitle: "Maaddooyinka imtixaankan",
     excludeSubjectsHelp: "Riix maaddo si aad uga reebto. Maaddada la reebo imtixaanka kuma jirto, dhibcahedana lama gelin doono. Mar kale riix si aad u soo celiso.",

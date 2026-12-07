@@ -1391,3 +1391,86 @@ export interface DataHealth {
 export async function fetchDataHealth(): Promise<DataHealth> {
   return platformFetch<DataHealth>("/platform/dashboard/data-health");
 }
+
+// ── Messages & feedback to schools ───────────────────────────────────────
+
+export type PromptKind = "ANNOUNCEMENT" | "QUESTION";
+export type PromptTone = "INFO" | "OFFER" | "UPDATE" | "WARNING";
+export type PromptDisplay = "MODAL" | "BANNER";
+export type PromptStatus = "ACTIVE" | "PAUSED" | "ENDED";
+
+export interface PlatformPromptInput {
+  kind: PromptKind;
+  tone: PromptTone;
+  display: PromptDisplay;
+  title: string;
+  body: string;
+  choices: string[];
+  allowText: boolean;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  pages: string[];
+  roles: string[];
+  schoolIds: string[];
+  maxViews: number;
+  dismissible: boolean;
+  status: PromptStatus;
+  startsAt?: string;
+  endsAt: string | null;
+}
+
+export interface PlatformPromptStats {
+  targetedSchools: number;
+  seenSchools: number;
+  seenPeople: number;
+  totalViews: number;
+  closed: number;
+  responses: number;
+  answeredSchools: number;
+  pendingSchools: number;
+}
+
+export interface PlatformPromptRow extends PlatformPromptInput {
+  id: string;
+  startsAt: string;
+  createdAt: string;
+  createdBy: string | null;
+  stats: PlatformPromptStats;
+}
+
+export interface PlatformPromptDetail {
+  prompt: PlatformPromptRow;
+  choiceCounts: Record<string, number>;
+  schools: {
+    schoolId: string;
+    name: string;
+    subdomain: string;
+    seenPeople: number;
+    totalViews: number;
+    lastSeenAt: string | null;
+    closed: number;
+    responses: number;
+    state: "ANSWERED" | "SEEN" | "NOT_SEEN";
+  }[];
+  responses: {
+    id: string;
+    schoolId: string;
+    schoolName: string;
+    subdomain: string;
+    username: string | null;
+    choice: string | null;
+    text: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }[];
+}
+
+export const fetchPlatformPrompts = () => platformFetch<PlatformPromptRow[]>("/platform/prompts");
+export const fetchPlatformPrompt = (id: string) =>
+  platformFetch<PlatformPromptDetail>(`/platform/prompts/${id}`);
+export const createPlatformPrompt = (body: PlatformPromptInput) =>
+  platformFetch<PlatformPromptRow>("/platform/prompts", { method: "POST", body });
+export const updatePlatformPrompt = (id: string, body: PlatformPromptInput) =>
+  platformFetch<PlatformPromptRow>(`/platform/prompts/${id}`, { method: "PUT", body });
+export const setPlatformPromptStatus = (id: string, status: PromptStatus) =>
+  platformFetch<PlatformPromptRow>(`/platform/prompts/${id}/status`, { method: "PATCH", body: { status } });

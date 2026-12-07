@@ -1051,6 +1051,17 @@ export const arGenerated: PartialDictionary = {
     createExamination: "إنشاء امتحان",
     enterpriseExamCreationWorkflowSubjectsAre: "سير عمل إنشاء الامتحانات — تُحمَّل المواد تلقائيًا من إسنادات المعلمين. يدعم عدة صفوف وشعب وفصولًا مرجّحة واستيراد Excel.",
   },
+  platformPrompt: {
+    fromPlatform: "رسالة من eKulmis",
+    close: "إغلاق",
+    later: "لاحقاً",
+    send: "إرسال الإجابة",
+    sending: "جارٍ الإرسال…",
+    yourAnswer: "إجابتك",
+    answerPlaceholder: "اكتب إجابتك أو اقتراحك هنا…",
+    thanks: "شكراً — تم إرسال إجابتك.",
+    pickOrWrite: "اختر إجابة أو اكتب واحدة أولاً.",
+  },
   examinationsExamCreationWizard: {
     excludeSubjectsTitle: "مواد هذا الامتحان",
     excludeSubjectsHelp: "انقر على مادة لاستبعادها. المادة المستبعدة لا تدخل في الامتحان ولا تُدخل لها درجات. انقر عليها مرة أخرى لإعادتها.",
