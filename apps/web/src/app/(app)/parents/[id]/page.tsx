@@ -296,18 +296,23 @@ export default function ParentProfilePage({
               />
               <div className="rounded-xl border bg-secondary/30 px-4 py-3 sm:col-span-2">
                 <p className="text-xs text-muted-foreground">{t("parents.password")}</p>
-                <p className="mt-0.5 font-mono font-medium">
-                  {showPassword ? parent.password : "••••••••••"}
-                </p>
+                {showPassword && parent.password ? (
+                  <div className="mt-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+                    <p className="text-emerald-800 dark:text-emerald-300">{t("teachers.newPasswordSaved")}</p>
+                    <code className="mt-1 block font-mono text-base font-semibold">{parent.password}</code>
+                  </div>
+                ) : null}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("parents.parentsStartOnTheDefault")}{" "}
                   <span className="font-mono">12345</span>{t("parents.resetReturnsThemToItOr")}
                 </p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                  <RevealPassword
-                    key={String(resetting)}
-                    path={`/parents/${parent.id}/password`}
-                  />
+                  {!(showPassword && parent.password) && (
+                    <RevealPassword
+                      key={String(resetting)}
+                      path={`/parents/${parent.id}/password`}
+                    />
+                  )}
                   <Button
                     className="h-8 px-3 text-xs"
                     disabled={resetting}

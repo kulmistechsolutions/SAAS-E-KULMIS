@@ -5187,7 +5187,7 @@ export const arGenerated: PartialDictionary = {
     setNewPassword: "تعيين كلمة مرور جديدة",
     newPasswordPlaceholder: "اكتب كلمة مرور جديدة",
     ownPasswordHint: "كلمة المرور التي اختارها المعلم بنفسه لا تُعرض أبداً، حتى للمدير. استخدم «Show password» لمعرفة ما إذا كان لا يزال يستخدم كلمة المرور التي أصدرتها المدرسة؛ ولإعادة دخوله اكتب كلمة مرور جديدة هنا واحفظها.",
-    newPasswordSaved: "تم حفظ كلمة المرور الجديدة. أعطها للمعلم:",
+    newPasswordSaved: "تم حفظ كلمة المرور الجديدة. أعطها لصاحب الحساب:",
     onlyActiveTeachersMayLogIn: "المعلمون النشطون وحدهم يمكنهم تسجيل الدخول. يُمنع المعلمون غير النشطين من البوابة.",
     resetTo: "إعادة التعيين إلى",
     subjectAssignment: "إسناد مادة",

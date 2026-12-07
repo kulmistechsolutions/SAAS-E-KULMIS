@@ -5287,7 +5287,7 @@ export const generated = {
     setNewPassword: "Set a new password",
     newPasswordPlaceholder: "Type a new password",
     ownPasswordHint: "A password the teacher chose themselves is never shown, not even to an administrator. Use “Show password” to check whether the teacher still uses the one the school issued; to let them in again, type a new password here and save it.",
-    newPasswordSaved: "New password saved. Give it to the teacher:",
+    newPasswordSaved: "New password saved. Give it to the account owner:",
     onlyActiveTeachersMayLogIn: "Only active teachers may log in. Inactive teachers are blocked at the portal.",
     resetTo: "Reset to",
     subjectAssignment: "subject assignment",

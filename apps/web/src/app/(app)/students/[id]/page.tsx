@@ -326,6 +326,7 @@ function PersonalTab({
 }
 
 function StudentPortalLoginCard({ student }: { student: StudentWithParent }) {
+  const tr = useT();
   const [resetting, setResetting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [customPw, setCustomPw] = useState("");
@@ -360,19 +361,24 @@ function StudentPortalLoginCard({ student }: { student: StudentWithParent }) {
   return (
     <div className="rounded-xl border bg-secondary/30 px-4 py-3">
       <p className="text-xs text-muted-foreground">Student Portal Login</p>
-      <p className="mt-0.5 font-mono font-medium">
-        {revealedPassword ? revealedPassword : "••••••••••"}
-      </p>
+      {revealedPassword ? (
+        <div className="mt-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+          <p className="text-emerald-800 dark:text-emerald-300">{tr("teachers.newPasswordSaved")}</p>
+          <code className="mt-1 block font-mono text-base font-semibold">{revealedPassword}</code>
+        </div>
+      ) : null}
       <p className="mt-1 text-xs text-muted-foreground">
         Students start on their Student ID (<span className="font-mono">{student.code}</span>) as
         their portal password. Reset only if the student says they can&apos;t sign in —
         most of the time it means they simply forgot it, not that something is broken.
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <RevealPassword
-          key={`${revealedPassword ?? ""}${resetting}`}
-          path={`/students/${student.id}/portal-password`}
-        />
+        {!revealedPassword && (
+          <RevealPassword
+            key={String(resetting)}
+            path={`/students/${student.id}/portal-password`}
+          />
+        )}
         <Button
           variant="outline"
           className="h-8 px-3 text-xs"
