@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
+import { printImage } from "./print-image";
 
 @Injectable()
 export class DocumentsService {
@@ -64,6 +65,11 @@ export class DocumentsService {
     /** Tallest the banner may be, as a share of the page height (default 0.22). */
     bannerMaxRatio?: number;
   }): Promise<Buffer> {
+    const [bannerBuffer, logoBuffer] = await Promise.all([
+      printImage(opts.bannerBuffer, "banner"),
+      printImage(opts.logoBuffer, "logo"),
+    ]);
+    opts = { ...opts, bannerBuffer, logoBuffer };
     return new Promise((resolve, reject) => {
       const M = 36;
       const doc = new PDFDocument({

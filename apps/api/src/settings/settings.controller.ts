@@ -6,9 +6,11 @@ import {
   Get,
   Patch,
   Post,
+  Req,
   Res,
 } from "@nestjs/common";
-import type { Response } from "express";
+import type { Request, Response } from "express";
+import { imageMime, printImage, sendImage } from "../documents/print-image";
 import {
   updateSettingsSchema,
   uploadHeaderImageSchema,
@@ -44,11 +46,14 @@ export class SettingsController {
    */
   @Public()
   @Get("logo")
-  async logo(@CurrentTenant() tenant: TenantContext, @Res() res: Response) {
-    const { buffer, contentType } = await this.settings.getLogoFile(tenant.schoolId);
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.send(buffer);
+  async logo(
+    @CurrentTenant() tenant: TenantContext,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const file = await this.settings.getLogoFile(tenant.schoolId);
+    const buffer = (await printImage(file.buffer, "webLogo")) ?? file.buffer;
+    sendImage(req, res, buffer, imageMime(buffer, file.contentType));
   }
 
   /** Full settings — staff only (portal roles read branding via /branding). */
@@ -97,13 +102,14 @@ export class SettingsController {
   /** Public letterhead bytes, for the same reason as the logo above. */
   @Public()
   @Get("header-image")
-  async headerImage(@CurrentTenant() tenant: TenantContext, @Res() res: Response) {
-    const { buffer, contentType } = await this.settings.getHeaderImageFile(
-      tenant.schoolId,
-    );
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.send(buffer);
+  async headerImage(
+    @CurrentTenant() tenant: TenantContext,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const file = await this.settings.getHeaderImageFile(tenant.schoolId);
+    const buffer = (await printImage(file.buffer, "banner")) ?? file.buffer;
+    sendImage(req, res, buffer, imageMime(buffer, file.contentType));
   }
 
   /** Upload/replace the letterhead banner — administrators only. */

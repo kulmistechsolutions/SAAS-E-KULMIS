@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import { formatMinutes, WEEKDAY_NAMES } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
+import { printImage } from "../documents/print-image";
 
 interface Cell {
   top: string;
@@ -72,7 +73,7 @@ export class TimetablePdfService {
     if (school?.logoKey) {
       try {
         const bucket = this.config.get<string>("MINIO_BUCKET") ?? "ekulmis";
-        logo = await this.storage.getObject(bucket, school.logoKey);
+        logo = await printImage(await this.storage.getObject(bucket, school.logoKey), "logo");
       } catch {
         // Production runs on local filesystem storage where this can fail;
         // a missing logo must never cost the school its timetable.
