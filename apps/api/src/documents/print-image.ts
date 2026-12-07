@@ -38,7 +38,9 @@ async function shrink(buf: Buffer, kind: PrintImageKind): Promise<Buffer> {
   const sized = img.resize({ width: px, height: px, fit: "inside", withoutEnlargement: true });
   // A logo may be drawn on a coloured card, so its transparency is kept.
   return meta.hasAlpha
-    ? sized.png({ compressionLevel: 9 }).toBuffer()
+    ? // A 256-colour palette at this size is indistinguishable for a crest
+      // and a quarter of the bytes.
+      sized.png({ palette: true, quality: 90, compressionLevel: 9 }).toBuffer()
     : sized.jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 }
 
