@@ -39,41 +39,23 @@ import type {
 
 const EMPTY: TeachersState = { teachers: [], assignments: [], teacherSeq: 0 };
 
-const PASSWORD_CACHE_KEY = "ek_teacher_passwords";
-
-function readPasswordCache(): Record<string, string> {
-  if (typeof window === "undefined") return {};
+/**
+ * The admin's browser used to keep every password it had set in
+ * localStorage and show that as "the password". It went stale the moment a
+ * teacher changed their own, and it left passwords readable on a shared
+ * office computer. Passwords now live only on the server (one-way), and the
+ * old copy is wiped.
+ */
+if (typeof window !== "undefined") {
   try {
-    return JSON.parse(
-      localStorage.getItem(PASSWORD_CACHE_KEY) ?? "{}",
-    ) as Record<string, string>;
+    localStorage.removeItem("ek_teacher_passwords");
   } catch {
-    return {};
+    /* storage unavailable */
   }
 }
 
-function writePasswordCache(id: string, password: string) {
-  if (typeof window === "undefined") return;
-  const cache = readPasswordCache();
-  cache[id] = password;
-  localStorage.setItem(PASSWORD_CACHE_KEY, JSON.stringify(cache));
-}
-
 function withStoredPasswords(teachers: Teacher[]): Teacher[] {
-  const cache = readPasswordCache();
-  return teachers.map((t) => ({
-    ...t,
-    password: cache[t.id] ?? DEFAULT_TEACHER_PASSWORD,
-  }));
-}
-
-function patchTeacherPassword(id: string, password: string) {
-  const st = ensure();
-  setState({
-    ...st,
-    teachers: st.teachers.map((t) => (t.id === id ? { ...t, password } : t)),
-  });
-  writePasswordCache(id, password);
+  return teachers.map((t) => ({ ...t, password: "" }));
 }
 
 let state: TeachersState | null = null;
@@ -435,7 +417,6 @@ export async function registerTeacher(
       password: input.password?.trim() || DEFAULT_TEACHER_PASSWORD,
     });
     const password = res.initialPassword;
-    writePasswordCache(res.teacher.id, password);
     if (!opts?.skipRefresh) await refreshTeachers();
     else {
       const st = ensure();
@@ -523,7 +504,6 @@ export async function resetTeacherPassword(
       method: "POST",
       body: { newPassword: password },
     });
-    patchTeacherPassword(id, password);
     return { ok: true, password };
   } catch (e) {
     return { ok: false, error: apiErr(e, "Failed to reset password.") };

@@ -130,12 +130,17 @@ function TeacherProfileContent({ id }: { id: string }) {
   const [assignOpen, setAssignOpen] = useState(false);
   const [editAssign, setEditAssign] = useState<TeacherAssignment | null>(null);
   const [deleteAssign, setDeleteAssign] = useState<TeacherAssignment | null>(null);
-  const [loginPassword, setLoginPassword] = useState(DEFAULT_TEACHER_PASSWORD);
+  // Starts empty: the box is for giving a new password, never a display of
+  // the current one (which may be one the teacher chose and nobody can read).
+  const [loginPassword, setLoginPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  /** The password the admin just set, shown once so it can be passed on. */
+  const [issued, setIssued] = useState<string | null>(null);
 
   useEffect(() => {
-    if (teacher) setLoginPassword(teacher.password || DEFAULT_TEACHER_PASSWORD);
-  }, [teacher?.id, teacher?.password]);
+    setLoginPassword("");
+    setIssued(null);
+  }, [teacher?.id]);
 
   if (!mounted) {
     return <div className="flex h-64 items-center justify-center text-muted-foreground">{t("teachers.loadingProfile")}</div>;
@@ -165,16 +170,21 @@ function TeacherProfileContent({ id }: { id: string }) {
     setSavingPassword(false);
     if (res.ok) {
       toast(`Password updated for ${teacher!.code}.`, "success");
+      setIssued(next);
+      setLoginPassword("");
     } else {
       toast(res.error ?? "Save failed", "error");
     }
   }
 
   async function handleResetPassword() {
-    setLoginPassword(DEFAULT_TEACHER_PASSWORD);
+    setSavingPassword(true);
     const res = await resetTeacherPassword(teacher!.id, DEFAULT_TEACHER_PASSWORD);
+    setSavingPassword(false);
     if (res.ok) {
       toast(`Password reset to ${DEFAULT_TEACHER_PASSWORD}.`, "success");
+      setIssued(DEFAULT_TEACHER_PASSWORD);
+      setLoginPassword("");
     } else {
       toast(res.error ?? "Reset failed", "error");
     }
@@ -242,31 +252,38 @@ function TeacherProfileContent({ id }: { id: string }) {
           {tab === "login" && (
             <div className="max-w-md space-y-4">
               <Field label={t("teachers.username")} value={<span className="font-mono">{teacher.username}</span>} />
-              <RevealPassword
-                key={String(savingPassword)}
-                path={`/teachers/${teacher.id}/password`}
-              />
+              {issued ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+                  <p className="text-emerald-800 dark:text-emerald-300">{t("teachers.newPasswordSaved")}</p>
+                  <code className="mt-1 block font-mono text-base font-semibold">{issued}</code>
+                </div>
+              ) : (
+                <RevealPassword
+                  key={String(savingPassword)}
+                  path={`/teachers/${teacher.id}/password`}
+                />
+              )}
               <div className="space-y-2">
-                <Label>{t("teachers.password")}</Label>
+                <Label>{t("teachers.setNewPassword")}</Label>
                 <Input
                   type="text"
                   className="font-mono"
+                  autoComplete="off"
                   value={loginPassword}
+                  placeholder={t("teachers.newPasswordPlaceholder")}
                   onChange={(e) => setLoginPassword(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("teachers.defaultSamplePasswordIs")} {DEFAULT_TEACHER_PASSWORD}{t("teachers.passwordIsShownInPlainText")}
-                </p>
+                <p className="text-xs text-muted-foreground">{t("teachers.ownPasswordHint")}</p>
               </div>
               <p className="text-xs text-muted-foreground">
                 {t("teachers.onlyActiveTeachersMayLogIn")}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void handleSavePassword()} disabled={savingPassword}>
+                <Button onClick={() => void handleSavePassword()} disabled={savingPassword || loginPassword.trim().length === 0}>
                   <KeyRound className="me-2 h-4 w-4" />
                   {savingPassword ? "Saving…" : "Save Password"}
                 </Button>
-                <Button variant="outline" onClick={() => void handleResetPassword()}>
+                <Button variant="outline" disabled={savingPassword} onClick={() => void handleResetPassword()}>
                   {t("teachers.resetTo")} {DEFAULT_TEACHER_PASSWORD}
                 </Button>
               </div>
