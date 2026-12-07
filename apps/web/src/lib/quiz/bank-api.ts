@@ -30,6 +30,7 @@ export interface BankItem {
   marks: number;
   direction: "AUTO" | "LTR" | "RTL" | null;
   contentFont: string | null;
+  imageKey?: string | null;
   usageCount: number;
   lastUsedAt: string | null;
   createdAt: string;

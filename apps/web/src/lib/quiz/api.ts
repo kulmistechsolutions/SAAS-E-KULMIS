@@ -28,6 +28,8 @@ export interface ApiQuizQuestion {
   /** Overrides the quiz's own setting for this one question. */
   direction?: "AUTO" | "LTR" | "RTL" | null;
   contentFont?: string | null;
+  /** A picture shown with the question. */
+  imageKey?: string | null;
   /** The question as the teacher formatted it; null when it is plain. */
   questionHtml?: string | null;
   /** The formatted options, index-aligned with `options`. */
@@ -59,6 +61,7 @@ export interface QuizBuilderQuestion {
   marks: number;
   direction?: "AUTO" | "LTR" | "RTL" | null;
   contentFont?: string | null;
+  imageKey?: string | null;
   questionHtml?: string | null;
   optionsHtml?: string[] | null;
   acceptedAnswers?: QuizTfAccepted | null;
@@ -246,6 +249,7 @@ export interface QuizAttemptReview {
     direction?: "AUTO" | "LTR" | "RTL" | null;
     contentFont?: string | null;
     questionHtml?: string | null;
+    imageKey?: string | null;
   }[];
 }
 

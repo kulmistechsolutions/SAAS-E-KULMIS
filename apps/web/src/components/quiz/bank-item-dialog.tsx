@@ -148,7 +148,7 @@ export function BankItemDialog({
                   const next = e.target.value as QType;
                   setType(next);
                   // A fresh question of the new type, keeping the words typed.
-                  setQ((prev) => ({ ...blankQuestion(next), question: prev.question, questionHtml: prev.questionHtml }));
+                  setQ((prev) => ({ ...blankQuestion(next), question: prev.question, questionHtml: prev.questionHtml, imageKey: prev.imageKey }));
                 }}
                 className="h-9"
               >

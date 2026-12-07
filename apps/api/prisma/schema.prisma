@@ -1876,6 +1876,9 @@ model QuizQuestion {
   direction           String?
   /// An Arabic face for this question alone. Null means "as the quiz says".
   contentFont         String?
+  /// A picture shown with the question (a diagram, a map, a figure):
+  /// a storage key under quiz-images/<schoolId>/, or null.
+  imageKey            String?
   /// Taken off the paper, kept on the record.
   ///
   /// Answers are stored against question ids, so deleting a question a student
@@ -1988,6 +1991,7 @@ model QuestionBankItem {
   marks           Int       @default(1)
   direction       String?
   contentFont     String?
+  imageKey        String?
   usageCount      Int       @default(0)
   lastUsedAt      DateTime?
   archivedAt      DateTime?

@@ -1,5 +1,6 @@
 "use client";
 
+import { QuizImage } from "@/components/quiz/quiz-image";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Lock, Pencil, Search, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -221,6 +222,7 @@ export function BankBrowser({
                     font={it.contentFont}
                     className="line-clamp-3 text-sm font-medium"
                   />
+                  <QuizImage imageKey={it.imageKey} className="mt-2 max-h-28" />
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
                       {TYPE_LABEL[it.questionType as keyof typeof TYPE_LABEL] ?? it.questionType}

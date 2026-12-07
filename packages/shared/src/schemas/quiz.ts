@@ -48,6 +48,11 @@ export const quizQuestionSchema = z
     direction: z.enum(["AUTO", "LTR", "RTL"]).nullish(),
     /** An Arabic face for this question alone. Null follows the quiz. */
     contentFont: z.string().max(40).nullish(),
+    /**
+     * A picture shown with the question, as the key the upload returned.
+     * The server keeps it only when it is one of this school's own pictures.
+     */
+    imageKey: z.string().max(200).nullish(),
     question: z.string().min(1),
     /**
      * The same question with the teacher's formatting, when there is any.
@@ -310,3 +315,10 @@ export const practiceQuizSubmitSchema = z.object({
 export type PracticeQuizSubmitInput = z.infer<typeof practiceQuizSubmitSchema>;
 
 export type GradeQuizAnswerInput = z.infer<typeof gradeQuizAnswerSchema>;
+
+/** A picture for a quiz question, sent as base64 (resized in the browser first). */
+export const uploadQuizImageSchema = z.object({
+  file: z.string().min(1),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+});
+export type UploadQuizImageInput = z.infer<typeof uploadQuizImageSchema>;

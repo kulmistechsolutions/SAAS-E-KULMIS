@@ -1,5 +1,6 @@
 "use client";
 
+import { QuizImage } from "@/components/quiz/quiz-image";
 import { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -108,13 +109,16 @@ export function AttemptMarksDialog({
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 gap-1.5 font-medium">
                       <span className="shrink-0 tabular-nums">{q.number}.</span>
-                      <RichText
-                        as="p"
-                        text={q.question}
-                        html={q.questionHtml}
-                        direction={q.direction}
-                        quizDirection={review.quiz.direction}
-                      />
+                      <div className="min-w-0">
+                        <RichText
+                          as="p"
+                          text={q.question}
+                          html={q.questionHtml}
+                          direction={q.direction}
+                          quizDirection={review.quiz.direction}
+                        />
+                        <QuizImage imageKey={q.imageKey} className="mt-2 max-h-48" />
+                      </div>
                     </div>
                     <span
                       className={cn(

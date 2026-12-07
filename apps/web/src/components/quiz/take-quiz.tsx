@@ -53,6 +53,7 @@ import { FlaskConical, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useHydrated } from "@/lib/use-hydrated";
+import { QuizImage } from "@/components/quiz/quiz-image";
 
 type PublicQuestion = {
   id: string;
@@ -65,6 +66,7 @@ type PublicQuestion = {
   marks: number;
   direction?: DirectionSetting | null;
   contentFont?: string | null;
+  imageKey?: string | null;
   /** The question as the teacher formatted it; null when it is plain. */
   questionHtml?: string | null;
   /** The formatted options, in the order they are being served. */
@@ -482,6 +484,7 @@ function TakeQuizContent({
           marks: q.marks,
           direction: q.direction ?? null,
           contentFont: q.contentFont ?? null,
+          imageKey: q.imageKey ?? null,
           questionHtml: q.questionHtml ?? null,
           optionsHtml: Array.isArray(q.optionsHtml) ? q.optionsHtml : null,
         })),
@@ -994,6 +997,7 @@ function TakeQuizContent({
                 quizFont={result.quiz.contentFont}
                 className="mt-2 whitespace-pre-wrap font-medium"
               />
+              <QuizImage imageKey={q.imageKey} />
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-xl border bg-secondary/20 p-3">
                   <p className="text-xs text-muted-foreground">{tr("quizTake.yourAnswer")}</p>
@@ -1137,6 +1141,7 @@ function TakeQuizContent({
               quizFont={quiz.contentFont}
               className="mt-3 whitespace-pre-wrap text-base font-medium leading-relaxed sm:text-lg"
             />
+            <QuizImage imageKey={q.imageKey} />
 
             {q.questionType === "MCQ" ? (
               <div className="mt-5 space-y-2.5">

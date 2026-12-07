@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,9 @@ import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { quizFieldProps } from "@/components/quiz/rtl-text";
 import { RichTextEditor } from "@/components/quiz/rich-text";
+import { QuizImage } from "@/components/quiz/quiz-image";
+import { uploadQuizImage } from "@/lib/quiz/image";
+import { toast } from "@/lib/toast";
 import {
   resolveDirection,
   TF_DEFAULT_ACCEPTED,
@@ -74,6 +77,8 @@ export interface BQ {
    */
   direction: DirectionSetting | null;
   contentFont: string | null;
+  /** A picture shown with the question (a diagram, a map), or null. */
+  imageKey: string | null;
   /**
    * The question as the teacher formatted it, or null when it is plain.
    *
@@ -122,6 +127,7 @@ export function blankQuestion(type: QType): BQ {
     marks: 1,
     direction: null,
     contentFont: null,
+    imageKey: null,
     questionHtml: null,
     optionsHtml: null,
     acceptedAnswers: { TRUE: [], FALSE: [] },
@@ -140,6 +146,7 @@ export function toBQ(q: {
   marks: number;
   direction?: DirectionSetting | null;
   contentFont?: string | null;
+  imageKey?: string | null;
   questionHtml?: string | null;
   optionsHtml?: string[] | null;
   acceptedAnswers?: { TRUE?: string[]; FALSE?: string[] } | null;
@@ -158,6 +165,7 @@ export function toBQ(q: {
     marks: q.marks,
     direction: q.direction ?? null,
     contentFont: q.contentFont ?? null,
+    imageKey: q.imageKey ?? null,
     questionHtml: q.questionHtml ?? null,
     optionsHtml: Array.isArray(q.optionsHtml) ? q.optionsHtml : null,
     acceptedAnswers: {
@@ -182,6 +190,7 @@ export function toPayload(qs: BQ[]): QuizBuilderQuestion[] {
     marks: q.marks,
     direction: q.direction,
     contentFont: q.contentFont,
+    imageKey: q.imageKey,
     questionHtml: q.questionHtml,
     // Only the options that survived the trim above keep their formatting,
     // and in the same order, or a highlight lands on the wrong choice.
@@ -291,6 +300,7 @@ export function QuestionEditor({
         onChange={(n) => onChange({ question: n.text, questionHtml: n.html })}
       />
       <p className="text-[11px] text-muted-foreground">{tr("richText.hint")}</p>
+      <QuestionPicture imageKey={q.imageKey} onChange={(imageKey) => onChange({ imageKey })} />
 
       {q.questionType === "MCQ" && (
         <div className="space-y-2">
@@ -517,6 +527,64 @@ function TrueFalseEditor({
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Add, change or remove the picture that goes with a question. */
+function QuestionPicture({
+  imageKey,
+  onChange,
+}: {
+  imageKey: string | null;
+  onChange: (imageKey: string | null) => void;
+}) {
+  const tr = useT();
+  const [busy, setBusy] = useState(false);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      onChange(await uploadQuizImage(file));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The picture could not be uploaded.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <QuizImage imageKey={imageKey} className="mt-0 max-h-64" />
+      <div className="flex flex-wrap items-center gap-2">
+        <label
+          className={cn(
+            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted",
+            busy && "pointer-events-none opacity-60",
+          )}
+        >
+          <ImagePlus className="h-4 w-4" />
+          {busy ? tr("quiz.uploadingPicture") : imageKey ? tr("quiz.changePicture") : tr("quiz.addPicture")}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            disabled={busy}
+            onChange={(e) => {
+              void pick(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {imageKey && !busy && (
+          <Button variant="ghost" className="h-8 px-2 text-xs text-rose-600" onClick={() => onChange(null)}>
+            <Trash2 className="me-1 h-3.5 w-3.5" />
+            {tr("quiz.removePicture")}
+          </Button>
+        )}
+        {!imageKey && <span className="text-[11px] text-muted-foreground">{tr("quiz.pictureHint")}</span>}
+      </div>
     </div>
   );
 }

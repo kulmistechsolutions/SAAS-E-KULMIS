@@ -224,7 +224,7 @@ const read = (...p: string[]) => readFileSync(join(WEB, ...p), "utf8");
 
 describe("the wiring", () => {
   it("sanitises what is stored, the same way a quiz question is", () => {
-    expect(service).toContain("questionContent(q)");
+    expect(service).toContain("questionContent(q, schoolId)");
     expect(service).not.toContain(".delete(");
   });
 

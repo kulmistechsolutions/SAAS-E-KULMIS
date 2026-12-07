@@ -203,8 +203,8 @@ export class QuestionBankService {
   }
 
   /** The stored form of a question, with fields of other types cleared. */
-  private content(q: QuizQuestionInput) {
-    const c = questionContent(q);
+  private content(schoolId: string, q: QuizQuestionInput) {
+    const c = questionContent(q, schoolId);
     return {
       ...c,
       // On an update, undefined would mean "leave it" — so a question changed
@@ -230,7 +230,7 @@ export class QuestionBankService {
           difficulty: dto.meta.difficulty,
           language: dto.meta.language,
           shared: dto.meta.shared,
-          ...this.content(dto.question),
+          ...this.content(schoolId, dto.question),
         },
       }),
     );
@@ -264,7 +264,7 @@ export class QuestionBankService {
           ...(m.difficulty ? { difficulty: m.difficulty } : {}),
           ...(m.language ? { language: m.language } : {}),
           ...(m.shared !== undefined ? { shared: m.shared } : {}),
-          ...(dto.question ? this.content(dto.question) : {}),
+          ...(dto.question ? this.content(schoolId, dto.question) : {}),
         },
       });
     });
@@ -368,6 +368,7 @@ export class QuestionBankService {
             direction:
               q.direction ?? (quiz.direction && quiz.direction !== "AUTO" ? quiz.direction : null),
             contentFont: q.contentFont ?? quiz.contentFont,
+            imageKey: q.imageKey ?? null,
           },
         });
         added++;
@@ -414,6 +415,7 @@ export class QuestionBankService {
           marks: r.marks,
           direction: r.direction,
           contentFont: r.contentFont,
+          imageKey: r.imageKey,
         }));
     });
   }

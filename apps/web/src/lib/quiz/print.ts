@@ -1,4 +1,5 @@
 import type { QuizAttemptReview } from "./api";
+import { quizImageUrl } from "@/lib/quiz/image";
 import { resolveLogoUrl } from "@/lib/settings/api";
 import {
   fontStack,
@@ -62,6 +63,15 @@ export function attemptReviewPdfHtml(review: QuizAttemptReview): string {
   const body = (q: { question: string; questionHtml?: string | null }) =>
     q.questionHtml ? sanitizeRichText(q.questionHtml) : esc(q.question);
 
+  // The picture, if the question has one; the key is checked by its shape,
+  // so nothing but a quiz image URL ever lands in the src.
+  const picture = (q: { imageKey?: string | null }) => {
+    const src = quizImageUrl(q.imageKey);
+    return src && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|png)$/.test(q.imageKey!.slice(12))
+      ? `<img src="${esc(src)}" alt="" style="display:block;max-width:100%;max-height:300px;margin-top:8px;border:1px solid #475569;border-radius:6px"/>`
+      : "";
+  };
+
   const rows = review.questions
     .map((q) => {
       const right = q.status === "CORRECT";
@@ -78,7 +88,7 @@ export function attemptReviewPdfHtml(review: QuizAttemptReview): string {
     <div class="q ${verdict.cls}">
       <div class="qhead">
         <span class="qnum">${q.number}</span>
-        <p class="prompt"${attr(q)}>${body(q)}</p>
+        <div class="prompt"><p${attr(q)} style="margin:0">${body(q)}</p>${picture(q)}</div>
         <span class="badge ${verdict.cls}">${verdict.mark} ${verdict.label}</span>
       </div>
       <div class="cmp">

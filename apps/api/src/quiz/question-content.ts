@@ -5,6 +5,7 @@ import {
   sanitizeRichText,
   type QuizQuestionInput,
 } from "@ekulmis/shared";
+import { ownQuizImageKey } from "./quiz-images";
 
 /**
  * A question as it is stored — in a quiz or in the question bank.
@@ -17,7 +18,7 @@ import {
  * question saved to the bank and taken back out into a quiz goes through this
  * twice and comes out the same.
  */
-export function questionContent(q: QuizQuestionInput) {
+export function questionContent(q: QuizQuestionInput, schoolId: string) {
   const html = sanitizeRichText(q.questionHtml);
   const optionHtml = (q.optionsHtml ?? []).map((o) => sanitizeRichText(o));
   return {
@@ -54,5 +55,7 @@ export function questionContent(q: QuizQuestionInput) {
     // Null follows the quiz, which is what almost every question wants.
     direction: q.direction ?? null,
     contentFont: q.contentFont ?? null,
+    // Only a picture from this school's own folder is kept.
+    imageKey: ownQuizImageKey(schoolId, q.imageKey),
   };
 }

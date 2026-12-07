@@ -469,7 +469,7 @@ export class QuizService {
 
     const body = (q: (typeof incoming)[number], i: number) => ({
       // Sanitised and cleaned the same way as a question in the bank.
-      ...questionContent(q),
+      ...questionContent(q, schoolId),
       requiresManualGrade:
         q.questionType === "ESSAY" || q.questionType === "SHORT_ANSWER",
       orderIndex: i,
@@ -1155,6 +1155,7 @@ export class QuizService {
       direction: string | null;
       contentFont: string | null;
       questionHtml: string | null;
+      imageKey?: string | null;
     }[],
   ) {
     return questions.map((q) => {
@@ -1187,6 +1188,7 @@ export class QuizService {
             direction: q.direction,
             contentFont: q.contentFont,
             questionHtml: q.questionHtml,
+            imageKey: q.imageKey ?? null,
             // Index-aligned with the options as they were shuffled, or the
             // formatting would land on the wrong choice.
             optionsHtml: optionHtmlFor(q, options),
@@ -1722,6 +1724,7 @@ export class QuizService {
           direction: q.direction,
           contentFont: q.contentFont,
           questionHtml: q.questionHtml,
+          imageKey: q.imageKey ?? null,
         };
       });
 
@@ -2586,6 +2589,7 @@ export class QuizService {
           direction: q.direction,
           contentFont: q.contentFont,
           questionHtml: q.questionHtml,
+          imageKey: q.imageKey ?? null,
         };
       });
 
