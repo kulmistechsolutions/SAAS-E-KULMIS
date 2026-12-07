@@ -1461,7 +1461,7 @@ export class ExaminationsService {
       rowHeight: 18,
       fitOnePage: true,
       minRowHeight: 11,
-      portrait: opts.portrait ?? subjects.length <= 6,
+      portrait: opts.portrait,
     });
     const safe = `${exam.name}-${exam.class.name}-${exam.section?.name ?? "All"}`
       .replace(/[^\p{L}\p{N}]+/gu, "-")

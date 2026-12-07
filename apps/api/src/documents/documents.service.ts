@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
 import { printImage } from "./print-image";
+import { planColumns } from "./table-layout";
 
 @Injectable()
 export class DocumentsService {
@@ -24,10 +25,10 @@ export class DocumentsService {
    * PDF report with school header (logo, name, exam context) and a bordered,
    * page-fitted table.
    *
-   * Column `width`s are treated as *proportions*, not absolute points: they're
-   * scaled so the table always spans exactly the printable width. A results
-   * sheet with 17 subject columns therefore still fits on the page instead of
-   * running off the right edge and losing its Total/Grade columns.
+   * Columns are as wide as what they hold (see table-layout.ts); a column's
+   * `width` only matters when the column is blank, i.e. left for handwriting.
+   * The page is portrait unless the columns need landscape, and a table too
+   * wide even then is set smaller before anything is cut short.
    *
    * Every cell is drawn on a single line and ellipsized if it doesn't fit —
    * wrapping would push text into the row below, which is what made long
@@ -54,7 +55,7 @@ export class DocumentsService {
     signatures?: string[];
     /** Minimum row height in points: a blank sheet needs room for handwriting. */
     rowHeight?: number;
-    /** Portrait A4 instead of the default landscape. */
+    /** true = portrait, false = landscape, absent = whichever the columns need. */
     portrait?: boolean;
     /**
      * Shrink the rows (never below `minRowHeight`) so the whole table and its
@@ -70,12 +71,26 @@ export class DocumentsService {
       printImage(opts.logoBuffer, "logo"),
     ]);
     opts = { ...opts, bannerBuffer, logoBuffer };
+    const M = 36;
+    // Measured with the faces the table is printed in.
+    const ruler = new PDFDocument({ size: "A4", autoFirstPage: false });
+    const plan = planColumns(
+      {
+        head: (t, size) => ruler.font("Helvetica-Bold").fontSize(size).widthOfString(t),
+        body: (t, size) => ruler.font("Helvetica").fontSize(size).widthOfString(t),
+      },
+      opts.columns,
+      opts.rows,
+      {
+        margin: M,
+        landscape: opts.portrait === undefined ? undefined : !opts.portrait,
+      },
+    );
     return new Promise((resolve, reject) => {
-      const M = 36;
       const doc = new PDFDocument({
         margin: M,
         size: "A4",
-        layout: opts.portrait ? "portrait" : "landscape",
+        layout: plan.landscape ? "landscape" : "portrait",
         // Page numbers are stamped after the last row, once the total is known.
         bufferPages: true,
       });
@@ -96,14 +111,13 @@ export class DocumentsService {
       const STRIPE = "#fafafa";
 
       const cols = opts.columns;
-      // Scale the requested widths to exactly fill the printable width.
-      const raw = cols.map((c) => c.width ?? 72);
-      const rawTotal = raw.reduce((a, b) => a + b, 0) || 1;
-      const colW = raw.map((w) => (w / rawTotal) * CONTENT_W);
-
-      // Tighten the type as the table gets wider so many-subject sheets stay legible.
-      const FONT = cols.length > 14 ? 6.5 : cols.length > 10 ? 7 : 8;
+      const colW = plan.widths;
+      const TX = plan.x; // the table is centred when it is narrower than the page
+      const TW = plan.width;
+      const FONT = plan.font;
       let ROW_H = Math.max(FONT + 8, opts.rowHeight ?? 0);
+      const LINE_H = FONT + 2;
+      const HEAD_H = () => Math.max(ROW_H, plan.headLines * LINE_H + 6);
       const PAD = 3;
 
       /** Single-line text, ellipsized to fit the column. */
@@ -116,10 +130,36 @@ export class DocumentsService {
         return `${s}…`;
       };
 
-      const cell = (text: string, x: number, y: number, width: number) => {
+      const cell = (text: string, x: number, y: number, width: number, i: number) => {
         doc.text(fit(text, width), x + PAD, y + (ROW_H - FONT) / 2 - 1, {
           width: width - PAD * 2,
+          align: plan.align[i],
           lineBreak: false,
+        });
+      };
+
+      /** A heading, wrapped onto as many lines as the band allows. */
+      const headCell = (text: string, x: number, y: number, width: number, h: number) => {
+        const inner = width - PAD * 2;
+        const words = text.split(/\s+/).filter(Boolean);
+        const lines: string[] = [];
+        for (const w of words) {
+          const last = lines[lines.length - 1];
+          if (last !== undefined && doc.widthOfString(`${last} ${w}`) <= inner) {
+            lines[lines.length - 1] = `${last} ${w}`;
+          } else lines.push(w);
+        }
+        const shown = lines.slice(0, plan.headLines);
+        if (lines.length > shown.length) {
+          shown[shown.length - 1] = `${shown[shown.length - 1]} ${lines.slice(shown.length).join(" ")}`;
+        }
+        const top = y + (h - shown.length * LINE_H) / 2 + 1;
+        shown.forEach((ln, k) => {
+          doc.text(fit(ln, width), x + PAD, top + k * LINE_H, {
+            width: inner,
+            align: "center",
+            lineBreak: false,
+          });
         });
       };
 
@@ -211,20 +251,21 @@ export class DocumentsService {
 
       /** Column labels band. Returns the y below it. */
       const drawTableHead = (y: number): number => {
-        doc.rect(M, y, CONTENT_W, ROW_H).fillAndStroke(HEAD_BG, LINE);
+        const h = HEAD_H();
+        doc.rect(TX, y, TW, h).lineWidth(0.75).fillAndStroke(HEAD_BG, LINE);
         doc.fillColor(INK).fontSize(FONT).font("Helvetica-Bold");
-        let x = M;
+        let x = TX;
         for (let i = 0; i < cols.length; i++) {
           const w = colW[i]!;
           if (i > 0) {
-            doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
+            doc.moveTo(x, y).lineTo(x, y + h).lineWidth(0.75).strokeColor(LINE).stroke();
           }
           doc.fillColor(INK);
-          cell(cols[i]!.label, x, y, w);
+          headCell(cols[i]!.label, x, y, w, h);
           x += w;
         }
         doc.font("Helvetica");
-        return y + ROW_H;
+        return y + h;
       };
 
       let y = drawPageHeader();
@@ -232,7 +273,7 @@ export class DocumentsService {
         const sign = opts.signatures?.length ? 40 : 0;
         const room = BOTTOM - y - sign;
         // rows + the label band, all at one height
-        const each = Math.floor((room / (opts.rows.length + 1)) * 10) / 10;
+        const each = Math.floor(((room - (HEAD_H() - ROW_H)) / (opts.rows.length + 1)) * 10) / 10;
         const min = opts.minRowHeight ?? FONT + 6;
         // Shrink only when that makes it one page; a class too big for one page
         // keeps rows tall enough to write in and carries on overleaf.
@@ -248,29 +289,29 @@ export class DocumentsService {
         }
 
         if (index % 2 === 1) {
-          doc.rect(M, y, CONTENT_W, ROW_H).fill(STRIPE);
+          doc.rect(TX, y, TW, ROW_H).fill(STRIPE);
         }
-        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
+        doc.rect(TX, y, TW, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
 
         doc.fillColor(INK).fontSize(FONT).font("Helvetica");
-        let x = M;
+        let x = TX;
         for (let i = 0; i < cols.length; i++) {
           const w = colW[i]!;
           if (i > 0) {
             doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
             doc.fillColor(INK);
           }
-          cell(String(row[cols[i]!.key] ?? ""), x, y, w);
+          cell(String(row[cols[i]!.key] ?? ""), x, y, w, i);
           x += w;
         }
         y += ROW_H;
       });
 
       if (opts.rows.length === 0) {
-        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
+        doc.rect(TX, y, TW, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
         doc.fillColor(MUTED).fontSize(FONT);
-        doc.text("No records", M, y + (ROW_H - FONT) / 2 - 1, {
-          width: CONTENT_W,
+        doc.text("No records", TX, y + (ROW_H - FONT) / 2 - 1, {
+          width: TW,
           align: "center",
           lineBreak: false,
         });

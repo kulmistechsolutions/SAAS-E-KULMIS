@@ -203,8 +203,18 @@ async function exportWord(spec: ExportSpec, name: string) {
   const banner = school.headerImage ? await embed(school.headerImage.url, "banner") : null;
   const logo = banner ? null : await embed(school.logoUrl, "logo");
 
-  // Landscape A4 leaves ~770pt across; Word takes image sizes in px (96/in).
-  const PAGE_PX = 1026;
+  // Columns are as wide as what they hold, and the page turns landscape
+  // only when they do not fit upright (about 95 characters across A4).
+  const longest = spec.columns.map((c) =>
+    Math.max(
+      ...c.label.split(/\s+/).map((w) => w.length),
+      ...spec.rows.map((r) => cellText(r[c.key]).length),
+    ),
+  );
+  const short = longest.map((n) => n <= 12);
+  const landscape = longest.reduce((a, n) => a + n + 3, 4) > 95;
+  // A4 leaves ~770pt across landscape, ~523pt upright; Word takes image sizes in px (96/in).
+  const PAGE_PX = landscape ? 1026 : 697;
   let letterhead: string;
   if (banner) {
     const wantedMm = school.headerImage?.heightMm ?? 0;
@@ -226,16 +236,17 @@ async function exportWord(spec: ExportSpec, name: string) {
     }</td></tr></table>`;
   }
 
+  const fit = (i: number) => (short[i] ? ";width:1%;white-space:nowrap" : "");
   const head = spec.columns
-    .map((c) => `<th style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}">${escapeHtml(c.label)}</th>`)
+    .map((c, i) => `<th style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}${fit(i)}">${escapeHtml(c.label)}</th>`)
     .join("");
   const body = spec.rows
     .map(
       (r, i) =>
         `<tr${i % 2 ? ' class="alt"' : ""}><td class="n">${i + 1}</td>${spec.columns
           .map(
-            (c) =>
-              `<td style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}">${escapeHtml(cellText(r[c.key]))}</td>`,
+            (c, k) =>
+              `<td style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}${fit(k)}">${escapeHtml(cellText(r[c.key]))}</td>`,
           )
           .join("")}</tr>`,
     )
@@ -244,7 +255,7 @@ async function exportWord(spec: ExportSpec, name: string) {
 <head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>${escapeHtml(spec.title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
 <style>
-  @page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 30pt 36pt 30pt 36pt; }
+  @page Section1 { ${landscape ? "size: 841.9pt 595.3pt; mso-page-orientation: landscape;" : "size: 595.3pt 841.9pt;"} margin: 30pt 36pt 30pt 36pt; }
   div.Section1 { page: Section1; }
   body { font-family: Calibri, Arial, sans-serif; color: #0f172a; }
   table.lh { border-collapse: collapse; width: 100%; }

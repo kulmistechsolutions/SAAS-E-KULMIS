@@ -423,8 +423,38 @@ function ClassResultsContent() {
     }
   }
 
-  function handlePrint() {
-    window.print();
+  /**
+   * Print the results sheet itself, not the screen: the PDF has the
+   * letterhead, signatures and columns sized to the marks, and turns
+   * landscape only when the subjects need it.
+   */
+  async function handlePrint() {
+    if (!examId) return window.print();
+    setExportBusy(true);
+    try {
+      const { blob } = await fetchExport("pdf");
+      const url = URL.createObjectURL(blob);
+      const frame = document.createElement("iframe");
+      frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+      frame.src = url;
+      frame.onload = () => {
+        try {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+        } catch {
+          window.open(url, "_blank");
+        }
+        setTimeout(() => {
+          frame.remove();
+          URL.revokeObjectURL(url);
+        }, 60_000);
+      };
+      document.body.appendChild(frame);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Print failed", "error");
+    } finally {
+      setExportBusy(false);
+    }
   }
 
   /** The results sheet PDF as it will download, shown first. */
@@ -747,7 +777,7 @@ function ClassResultsContent() {
               <Eye className="me-2 h-4 w-4" />
               Preview
             </Button>
-            <Button variant="outline" className="h-9" onClick={handlePrint}>
+            <Button variant="outline" className="h-9" disabled={exportBusy || !data} onClick={() => void handlePrint()}>
               <Printer className="me-2 h-4 w-4" />
               {t("examinationsResults.print")}
             </Button>

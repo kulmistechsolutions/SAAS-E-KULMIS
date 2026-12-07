@@ -10,7 +10,7 @@ import {
   watermarkHtml,
 } from "@/lib/print/letterhead";
 import { paperCss, type PaperSize } from "@/lib/print/paper";
-import { designFor } from "@/lib/print/design-store";
+import { designFor, isCustomised } from "@/lib/print/design-store";
 import { schoolBranding } from "@/lib/settings/store";
 import { getSettings } from "@/lib/settings/store";
 import { escapeHtml } from "@/lib/print/header";
@@ -50,9 +50,23 @@ export function reportDocumentHtml(opts: ReportDocumentOptions): string {
   const { reportFooter } = getSettings().school;
   const design = designFor("REPORT_DOCUMENT");
   const paper = opts.paper ?? design.paper ?? "A4";
-  // A report is a wide table more often than not, so this is the one document
-  // whose default is landscape; a school can still change it in Settings.
-  const landscape = opts.landscape ?? design.landscape ?? false;
+  // Columns are as wide as what they hold: a short column (a mark, a grade,
+  // a date) shrinks to its widest value and the text columns take the rest,
+  // so no column is padded out with empty space.
+  const longest = opts.data.columns.map((c) =>
+    Math.max(
+      ...c.label.split(/\s+/).map((w) => w.length),
+      ...opts.data.rows.map((r) => String(r[c.key] ?? "").length),
+    ),
+  );
+  const short = longest.map((n) => n <= 12);
+  // The sheet turns landscape only when the columns do not fit upright
+  // (about 95 characters across A4 at this size), unless the school chose
+  // an orientation for this document in Settings.
+  const across = longest.reduce((a, n) => a + n + 3, 4);
+  const landscape =
+    opts.landscape ??
+    (isCustomised("REPORT_DOCUMENT") ? design.landscape ?? false : across > 95);
 
   const scope = (opts.scope ?? [])
     .filter((x) => x.value && x.value !== "—")
@@ -73,8 +87,8 @@ export function reportDocumentHtml(opts: ReportDocumentOptions): string {
 
   const head = opts.data.columns
     .map(
-      (c) =>
-        `<th class="${c.align === "right" ? "num" : ""}">${esc(c.label)}</th>`,
+      (c, i) =>
+        `<th class="${[c.align === "right" ? "num" : "", short[i] ? "fit" : ""].join(" ").trim()}">${esc(c.label)}</th>`,
     )
     .join("");
 
@@ -85,8 +99,8 @@ export function reportDocumentHtml(opts: ReportDocumentOptions): string {
             `<tr><td class="n">${i + 1}</td>` +
             opts.data.columns
               .map(
-                (c) =>
-                  `<td class="${c.align === "right" ? "num" : ""}">${esc(row[c.key])}</td>`,
+                (c, k) =>
+                  `<td class="${[c.align === "right" ? "num" : "", short[k] ? "fit" : ""].join(" ").trim()}">${esc(row[c.key])}</td>`,
               )
               .join("") +
             "</tr>",
@@ -130,8 +144,9 @@ export function reportDocumentHtml(opts: ReportDocumentOptions): string {
     text-transform:uppercase;letter-spacing:.04em;padding:7px 10px;text-align:start;
     border-bottom:1px solid #475569}
   table.list td{padding:6px 10px;font-size:11.5px;border-bottom:1px solid #64748b}
-  table.list td.n{width:30px;color:#94a3b8}
+  table.list td.n,table.list th.n{width:1%;white-space:nowrap;color:#94a3b8}
   table.list .num{text-align:end;font-variant-numeric:tabular-nums}
+  table.list .fit{width:1%;white-space:nowrap}
   table.list td.empty{padding:28px;text-align:center;color:#64748b}
 
   /* A long report keeps its headings on every sheet and never splits a row
