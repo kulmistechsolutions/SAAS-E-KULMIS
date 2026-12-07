@@ -187,8 +187,8 @@ ${paperCss(paper)}
 ${LETTERHEAD_CSS}
 table{width:100%;border-collapse:collapse;margin-top:12px}
 th{background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:700;text-transform:uppercase;
-  letter-spacing:.05em;padding:8px 10px;text-align:start;border-bottom:1px solid #dbeafe}
-td{padding:7px 10px;font-size:11.5px;border-bottom:1px solid #f1f5f9}
+  letter-spacing:.05em;padding:8px 10px;text-align:start;border-bottom:1px solid #475569}
+td{padding:7px 10px;font-size:11.5px;border-bottom:1px solid #64748b}
 .n{width:30px;color:#94a3b8}
 .num{text-align:end;font-variant-numeric:tabular-nums}
 .sum{margin-top:12px;font-size:11px;color:#475569}

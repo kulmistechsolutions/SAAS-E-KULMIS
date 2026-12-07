@@ -42,7 +42,7 @@ export const LETTERHEAD_CSS = `
     opacity:.05; transform:rotate(-24deg); letter-spacing:.06em; text-align:center; }
   .doc > *:not(.doc-watermark) { position:relative; z-index:1; }
 
-  .lh { border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; }
+  .lh { border:1px solid #475569; border-radius:10px; overflow:hidden; }
   .lh-top { display:flex; align-items:center; gap:16px; padding:14px 18px; background:#fff; }
   .lh-logo { width:74px; height:74px; object-fit:contain; flex-shrink:0; }
   .lh-logo-fallback { width:74px; height:74px; border-radius:50%; display:flex;
@@ -61,7 +61,7 @@ export const LETTERHEAD_CSS = `
   /* The contact strip. Only the parts a school has actually filled in appear —
      an empty run of separators looks like a fault in the document. */
   .lh-contact { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 20px;
-    padding:7px 18px; border-top:1px solid #e2e8f0; background:#f8fafc;
+    padding:7px 18px; border-top:1px solid #475569; background:#f8fafc;
     font-size:10.5px; color:#475569; }
   .lh-contact span { white-space:nowrap; }
 
@@ -73,7 +73,7 @@ export const LETTERHEAD_CSS = `
   .doc-title .dt-main h2 { margin:0; font-size:20px; font-weight:800;
     letter-spacing:.03em; text-transform:uppercase; }
   .doc-title .dt-main .dt-sub { font-size:10.5px; opacity:.85; margin-top:2px; letter-spacing:.02em; }
-  .doc-title .dt-ref { min-width:150px; border:1px solid #cbd5e1; border-radius:8px;
+  .doc-title .dt-ref { min-width:150px; border:1px solid #475569; border-radius:8px;
     padding:8px 14px; text-align:center; display:flex; flex-direction:column;
     justify-content:center; background:#fff; }
   .doc-title .dt-ref .dt-ref-label { font-size:9.5px; color:#64748b; text-transform:uppercase;
@@ -81,10 +81,10 @@ export const LETTERHEAD_CSS = `
   .doc-title .dt-ref .dt-ref-value { font-size:16px; font-weight:800; color:#dc2626;
     font-variant-numeric:tabular-nums; margin-top:1px; }
 
-  .sec { margin-top:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; }
+  .sec { margin-top:14px; border:1px solid #475569; border-radius:8px; overflow:hidden; }
   .sec-head { background:#eff6ff; color:#1e3a8a; font-size:10.5px; font-weight:700;
     letter-spacing:.06em; text-transform:uppercase; padding:7px 14px;
-    border-bottom:1px solid #dbeafe; }
+    border-bottom:1px solid #475569; }
 
   .kv { width:100%; border-collapse:collapse; }
   .kv td { padding:6px 14px; font-size:12px; vertical-align:top; }
@@ -98,10 +98,10 @@ export const LETTERHEAD_CSS = `
   .signs { display:flex; align-items:flex-end; justify-content:space-between;
     gap:20px; margin-top:26px; }
   .sign { text-align:center; min-width:150px; }
-  .sign .rule { border-bottom:1px solid #94a3b8; height:30px; }
+  .sign .rule { border-bottom:1px solid #64748b; height:30px; }
   .sign .role { font-size:10.5px; font-weight:700; color:#334155; margin-top:5px; }
   .sign .who { font-size:10px; color:#64748b; }
-  .stamp { width:104px; height:104px; border:2px dashed #94a3b8; border-radius:50%;
+  .stamp { width:104px; height:104px; border:2px dashed #64748b; border-radius:50%;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     text-align:center; color:#94a3b8; font-size:8.5px; font-weight:700;
     letter-spacing:.05em; line-height:1.35; flex-shrink:0; }

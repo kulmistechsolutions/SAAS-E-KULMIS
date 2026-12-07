@@ -85,18 +85,18 @@ export function receiptHtml(
   .receipt-no{font-size:14px;color:#64748b}
   .receipt-no strong{display:block;font-size:20px;color:#0f172a}
   table{width:100%;border-collapse:collapse;margin:20px 0}
-  th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px}
+  th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #475569;font-size:14px}
   th{width:40%;color:#64748b;font-weight:500}
   .amount{font-size:28px;font-weight:700;color:#16a34a;text-align:center;margin:24px 0}
   /* What the money settled, itemised. A single total told a family nothing
      about which debt was cleared; each line names its own. */
-  table.lines{margin:20px 0;border:1px solid #e2e8f0;border-radius:8px}
+  table.lines{margin:20px 0;border:1px solid #475569;border-radius:8px}
   table.lines thead th{background:#f8fafc;color:#475569;font-weight:600;font-size:12px;
     text-transform:uppercase;letter-spacing:.04em;width:auto}
   table.lines td{font-size:14px}
   table.lines .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   table.lines tfoot td{font-weight:700;background:#f8fafc;border-bottom:none}
-  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;text-align:center}
+  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #475569;font-size:12px;color:#94a3b8;text-align:center}
 </style></head><body>
   ${printHeaderHtml(
     receiptHeader || tr("feesReceiptPrint.feeReceiptDefault"),
@@ -250,7 +250,7 @@ export function printClassFeeSummaries(
     body{padding:32px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
-    th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left}
+    th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     tfoot td{font-weight:700;background:#f8fafc}
     @media print{body{padding:0}}
@@ -309,7 +309,7 @@ export function printClassCollectionList(
     body{padding:32px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
-    th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left}
+    th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     .foot{margin-top:24px;font-size:11px;color:#94a3b8}
     @media print{body{padding:0}}
@@ -391,7 +391,7 @@ export function printFeeBreakdown(rows: BreakdownRow[], meta: BreakdownMeta) {
     body{padding:32px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
-    th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left}
+    th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     .num{text-align:right;font-variant-numeric:tabular-nums}
     tfoot td{font-weight:bold;background:#f8fafc}
@@ -508,15 +508,15 @@ export function premiumReceiptHtml(
   table.items{width:100%;border-collapse:collapse;margin:0}
   table.items th{background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:700;
     text-transform:uppercase;letter-spacing:.05em;padding:8px 12px;text-align:start;
-    border-bottom:1px solid #dbeafe}
-  table.items td{padding:8px 12px;font-size:12px;border-bottom:1px solid #f1f5f9}
+    border-bottom:1px solid #475569}
+  table.items td{padding:8px 12px;font-size:12px;border-bottom:1px solid #64748b}
   table.items .n{width:34px;color:#94a3b8}
   table.items .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;
     width:34%;font-weight:600}
   table.items tfoot td{background:#f8fafc;font-weight:800;font-size:13px;border-bottom:none}
   .words{margin-top:9px;font-size:10.5px;color:#475569;font-style:italic}
   .balance{margin-top:12px;display:flex;gap:10px}
-  .balance div{flex:1;border:1px solid #e2e8f0;border-radius:8px;padding:9px 13px}
+  .balance div{flex:1;border:1px solid #475569;border-radius:8px;padding:9px 13px}
   .balance .lbl{font-size:9.5px;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
   .balance .val{font-size:16px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
   .balance .paid .val{color:#16a34a}

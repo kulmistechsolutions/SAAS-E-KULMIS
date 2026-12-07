@@ -122,13 +122,13 @@ export function printCardReport(report: CardReport) {
     body{padding:28px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
-    .stat{border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center}
+    .stat{border:1px solid #475569;border-radius:8px;padding:10px;text-align:center}
     .stat b{display:block;font-size:18px}
     .stat span{font-size:11px;color:#64748b}
     h2{font-size:14px;margin:18px 0 6px;color:#1d4ed8}
     h2 .n{color:#94a3b8;font-weight:400}
     table{width:100%;border-collapse:collapse;font-size:12px}
-    th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
+    th,td{border:1px solid #475569;padding:6px 8px;text-align:left}
     th{background:#f1f5f9}
     td.mono{font-family:"Courier New",monospace}
     td.none{color:#94a3b8;text-align:center}

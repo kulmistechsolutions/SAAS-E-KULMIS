@@ -157,8 +157,8 @@ ${LETTERHEAD_CSS}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#1e3a8a;margin:16px 0 6px}
 table{width:100%;border-collapse:collapse}
 th{background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:700;text-transform:uppercase;
-  letter-spacing:.05em;padding:7px 10px;text-align:start;border-bottom:1px solid #dbeafe}
-td{padding:6px 10px;font-size:11.5px;border-bottom:1px solid #f1f5f9}
+  letter-spacing:.05em;padding:7px 10px;text-align:start;border-bottom:1px solid #475569}
+td{padding:6px 10px;font-size:11.5px;border-bottom:1px solid #64748b}
 @media print{ .doc-watermark{position:absolute} }
 </style></head><body>
 <div class="doc" style="--ek-accent:${accentColour()}">

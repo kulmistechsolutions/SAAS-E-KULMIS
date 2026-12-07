@@ -35,7 +35,7 @@ export function printTranscript(studentId: string) {
     .info { display:grid; grid-template-columns:repeat(2,1fr); gap:8px 24px; font-size:13px; }
     .info div span { color:#64748b; }
     table { width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
-    th, td { border:1px solid #e2e8f0; padding:8px 10px; text-align:left; }
+    th, td { border:1px solid #475569; padding:8px 10px; text-align:left; }
     th { background:#f1f5f9; font-weight:600; }
     .foot { margin-top:24px; display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
     .badge { display:inline-block; padding:2px 10px; border-radius:9999px; background:#dcfce7; color:#166534; font-size:12px; font-weight:600; }

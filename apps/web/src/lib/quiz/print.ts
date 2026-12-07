@@ -124,15 +124,15 @@ export function attemptReviewPdfHtml(review: QuizAttemptReview): string {
     color:${review.result === "PASS" ? "#065f46" : "#991b1b"}}
   .score{font-size:36px;font-weight:700;color:#0f766e;margin:12px 0 4px}
   .meta{width:100%;border-collapse:collapse;margin:16px 0 28px;font-size:13px}
-  .meta th,.meta td{border-bottom:1px solid #e2e8f0;padding:8px 10px;text-align:left}
+  .meta th,.meta td{border-bottom:1px solid #475569;padding:8px 10px;text-align:left}
   .meta th{width:34%;color:#64748b;font-weight:600}
   /* A coloured spine down the left tells right from wrong before a word is
      read; the label inside each cell says which answer is whose. */
-  .q{border:1px solid #e2e8f0;border-inline-start-width:5px;border-radius:12px;
+  .q{border:1px solid #475569;border-inline-start-width:5px;border-radius:12px;
      padding:14px 16px;margin-bottom:14px;page-break-inside:avoid}
   .q.ok{border-inline-start-color:#10b981}
   .q.bad{border-inline-start-color:#ef4444}
-  .q.skip{border-inline-start-color:#cbd5e1}
+  .q.skip{border-inline-start-color:#475569}
   .qhead{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px}
   .qnum{flex:0 0 24px;height:24px;border-radius:50%;background:#0f172a;color:#fff;
         font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -144,17 +144,17 @@ export function attemptReviewPdfHtml(review: QuizAttemptReview): string {
   /* Student answer and correct answer side by side — the whole point of the
      sheet is telling them apart at a glance. */
   .cmp{display:flex;gap:10px;flex-wrap:wrap}
-  .cell{flex:1 1 200px;border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;background:#f8fafc}
+  .cell{flex:1 1 200px;border:1px solid #475569;border-radius:9px;padding:8px 10px;background:#f8fafc}
   .cell.ok{border-color:#a7f3d0;background:#ecfdf5}
   .cell.bad{border-color:#fecaca;background:#fef2f2}
-  .cell.skip{border-color:#e2e8f0;background:#f8fafc}
+  .cell.skip{border-color:#475569;background:#f8fafc}
   .cell.marks{flex:0 0 92px;text-align:center;background:#fff}
   .lbl{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;
        color:#64748b;font-weight:700;margin-bottom:3px}
   .val{display:block;font-size:13px}
   .val.big{font-size:20px;font-weight:700}
   .val.big small{font-size:12px;font-weight:400;color:#64748b}
-  .expl{margin:10px 0 0;font-size:12px;background:#fffbeb;border:1px solid #fde68a;padding:8px 10px;border-radius:8px}
+  .expl{margin:10px 0 0;font-size:12px;background:#fffbeb;border:1px solid #b45309;padding:8px 10px;border-radius:8px}
   /* A highlight has to survive the printer. Most browsers drop background
      colours when printing unless asked, and a marked letter that prints white
      is the one thing on the sheet that had to be visible. */
@@ -162,7 +162,7 @@ export function attemptReviewPdfHtml(review: QuizAttemptReview): string {
     -webkit-print-color-adjust:exact;print-color-adjust:exact;
     color:#0f172a;padding:0 .1em;border-radius:.15em}
   .prompt mark{background-color:#fef08a}
-  .foot{margin-top:28px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center}
+  .foot{margin-top:28px;padding-top:12px;border-top:1px solid #475569;font-size:11px;color:#64748b;text-align:center}
 </style></head><body>
   <div class="brand">
     ${logo}

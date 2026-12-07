@@ -318,7 +318,7 @@ function docShell(title: string, opts: StudentDocOptions, pages: string): string
   /* Each student starts a fresh sheet. The last one must not, or every batch
      ends with a blank page coming out of the printer. */
   .doc + .doc{page-break-before:always;break-before:page}
-  @media screen{ .doc + .doc{margin-top:24px;border-top:2px dashed #cbd5e1;padding-top:24px} }
+  @media screen{ .doc + .doc{margin-top:24px;border-top:2px dashed #475569;padding-top:24px} }
 </style></head>
 <body>
 ${pages}
@@ -396,7 +396,7 @@ export function studentDocumentWordHtml(student: StudentWithParent, opts: Studen
       .filter(([, v]) => v !== null && v !== "")
       .map(
         ([k, v], i) =>
-          `<tr style="background:${i % 2 ? "#f8fafc" : "#ffffff"}"><td width="35%" style="padding:5pt 8pt;border:0.75pt solid #e2e8f0;color:#475569;font-weight:bold">${escapeHtml(k)}</td><td style="padding:5pt 8pt;border:0.75pt solid #e2e8f0">${escapeHtml(v)}</td></tr>`,
+          `<tr style="background:${i % 2 ? "#f8fafc" : "#ffffff"}"><td width="35%" style="padding:5pt 8pt;border:0.75pt solid #475569;color:#475569;font-weight:bold">${escapeHtml(k)}</td><td style="padding:5pt 8pt;border:0.75pt solid #475569">${escapeHtml(v)}</td></tr>`,
       )
       .join("");
 

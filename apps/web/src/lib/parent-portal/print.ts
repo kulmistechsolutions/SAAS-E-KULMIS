@@ -23,7 +23,7 @@ function printWindow(title: string, body: string) {
     ${PRINT_HEADER_CSS}
     h2{font-size:14px;margin:16px 0 6px;color:${school.primaryColor || "#4f46e5"}}
     table{width:100%;border-collapse:collapse;font-size:13px}
-    td,th{border:1px solid #e2e8f0;padding:7px 10px}
+    td,th{border:1px solid #475569;padding:7px 10px}
     th{background:#f8fafc;text-align:left}
     .muted{color:#64748b;font-size:12px}
   </style></head><body>

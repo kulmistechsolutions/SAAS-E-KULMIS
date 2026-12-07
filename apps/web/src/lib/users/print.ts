@@ -11,9 +11,9 @@ export function userProfileHtml(user: SystemUser): string {
   body{font-family:system-ui,sans-serif;padding:40px;color:#0f172a;max-width:720px;margin:0 auto}
   ${PRINT_HEADER_CSS}
   table{width:100%;border-collapse:collapse}
-  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #475569;font-size:14px}
   th{width:38%;color:#64748b}
-  .sign{margin-top:48px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:12px;color:#64748b;width:240px}
+  .sign{margin-top:48px;border-top:1px solid #475569;padding-top:8px;font-size:12px;color:#64748b;width:240px}
 </style></head><body>
   ${printHeaderHtml(reportHeader || "User Profile Report")}
   <table>
@@ -54,7 +54,7 @@ export function userListReportHtml(
   body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a}
   ${PRINT_HEADER_CSS}
   table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left}
+  th,td{border:1px solid #475569;padding:8px 10px;text-align:left}
   th{background:#f8fafc}
   .sign{margin-top:40px;font-size:12px;color:#64748b}
 </style></head><body>

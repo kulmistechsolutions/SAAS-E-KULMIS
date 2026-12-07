@@ -42,7 +42,7 @@ export function wordFromPrintHtml(
           const cells = [...tr.querySelectorAll("th,td")];
           const bg = i % 2 ? "#f8fafc" : "#ffffff";
           if (cells.length === 2 && cells[0]!.classList.contains("k")) {
-            return `<tr style="background:${bg}"><td width="35%" style="padding:5pt 8pt;border:0.75pt solid #e2e8f0;color:#475569;font-weight:bold">${esc(cells[0]!.textContent?.trim())}</td><td style="padding:5pt 8pt;border:0.75pt solid #e2e8f0">${esc(cells[1]!.textContent?.trim())}</td></tr>`;
+            return `<tr style="background:${bg}"><td width="35%" style="padding:5pt 8pt;border:0.75pt solid #475569;color:#475569;font-weight:bold">${esc(cells[0]!.textContent?.trim())}</td><td style="padding:5pt 8pt;border:0.75pt solid #475569">${esc(cells[1]!.textContent?.trim())}</td></tr>`;
           }
           // A data table (a parent's children, say): keep every column.
           const isHead = cells.every((c) => c.tagName === "TH");

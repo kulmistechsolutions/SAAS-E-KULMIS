@@ -41,14 +41,14 @@ function open(title: string, body: string, landscape = false) {
   ${PRINT_HEADER_CSS}
   h2 { font-size: 15px; margin: 18px 0 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th, td { border: 1px solid #475569; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: #eef2ff; }
   .day { background: #f8fafc; font-weight: bold; }
   .page { page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
-  .board { text-align: center; font-size: 11px; letter-spacing: .2em; color: #475569; border: 1px dashed #94a3b8; border-radius: 6px; padding: 4px; margin: 6px 0 10px; }
+  .board { text-align: center; font-size: 11px; letter-spacing: .2em; color: #475569; border: 1px dashed #64748b; border-radius: 6px; padding: 4px; margin: 6px 0 10px; }
   .grid { display: grid; gap: 6px; }
-  .seat { border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 5px 6px; min-height: 54px; font-size: 10.5px; line-height: 1.25; position: relative; }
+  .seat { border: 1.5px solid #475569; border-radius: 6px; padding: 5px 6px; min-height: 54px; font-size: 10.5px; line-height: 1.25; position: relative; }
   .seat .lbl { position: absolute; top: 3px; right: 5px; font-size: 9px; color: #64748b; font-weight: bold; }
   .seat .nm { font-weight: bold; padding-right: 18px; }
   .seat .cd { font-family: monospace; color: #475569; }

@@ -155,7 +155,7 @@ export function examResultCardHtml(
     @page { size: A4; margin: 16mm; }
     * { box-sizing: border-box; }
     body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 24px; }
-    .card { border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .card { border-radius: 12px; overflow: hidden; border: 1px solid #475569; }
     .head { display: flex; align-items: center; gap: 16px; padding: 20px 24px; background: ${school.primaryColor || "#4f46e5"}; color: #fff; }
     .logo-img { width: 56px; height: 56px; border-radius: 12px; background: #fff; object-fit: contain; padding: 4px; }
     .logo-fallback { width: 56px; height: 56px; border-radius: 12px; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; }
@@ -165,14 +165,14 @@ export function examResultCardHtml(
     .body { display: flex; gap: 24px; padding: 24px; }
     .main { flex: 1; min-width: 0; }
     .info-row { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-    .student-photo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; border: 1px solid #e2e8f0; }
+    .student-photo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; border: 1px solid #475569; }
     .info-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 20px; font-size: 13px; margin-bottom: 0; }
     .info-label { margin: 0; color: #64748b; font-size: 11px; }
     .info-value { margin: 2px 0 0; font-weight: 600; }
     .exam-line { margin: 0 0 16px; font-size: 13px; }
     .exam-line .label { color: #64748b; font-size: 11px; display: block; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+    th, td { border: 1px solid #475569; padding: 8px 10px; text-align: left; }
     th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; color: #64748b; }
     .num { text-align: right; }
     .center { text-align: center; }
@@ -182,12 +182,12 @@ export function examResultCardHtml(
     .subject { font-weight: 600; }
     .grade { display: inline-block; min-width: 28px; padding: 2px 6px; border-radius: 6px; background: #e2e8f0; font-weight: 700; font-size: 11px; }
     .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
-    .tile { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; }
+    .tile { border: 1px solid #475569; border-radius: 10px; padding: 10px; text-align: center; }
     .tile p:first-child { margin: 0; font-size: 10px; color: #64748b; }
     .tile p:last-child { margin: 4px 0 0; font-weight: 700; font-size: 15px; }
     .result-pass { color: #059669; }
     .result-fail { color: #e11d48; }
-    .side { width: 150px; flex-shrink: 0; text-align: center; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 10px; align-self: flex-start; }
+    .side { width: 150px; flex-shrink: 0; text-align: center; border: 1px solid #475569; border-radius: 10px; padding: 14px 10px; align-self: flex-start; }
     .side p:first-child { margin: 0 0 8px; font-size: 11px; color: #64748b; font-weight: 600; }
     .qr-img { width: 120px; height: 120px; }
     .side .code { margin: 8px 0 0; font-size: 9px; color: #64748b; word-break: break-all; }
@@ -195,7 +195,7 @@ export function examResultCardHtml(
     .ek-banner { margin: 0; padding: 0; }
     .ek-banner img.fit { width: 100%; height: auto; }
     .banner-kicker { margin: 10px 24px 0; padding-bottom: 8px; border-bottom: 3px solid ${school.primaryColor || "#4f46e5"}; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; font-weight: 700; color: #334155; }
-    .foot { border-top: 1px solid #e2e8f0; padding: 12px 24px; font-size: 11px; color: #64748b; background: #f8fafc; }
+    .foot { border-top: 1px solid #475569; padding: 12px 24px; font-size: 11px; color: #64748b; background: #f8fafc; }
   </style></head><body>
   <div class="card">
     ${banner ? `${banner}<div class="banner-kicker">Examination Result</div>` : `<div class="head">
@@ -482,7 +482,7 @@ export function premiumResultCardHtml(
   body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a}
   ${paperCss(paper)}
   ${LETTERHEAD_CSS}
-  .rc-photo{width:74px;height:88px;object-fit:cover;border:1px solid #cbd5e1;
+  .rc-photo{width:74px;height:88px;object-fit:cover;border:1px solid #475569;
     border-radius:6px;background:#fff}
   .rc-top{display:flex;gap:14px;align-items:flex-start}
   .rc-top > .sec{flex:1;margin-top:0}
@@ -490,8 +490,8 @@ export function premiumResultCardHtml(
   table.rc-marks{width:100%;border-collapse:collapse}
   table.rc-marks th{background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:700;
     text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;text-align:start;
-    border-bottom:1px solid #dbeafe}
-  table.rc-marks td{padding:7px 10px;font-size:12px;border-bottom:1px solid #f1f5f9}
+    border-bottom:1px solid #475569}
+  table.rc-marks td{padding:7px 10px;font-size:12px;border-bottom:1px solid #64748b}
   table.rc-marks .n{width:30px;color:#94a3b8}
   table.rc-marks .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   table.rc-marks .num.b{font-weight:700}
@@ -501,7 +501,7 @@ export function premiumResultCardHtml(
   /* A result sheet split across a page break reads as a tampered one. */
   table.rc-marks, .sec{page-break-inside:avoid}
   .scale{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px}
-  .scale div{border:1px solid #e2e8f0;border-radius:6px;padding:4px 10px;font-size:10.5px}
+  .scale div{border:1px solid #475569;border-radius:6px;padding:4px 10px;font-size:10.5px}
   .scale b{color:var(--ek-accent,#1e40af);margin-inline-end:6px}
   .scale span{color:#64748b;font-variant-numeric:tabular-nums}
   .rc-qr{width:78px;height:78px}

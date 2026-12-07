@@ -257,7 +257,7 @@ async function exportWord(spec: ExportSpec, name: string) {
   .sub { color: #475569; font-size: 10pt; margin: 0; text-align: center; }
   table.data { border-collapse: collapse; width: 100%; font-size: 10pt; margin-top: 8pt; }
   table.data th { background: ${accent}; color: #ffffff; padding: 5pt 6pt; border: 0.75pt solid ${accent}; }
-  table.data td { padding: 4pt 6pt; border: 0.75pt solid #cbd5e1; }
+  table.data td { padding: 4pt 6pt; border: 0.75pt solid #475569; }
   table.data tr.alt td { background: #f8fafc; }
   table.data td.n { color: #64748b; text-align: center; width: 24pt; }
   .foot { color: #94a3b8; font-size: 8.5pt; margin-top: 10pt; }

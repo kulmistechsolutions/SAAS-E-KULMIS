@@ -37,7 +37,7 @@ export function printTable(opts: PrintTableOptions) {
     .muted { color:#64748b; font-size:13px; }
     h2 { font-size:16px; margin:4px 0 12px; }
     table { width:100%; border-collapse:collapse; font-size:13px; }
-    th, td { border:1px solid #e2e8f0; padding:8px 10px; text-align:left; }
+    th, td { border:1px solid #475569; padding:8px 10px; text-align:left; }
     th { background:#f1f5f9; font-weight:600; }
     .foot { margin-top:24px; display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
   </style></head><body>
@@ -235,11 +235,11 @@ export function printClassReport(selectedKeys: string[], data: ClassReportData) 
     h2 { font-size:15px; margin:22px 0 8px; color:${school.primaryColor || "#4f46e5"}; }
     h2:first-of-type { margin-top:0; }
     table { width:100%; border-collapse:collapse; font-size:13px; }
-    th, td { border:1px solid #e2e8f0; padding:7px 10px; text-align:left; }
+    th, td { border:1px solid #475569; padding:7px 10px; text-align:left; }
     th { background:#f8fafc; font-weight:600; }
     td.k { background:#f8fafc; font-weight:600; width:220px; }
     tr.flag td { background:#fffbeb; }
-    .foot { margin-top:28px; display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; border-top:1px solid #e2e8f0; padding-top:12px; }
+    .foot { margin-top:28px; display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; border-top:1px solid #475569; padding-top:12px; }
     @media print { body { padding: 0; } }
   </style></head><body>
     ${printHeaderHtml(`${escapeHtml(data.className)} · Academic Year ${escapeHtml(data.academicYear)} — Class Report`)}

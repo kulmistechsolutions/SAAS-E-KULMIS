@@ -148,7 +148,7 @@ export function printStudentsList(
     body{padding:32px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
-    th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left}
+    th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     .foot{margin-top:24px;font-size:11px;color:#94a3b8}
     @media print{body{padding:0}}

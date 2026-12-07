@@ -61,7 +61,7 @@ export function printTeacherAttendanceSheet(opts: {
     )
     .join("");
   w.document.write(`<!DOCTYPE html><html><head><title>Teacher Attendance</title>
-  <style>*{font-family:Arial,sans-serif;box-sizing:border-box}body{padding:32px;color:#0f172a}${PRINT_HEADER_CSS}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px}th{background:#f1f5f9}</style></head><body>
+  <style>*{font-family:Arial,sans-serif;box-sizing:border-box}body{padding:32px;color:#0f172a}${PRINT_HEADER_CSS}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #475569;padding:8px}th{background:#f1f5f9}</style></head><body>
   ${printHeaderHtml(`Teacher Attendance · ${formatDisplayDate(opts.date)} · ${escapeHtml(opts.shift)} Shift · ${escapeHtml(opts.academicYear)}`)}
   <table><thead><tr><th>#</th><th>Teacher ID</th><th>Name</th><th>Status</th></tr></thead><tbody>${body}</tbody></table>
   <p style="margin-top:16px">Present: ${opts.summary.present} · Absent: ${opts.summary.absent} · Late: ${opts.summary.late} · Leave: ${opts.summary.leave ?? 0} · ${opts.summary.percentage}%</p>

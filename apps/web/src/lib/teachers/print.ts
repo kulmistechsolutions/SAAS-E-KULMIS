@@ -163,7 +163,7 @@ export function printTeachersList(
     body{padding:32px;color:#0f172a}
     ${PRINT_HEADER_CSS}
     table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left}
+    th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     @media print{body{padding:0}}
   </style></head><body>

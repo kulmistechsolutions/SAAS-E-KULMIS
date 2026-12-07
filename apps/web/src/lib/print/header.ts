@@ -37,7 +37,7 @@ export const PRINT_HEADER_CSS = `
     .ek-head.centered { flex-direction:column; text-align:center; }
     .ek-head .ek-side { margin-inline-start:auto; text-align:end; }
     .ek-head.centered .ek-side { margin-inline-start:0; text-align:center; margin-top:8px; }
-    .ek-logo { width:60px; height:60px; border-radius:14px; object-fit:contain; background:#fff; padding:4px; box-shadow:0 2px 8px rgba(15,23,42,.12); border:1px solid rgba(15,23,42,.08); flex-shrink:0; }
+    .ek-logo { width:60px; height:60px; border-radius:14px; object-fit:contain; background:#fff; padding:4px; box-shadow:0 2px 8px rgba(15,23,42,.12); border:1px solid #475569; flex-shrink:0; }
     .ek-logo-fallback { width:60px; height:60px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:22px; letter-spacing:.5px; box-shadow:0 2px 8px rgba(15,23,42,.12); flex-shrink:0; background:var(--ek-accent, #4f46e5); }
     .ek-head h1 { margin:0; font-size:21px; font-weight:700; letter-spacing:-.01em; color:#0f172a; }
     .ek-head .ek-tagline { color:#64748b; font-size:12.5px; margin-top:3px; }

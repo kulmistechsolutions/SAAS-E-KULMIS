@@ -129,24 +129,24 @@ export function attendanceReportHtml(opts: AttendanceReportOptions): string {
   .sec{margin-top:12px}
   .sec-head{background:var(--ek-accent);color:#fff;padding:6px 12px;font-size:11px;
     font-weight:800;text-transform:uppercase;letter-spacing:.06em}
-  .card{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}
+  .card{border:1px solid #475569;border-radius:10px;overflow:hidden}
   table.kv{width:100%;border-collapse:collapse}
-  table.kv td{padding:5px 12px;font-size:11.5px;border-bottom:1px solid #f1f5f9}
+  table.kv td{padding:5px 12px;font-size:11.5px;border-bottom:1px solid #64748b}
   table.kv td.k{color:#64748b;width:34%}
   table.kv td.v{font-weight:600}
   table.kv tr:last-child td{border-bottom:none}
 
   /* The figures a reader looks at first, before the list. */
   .stats{display:flex;gap:10px;margin-top:12px}
-  .stat{flex:1;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px}
+  .stat{flex:1;border:1px solid #475569;border-radius:8px;padding:8px 12px}
   .stat-l{font-size:9.5px;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
   .stat-v{font-size:16px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
 
   table.list{width:100%;border-collapse:collapse;margin-top:12px}
   table.list th{background:#f8fafc;color:#475569;font-size:10px;font-weight:700;
     text-transform:uppercase;letter-spacing:.04em;padding:7px 10px;text-align:start;
-    border-bottom:1px solid #dbeafe}
-  table.list td{padding:6px 10px;font-size:11.5px;border-bottom:1px solid #f1f5f9}
+    border-bottom:1px solid #475569}
+  table.list td{padding:6px 10px;font-size:11.5px;border-bottom:1px solid #64748b}
   table.list td.n{width:30px;color:#94a3b8}
   table.list .num{text-align:end;font-variant-numeric:tabular-nums}
   table.list .mono{font-family:ui-monospace,monospace;font-size:10.5px}

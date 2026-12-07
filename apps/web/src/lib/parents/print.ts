@@ -134,7 +134,7 @@ export function printParentsList(
     )
     .join("");
   w.document.write(`<!DOCTYPE html><html><head><title>Parent List</title>
-  <style>*{font-family:Arial,sans-serif;box-sizing:border-box}body{padding:32px;color:#0f172a}${PRINT_HEADER_CSS}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:7px}th{background:#f1f5f9}</style></head><body>
+  <style>*{font-family:Arial,sans-serif;box-sizing:border-box}body{padding:32px;color:#0f172a}${PRINT_HEADER_CSS}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #475569;padding:7px}th{background:#f1f5f9}</style></head><body>
   ${printHeaderHtml(`Parent List · Status: ${escapeHtml(meta.status)}`)}
   <table><thead><tr><th>#</th>${headCells}</tr></thead>
   <tbody>${body || `<tr><td colspan="${fields.length + 1}">No parents</td></tr>`}</tbody></table>

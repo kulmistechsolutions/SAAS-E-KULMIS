@@ -21,11 +21,11 @@ export function expenseHtml(expense: Expense, preparedBy = "Admin User"): string
   .ref{font-size:14px;color:#64748b}
   .ref strong{display:block;font-size:20px;color:#0f172a}
   table{width:100%;border-collapse:collapse;margin:20px 0}
-  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #475569;font-size:14px}
   th{width:38%;color:#64748b;font-weight:500}
   .amount{font-size:28px;font-weight:700;color:#dc2626;text-align:center;margin:24px 0}
-  .sign{margin-top:48px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:12px;color:#64748b;width:240px}
-  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;text-align:center}
+  .sign{margin-top:48px;border-top:1px solid #475569;padding-top:8px;font-size:12px;color:#64748b;width:240px}
+  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #475569;font-size:12px;color:#94a3b8;text-align:center}
   @media print{body{padding:20px}}
 </style></head><body>
   ${printHeaderHtml(
@@ -77,10 +77,10 @@ export function reportHtml(opts: {
   body{font-family:system-ui,sans-serif;padding:40px;color:#0f172a;max-width:800px;margin:0 auto}
   ${PRINT_HEADER_CSS}
   table{width:100%;border-collapse:collapse}
-  th,td{padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px}
+  th,td{padding:10px 12px;border-bottom:1px solid #475569;font-size:14px}
   th{text-align:left;color:#64748b}
   .total{font-size:24px;font-weight:700;text-align:right;margin-top:20px;color:#dc2626}
-  .sign{margin-top:48px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:12px;color:#64748b;width:240px}
+  .sign{margin-top:48px;border-top:1px solid #475569;padding-top:8px;font-size:12px;color:#64748b;width:240px}
 </style></head><body>
   ${printHeaderHtml(`${opts.title} · ${opts.academicYear} · ${dateTime(new Date().toISOString())}`)}
   <table>

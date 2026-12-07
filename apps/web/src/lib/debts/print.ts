@@ -61,8 +61,8 @@ export function debtStatementHtml(
   .who dd{margin:0 0 10px}
   table{width:100%;border-collapse:collapse;margin-top:8px}
   thead th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;
-    letter-spacing:.04em;text-align:start;padding:9px 10px;border-bottom:1px solid #e2e8f0}
-  tbody td{padding:9px 10px;border-bottom:1px solid #f1f5f9;font-size:13px}
+    letter-spacing:.04em;text-align:start;padding:9px 10px;border-bottom:1px solid #475569}
+  tbody td{padding:9px 10px;border-bottom:1px solid #64748b;font-size:13px}
   .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   .totals{margin-top:14px;margin-inline-start:auto;max-width:320px}
   .totals tr td{padding:6px 10px;font-size:13px;border:none}
@@ -72,7 +72,7 @@ export function debtStatementHtml(
   .pill.open{background:#fef3c7;color:#b45309}
   .pill.settled{background:#dcfce7;color:#15803d}
   .pill.cancelled{background:#e2e8f0;color:#475569}
-  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:12px;
+  .foot{margin-top:32px;padding-top:16px;border-top:1px solid #475569;font-size:12px;
     color:#94a3b8;text-align:center}
 </style></head><body>
 <div class="sheet">

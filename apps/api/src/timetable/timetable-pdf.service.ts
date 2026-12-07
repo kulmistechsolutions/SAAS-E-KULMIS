@@ -215,7 +215,7 @@ export class TimetablePdfService {
         .text(`Weekly Timetable — ${opts.shiftName}`, MARGIN + 56, y + 26);
       y += 60;
 
-      doc.moveTo(MARGIN, y).lineTo(PAGE_W - MARGIN, y).strokeColor("#cccccc").stroke();
+      doc.moveTo(MARGIN, y).lineTo(PAGE_W - MARGIN, y).strokeColor("#475569").stroke();
       y += 16;
 
       const workingWeek = opts.days.map((d) => WEEKDAY_NAMES[d]).join(", ");
@@ -327,7 +327,7 @@ export class TimetablePdfService {
       const rowH = 30;
       doc
         .rect(MARGIN, y, timeCol + colW * days.length, rowH)
-        .strokeColor("#dddddd")
+        .strokeColor("#475569")
         .stroke();
 
       doc.fillColor("#000000").fontSize(8).font("Helvetica-Bold");
@@ -337,7 +337,7 @@ export class TimetablePdfService {
 
       row.forEach((cell, c) => {
         const x = MARGIN + timeCol + colW * c;
-        doc.moveTo(x, y).lineTo(x, y + rowH).strokeColor("#dddddd").stroke();
+        doc.moveTo(x, y).lineTo(x, y + rowH).strokeColor("#475569").stroke();
         if (!cell) {
           doc.fillColor("#bbbbbb").fontSize(9).font("Helvetica");
           doc.text("—", x + 4, y + 10, { width: colW - 8 });

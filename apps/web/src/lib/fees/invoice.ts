@@ -118,13 +118,13 @@ export function invoiceHtml(
   .who dd{margin:2px 0 10px;font-weight:600}
   table{width:100%;border-collapse:collapse}
   thead th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;
-    letter-spacing:.05em;text-align:start;padding:10px 12px;border-bottom:1px solid #e2e8f0}
-  tbody td{padding:11px 12px;border-bottom:1px solid #f1f5f9;font-size:14px}
+    letter-spacing:.05em;text-align:start;padding:10px 12px;border-bottom:1px solid #475569}
+  tbody td{padding:11px 12px;border-bottom:1px solid #64748b;font-size:14px}
   .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
   .owed{color:#b91c1c;font-weight:600}
   tfoot td{padding:11px 12px;font-size:14px;font-weight:700;background:#f8fafc}
   tfoot tr.total td{font-size:16px;border-top:2px solid #0f172a}
-  .foot{margin-top:36px;padding-top:14px;border-top:1px solid #e2e8f0;
+  .foot{margin-top:36px;padding-top:14px;border-top:1px solid #475569;
     font-size:11px;color:#64748b;text-align:center;line-height:1.7}
   @media print{body{padding:0}.sheet{max-width:none}}
 </style></head><body><div class="sheet">
@@ -277,15 +277,15 @@ export function premiumInvoiceHtml(
   table.items{width:100%;border-collapse:collapse}
   table.items th{background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:700;
     text-transform:uppercase;letter-spacing:.05em;padding:8px 12px;text-align:start;
-    border-bottom:1px solid #dbeafe}
-  table.items td{padding:8px 12px;font-size:12px;border-bottom:1px solid #f1f5f9}
+    border-bottom:1px solid #475569}
+  table.items td{padding:8px 12px;font-size:12px;border-bottom:1px solid #64748b}
   table.items .n{width:32px;color:#94a3b8}
   table.items .num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;width:17%}
   table.items .empty{color:#94a3b8;text-align:center;padding:20px}
   /* The money reads down the end of the page, the way a bill does. */
-  .totals{margin-top:12px;margin-inline-start:auto;width:56%;border:1px solid #e2e8f0;
+  .totals{margin-top:12px;margin-inline-start:auto;width:56%;border:1px solid #475569;
     border-radius:8px;border-collapse:collapse;overflow:hidden}
-  .totals td{padding:7px 14px;font-size:12px;border-bottom:1px solid #f1f5f9}
+  .totals td{padding:7px 14px;font-size:12px;border-bottom:1px solid #64748b}
   .totals td:last-child{text-align:end;font-weight:700;
     font-variant-numeric:tabular-nums;white-space:nowrap}
   .totals tr.grand td{background:#eff6ff;font-size:15px;font-weight:800;
@@ -293,7 +293,7 @@ export function premiumInvoiceHtml(
   .badge{display:inline-block;padding:5px 15px;border-radius:999px;color:#fff;
     font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
   .ahead{margin-top:10px;font-size:11.5px;color:#15803d}
-  .notes{margin-top:14px;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;
+  .notes{margin-top:14px;border:1px solid #475569;border-radius:8px;padding:10px 14px;
     font-size:10.5px;color:#475569;line-height:1.6}
   @media print{ .doc-watermark{position:absolute} }
 </style></head><body>

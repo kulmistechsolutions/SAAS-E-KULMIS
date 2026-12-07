@@ -22,17 +22,17 @@ export const DESIGN_CSS: Record<DocDesign, string> = {
   MODERN: `
     .sec-head{background:var(--ek-accent);color:#fff}
     .kv td.k{width:38%}
-    .card{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}`,
+    .card{border:1px solid #475569;border-radius:10px;overflow:hidden}`,
   SIMPLE: `
-    .sec-head{background:#f1f5f9;color:#0f172a;border-bottom:1px solid #e2e8f0}
-    .card{border:1px solid #e2e8f0;border-radius:6px;overflow:hidden}`,
+    .sec-head{background:#f1f5f9;color:#0f172a;border-bottom:1px solid #475569}
+    .card{border:1px solid #475569;border-radius:6px;overflow:hidden}`,
   ELEGANT: `
     .sec-head{background:transparent;color:var(--ek-accent);
       border-bottom:2px solid var(--ek-accent);letter-spacing:.12em}
-    .card{border:none;border-top:1px solid #e2e8f0}
-    .kv td{border-bottom:1px dotted #e2e8f0}`,
+    .card{border:none;border-top:1px solid #475569}
+    .kv td{border-bottom:1px dotted #475569}`,
   MINIMAL: `
-    .sec-head{background:transparent;color:#475569;border-bottom:1px solid #e2e8f0;
+    .sec-head{background:transparent;color:#475569;border-bottom:1px solid #475569;
       font-size:10px;letter-spacing:.14em}
     .card{border:none}
     .kv td{border-bottom:none;padding:4px 0}
@@ -56,7 +56,7 @@ export const DOC_SHELL_CSS = `
   .sec-head{padding:6px 12px;font-size:11px;font-weight:800;
     text-transform:uppercase;letter-spacing:.06em}
   table.kv{width:100%;border-collapse:collapse}
-  table.kv td{padding:6px 12px;font-size:12px;border-bottom:1px solid #f1f5f9;
+  table.kv td{padding:6px 12px;font-size:12px;border-bottom:1px solid #64748b;
     vertical-align:top}
   table.kv td.k{color:#64748b;width:34%}
   table.kv td.v{font-weight:600}
@@ -65,12 +65,12 @@ export const DOC_SHELL_CSS = `
      included, so children or subjects line up instead of drifting. */
   table.kv.listing td.k{width:auto;font-size:10px;text-transform:uppercase;
     letter-spacing:.05em}
-  table.kv.listing td{border-bottom:1px solid #f1f5f9}
+  table.kv.listing td{border-bottom:1px solid #64748b}
 
   .with-photo{display:flex;gap:14px;align-items:flex-start;margin-top:12px}
   .with-photo .beside{flex:1;min-width:0}
   .with-photo .beside .card{margin-top:0}
-  .photo{width:104px;height:128px;object-fit:cover;border:1px solid #e2e8f0;
+  .photo{width:104px;height:128px;object-fit:cover;border:1px solid #475569;
     border-radius:8px;background:#f8fafc}
 
   .lead{margin-top:16px;font-size:13px;line-height:1.9;text-align:justify}

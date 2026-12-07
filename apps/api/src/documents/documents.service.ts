@@ -91,7 +91,7 @@ export class DocumentsService {
 
       const INK = "#111827";
       const MUTED = "#6b7280";
-      const LINE = "#d1d5db";
+      const LINE = "#475569";
       const HEAD_BG = "#f3f4f6";
       const STRIPE = "#fafafa";
 
@@ -217,7 +217,7 @@ export class DocumentsService {
         for (let i = 0; i < cols.length; i++) {
           const w = colW[i]!;
           if (i > 0) {
-            doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.5).strokeColor(LINE).stroke();
+            doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
           }
           doc.fillColor(INK);
           cell(cols[i]!.label, x, y, w);
@@ -250,14 +250,14 @@ export class DocumentsService {
         if (index % 2 === 1) {
           doc.rect(M, y, CONTENT_W, ROW_H).fill(STRIPE);
         }
-        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.5).strokeColor(LINE).stroke();
+        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
 
         doc.fillColor(INK).fontSize(FONT).font("Helvetica");
         let x = M;
         for (let i = 0; i < cols.length; i++) {
           const w = colW[i]!;
           if (i > 0) {
-            doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.5).strokeColor(LINE).stroke();
+            doc.moveTo(x, y).lineTo(x, y + ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
             doc.fillColor(INK);
           }
           cell(String(row[cols[i]!.key] ?? ""), x, y, w);
@@ -267,7 +267,7 @@ export class DocumentsService {
       });
 
       if (opts.rows.length === 0) {
-        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.5).strokeColor(LINE).stroke();
+        doc.rect(M, y, CONTENT_W, ROW_H).lineWidth(0.75).strokeColor(LINE).stroke();
         doc.fillColor(MUTED).fontSize(FONT);
         doc.text("No records", M, y + (ROW_H - FONT) / 2 - 1, {
           width: CONTENT_W,
@@ -308,7 +308,7 @@ export class DocumentsService {
         doc.page.margins.bottom = 0;
 
         const fy = PAGE_H - M - 14;
-        doc.moveTo(M, fy).lineTo(M + CONTENT_W, fy).lineWidth(0.5).strokeColor(LINE).stroke();
+        doc.moveTo(M, fy).lineTo(M + CONTENT_W, fy).lineWidth(0.75).strokeColor(LINE).stroke();
         doc.fontSize(7).font("Helvetica").fillColor(MUTED);
         if (opts.footer) {
           doc.text(opts.footer, M, fy + 4, {
