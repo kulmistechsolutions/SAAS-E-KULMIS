@@ -115,8 +115,8 @@ export function MonthGrid({
                 d.future
                   ? "cursor-not-allowed border-input bg-secondary/60 opacity-50"
                   : taken
-                    ? "border-emerald-500/30 bg-emerald-500/15 hover:-translate-y-0.5 hover:shadow-sm"
-                    : "border-amber-500/30 bg-amber-500/10 hover:-translate-y-0.5 hover:shadow-sm",
+                    ? "border-emerald-500/30 bg-emerald-500/15 hover:shadow-sm"
+                    : "border-amber-500/30 bg-amber-500/10 hover:shadow-sm",
               )}
             >
               <span className="block text-base font-bold leading-none tabular-nums">

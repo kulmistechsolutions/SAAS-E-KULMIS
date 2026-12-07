@@ -99,7 +99,7 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
             onClick={() => setMenuOpen((o) => !o)}
             className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-secondary"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
               {userName.charAt(0).toUpperCase()}
             </span>
             <span className="hidden text-start leading-tight sm:block">

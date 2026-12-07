@@ -208,7 +208,7 @@ function ClassCard({
     <button
       type="button"
       onClick={onSelect}
-      className="group relative flex flex-col gap-4 rounded-2xl border bg-card p-4 text-start shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+      className="group relative flex flex-col gap-4 rounded-2xl border bg-card p-4 text-start shadow-sm transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
     >
       <div className="flex items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">

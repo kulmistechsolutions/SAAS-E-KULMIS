@@ -12,7 +12,6 @@ import {
   ChevronRight,
   FileBarChart2,
   LayoutGrid,
-  PieChart,
   Search,
   TrendingUp,
   Users,
@@ -95,41 +94,28 @@ export default function ReportsDashboardPage() {
 
   return (
     <div className="relative space-y-6">
-      {/* A soft lilac wash behind the header, as on the rest of the page. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-80 rounded-b-[3rem] bg-gradient-to-br from-violet-200/50 via-indigo-100/30 to-transparent dark:from-violet-900/25 dark:via-indigo-900/10 sm:-inset-x-6"
-      />
-
       {/* ── Header ── */}
       <div className="relative flex items-center justify-between gap-6">
         <div className="flex min-w-0 items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-500/30">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <BarChart3 className="h-7 w-7" />
           </span>
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               {isTeacher ? (
-                <>
-                  My{" "}
-                  <span className="text-violet-600 dark:text-violet-400">Reports</span>
-                </>
+"My Reports"
               ) : (
-                <>
-                  Reports{" "}
-                  <span className="text-violet-600 dark:text-violet-400">Center</span>
-                </>
+"Reports Center"
               )}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {isTeacher
                 ? `${count} reports for your assigned classes and subjects.`
-                : `Centralized analytics — ${count} reports across ${categories.length} categories.`}{" "}
+                : `${count} reports across ${categories.length} categories.`}{" "}
               {t("reports.academicYear")} {year}.
             </p>
           </div>
         </div>
-        <HeroArt />
       </div>
 
       {/* ── Headline counts ── */}
@@ -281,7 +267,7 @@ function StatCard({
   const cls =
     "flex items-center gap-3 rounded-2xl border bg-card/90 p-4 shadow-sm backdrop-blur";
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(cls, "transition hover:-translate-y-0.5 hover:shadow-md")}>
+    <button type="button" onClick={onClick} className={cn(cls, "transition hover:shadow-md")}>
       {body}
     </button>
   ) : (
@@ -304,14 +290,6 @@ function CategoryCard({
 
   return (
     <div className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition hover:shadow-md">
-      {/* The coloured wash in the top corner. */}
-      <div
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute -end-10 -top-12 h-32 w-56 rotate-[-8deg] rounded-full bg-gradient-to-l to-transparent blur-xl",
-          th.wash,
-        )}
-      />
       <div className="relative mb-3 flex items-center gap-3">
         <span className={cn("flex h-12 w-12 items-center justify-center rounded-xl", th.tile)}>
           <Icon className="h-6 w-6" />
@@ -356,33 +334,3 @@ function CategoryCard({
   );
 }
 
-/** The decorative stack of report sheets at the header's end. */
-function HeroArt() {
-  return (
-    <div aria-hidden className="relative hidden h-28 w-44 shrink-0 md:block">
-      <div className="absolute end-14 top-6 h-20 w-28 -rotate-12 rounded-xl border border-white/60 bg-gradient-to-br from-indigo-400 to-violet-500 p-3 shadow-xl dark:border-white/10">
-        <div className="space-y-1.5">
-          <div className="h-1.5 w-12 rounded bg-white/70" />
-          <div className="h-1.5 w-16 rounded bg-white/50" />
-          <div className="h-1.5 w-10 rounded bg-white/50" />
-        </div>
-      </div>
-      <div className="absolute end-0 top-0 flex h-24 w-32 rotate-6 flex-col justify-between rounded-xl border bg-card/95 p-3 shadow-2xl">
-        <div className="flex h-10 items-end gap-1.5">
-          <div className="w-3 rounded-sm bg-violet-300 dark:bg-violet-700" style={{ height: "40%" }} />
-          <div className="w-3 rounded-sm bg-violet-400 dark:bg-violet-600" style={{ height: "65%" }} />
-          <div className="w-3 rounded-sm bg-violet-500" style={{ height: "50%" }} />
-          <div className="w-3 rounded-sm bg-indigo-600" style={{ height: "95%" }} />
-        </div>
-        <div className="flex items-center gap-2">
-          <PieChart className="h-5 w-5 text-violet-500" />
-          <div className="space-y-1">
-            <div className="h-1 w-12 rounded bg-muted-foreground/30" />
-            <div className="h-1 w-8 rounded bg-muted-foreground/20" />
-          </div>
-        </div>
-      </div>
-      <FileBarChart2 className="absolute bottom-0 start-2 h-5 w-5 text-violet-400/60" />
-    </div>
-  );
-}

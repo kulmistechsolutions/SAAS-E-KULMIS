@@ -79,7 +79,7 @@ export default function PrintHistoryPage() {
 
       <div className="rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Printer className="h-6 w-6" />
           </span>
           <div>

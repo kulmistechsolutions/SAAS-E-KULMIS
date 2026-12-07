@@ -48,7 +48,7 @@ export default function TeacherPortalExamsPage() {
           <Link
             key={s.href}
             href={s.href}
-            className="group flex flex-col rounded-2xl border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+            className="group flex flex-col rounded-2xl border bg-card p-6 shadow-sm transition-all hover:shadow-md"
           >
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
               <s.icon className="h-6 w-6" />

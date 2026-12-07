@@ -220,7 +220,7 @@ export default function RenewPage() {
                 "rounded-2xl border p-4 text-start transition-all",
                 on
                   ? "border-primary bg-primary/5 ring-2 ring-primary/30"
-                  : "bg-card hover:-translate-y-0.5 hover:shadow-sm",
+                  : "bg-card hover:shadow-sm",
               )}
             >
               <p className="font-semibold">{p.name}</p>

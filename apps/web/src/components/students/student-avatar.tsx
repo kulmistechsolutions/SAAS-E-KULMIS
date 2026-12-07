@@ -61,7 +61,7 @@ export function StudentAvatar({
   const shell = (
     <span
       className={cn(
-        "relative flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 font-bold text-white shadow-sm ring-2 ring-background",
+        "relative flex shrink-0 items-center justify-center overflow-hidden bg-primary font-bold text-primary-foreground shadow-sm ring-2 ring-background",
         SIZE[size],
         canPreview && "cursor-zoom-in transition hover:ring-primary/40",
         className,

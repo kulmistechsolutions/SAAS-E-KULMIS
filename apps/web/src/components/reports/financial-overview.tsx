@@ -287,10 +287,6 @@ export function FinancialOverview() {
 
   return (
     <div className="relative space-y-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-72 rounded-b-[3rem] bg-gradient-to-br from-violet-200/50 via-indigo-100/30 to-transparent dark:from-violet-900/25 dark:via-indigo-900/10 sm:-inset-x-6"
-      />
 
       <Link href="/reports" className="relative inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> Back to Reports Center
@@ -299,7 +295,7 @@ export function FinancialOverview() {
       {/* ── Header ── */}
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-500/30">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <BarChart3 className="h-7 w-7" />
           </span>
           <div>
@@ -509,12 +505,12 @@ function reportHref(name: string): string {
 }
 
 const TONES: Record<string, { tile: string; card: string }> = {
-  emerald: { tile: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", card: "from-emerald-500/10" },
-  rose: { tile: "bg-rose-500/15 text-rose-600 dark:text-rose-400", card: "from-rose-500/10" },
-  sky: { tile: "bg-sky-500/15 text-sky-600 dark:text-sky-400", card: "from-sky-500/10" },
-  violet: { tile: "bg-violet-500/15 text-violet-600 dark:text-violet-400", card: "from-violet-500/10" },
-  amber: { tile: "bg-amber-500/15 text-amber-600 dark:text-amber-400", card: "from-amber-500/10" },
-  slate: { tile: "bg-slate-500/15 text-slate-600 dark:text-slate-300", card: "from-slate-500/10" },
+  emerald: { tile: "bg-muted text-muted-foreground", card: "from-emerald-500/10" },
+  rose: { tile: "bg-muted text-muted-foreground", card: "from-rose-500/10" },
+  sky: { tile: "bg-muted text-muted-foreground", card: "from-sky-500/10" },
+  violet: { tile: "bg-muted text-muted-foreground", card: "from-violet-500/10" },
+  amber: { tile: "bg-muted text-muted-foreground", card: "from-amber-500/10" },
+  slate: { tile: "bg-muted text-muted-foreground", card: "from-slate-500/10" },
 };
 
 function Kpi({
@@ -540,7 +536,7 @@ function Kpi({
   const t = TONES[tone]!;
   const good = delta === null ? null : invert ? delta <= 0 : delta >= 0;
   return (
-    <div className={cn("flex items-center gap-4 rounded-2xl border bg-gradient-to-br to-card p-4 shadow-sm", t.card)}>
+    <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-sm", t.card)}>
       <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", t.tile)}>
         <Icon className="h-6 w-6" />
       </span>
@@ -586,7 +582,7 @@ function ReportLink({
     <Link
       href={href}
       className={cn(
-        "group flex items-center gap-3 rounded-xl border bg-gradient-to-r to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+        "group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:shadow-md",
         t.card,
       )}
     >

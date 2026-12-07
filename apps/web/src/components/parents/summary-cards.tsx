@@ -19,12 +19,12 @@ const ADMIN_CARDS: {
   icon: LucideIcon;
   chip: string;
 }[] = [
-  { key: "totalParents", label: "parentsSummaryCards.totalParents", icon: Users, chip: "bg-violet-500/15 text-violet-600" },
-  { key: "activeParents", label: "parentsSummaryCards.activeParents", icon: UserCheck, chip: "bg-emerald-500/15 text-emerald-600" },
-  { key: "inactiveParents", label: "parentsSummaryCards.inactive", icon: Users, chip: "bg-slate-500/15 text-slate-500" },
-  { key: "totalChildren", label: "parentsSummaryCards.linkedChildren", icon: GraduationCap, chip: "bg-sky-500/15 text-sky-600" },
-  { key: "multiChildFamilies", label: "parentsSummaryCards.multiChildFamilies", icon: Users, chip: "bg-indigo-500/15 text-indigo-600" },
-  { key: "registeredThisMonth", label: "parentsSummaryCards.newThisMonth", icon: UserCheck, chip: "bg-amber-500/15 text-amber-600" },
+  { key: "totalParents", label: "parentsSummaryCards.totalParents", icon: Users, chip: "bg-muted text-muted-foreground" },
+  { key: "activeParents", label: "parentsSummaryCards.activeParents", icon: UserCheck, chip: "bg-muted text-muted-foreground" },
+  { key: "inactiveParents", label: "parentsSummaryCards.inactive", icon: Users, chip: "bg-muted text-muted-foreground" },
+  { key: "totalChildren", label: "parentsSummaryCards.linkedChildren", icon: GraduationCap, chip: "bg-muted text-muted-foreground" },
+  { key: "multiChildFamilies", label: "parentsSummaryCards.multiChildFamilies", icon: Users, chip: "bg-muted text-muted-foreground" },
+  { key: "registeredThisMonth", label: "parentsSummaryCards.newThisMonth", icon: UserCheck, chip: "bg-muted text-muted-foreground" },
 ];
 
 export function AdminSummaryCards({ summary }: { summary: ParentAdminSummary }) {
@@ -32,7 +32,7 @@ export function AdminSummaryCards({ summary }: { summary: ParentAdminSummary }) 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {ADMIN_CARDS.map((c) => (
-        <div key={c.key} className="rounded-xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+        <div key={c.key} className="rounded-xl border bg-card p-4 shadow-sm transition-all hover:shadow-md">
           <div className="flex items-center justify-between gap-2">
             <span className={cn("flex h-9 w-9 items-center justify-center rounded-lg", c.chip)}>
               <c.icon className="h-[18px] w-[18px]" />
@@ -53,14 +53,14 @@ const DASH_CARDS: {
   chip: string;
   format?: (v: number | string) => string;
 }[] = [
-  { key: "totalChildren", label: "parentsSummaryCards.totalChildren", icon: Users, chip: "bg-violet-500/15 text-violet-600" },
-  { key: "activeStudents", label: "parentsSummaryCards.activeStudents", icon: UserCheck, chip: "bg-emerald-500/15 text-emerald-600" },
-  { key: "outstandingFees", label: "parentsSummaryCards.outstandingFees", icon: DollarSign, chip: "bg-rose-500/15 text-rose-600", format: (v) => formatMoney(Number(v), { decimals: 0 }) },
-  { key: "totalFeesPaid", label: "parentsSummaryCards.totalFeesPaid", icon: DollarSign, chip: "bg-teal-500/15 text-teal-600", format: (v) => formatMoney(Number(v), { decimals: 0 }) },
-  { key: "upcomingExams", label: "parentsSummaryCards.upcomingExams", icon: BookOpen, chip: "bg-sky-500/15 text-sky-600" },
-  { key: "activeQuizzes", label: "parentsSummaryCards.activeQuizzes", icon: ClipboardList, chip: "bg-indigo-500/15 text-indigo-600" },
-  { key: "attendancePercentage", label: "parentsSummaryCards.attendance", icon: CalendarCheck, chip: "bg-amber-500/15 text-amber-600", format: (v) => `${v}%` },
-  { key: "latestGrade", label: "parentsSummaryCards.latestResult", icon: GraduationCap, chip: "bg-emerald-500/15 text-emerald-600" },
+  { key: "totalChildren", label: "parentsSummaryCards.totalChildren", icon: Users, chip: "bg-muted text-muted-foreground" },
+  { key: "activeStudents", label: "parentsSummaryCards.activeStudents", icon: UserCheck, chip: "bg-muted text-muted-foreground" },
+  { key: "outstandingFees", label: "parentsSummaryCards.outstandingFees", icon: DollarSign, chip: "bg-muted text-muted-foreground", format: (v) => formatMoney(Number(v), { decimals: 0 }) },
+  { key: "totalFeesPaid", label: "parentsSummaryCards.totalFeesPaid", icon: DollarSign, chip: "bg-muted text-muted-foreground", format: (v) => formatMoney(Number(v), { decimals: 0 }) },
+  { key: "upcomingExams", label: "parentsSummaryCards.upcomingExams", icon: BookOpen, chip: "bg-muted text-muted-foreground" },
+  { key: "activeQuizzes", label: "parentsSummaryCards.activeQuizzes", icon: ClipboardList, chip: "bg-muted text-muted-foreground" },
+  { key: "attendancePercentage", label: "parentsSummaryCards.attendance", icon: CalendarCheck, chip: "bg-muted text-muted-foreground", format: (v) => `${v}%` },
+  { key: "latestGrade", label: "parentsSummaryCards.latestResult", icon: GraduationCap, chip: "bg-muted text-muted-foreground" },
 ];
 
 export function ParentDashboardCards({ summary }: { summary: ParentDashboardSummary }) {

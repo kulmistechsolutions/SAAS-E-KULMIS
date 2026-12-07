@@ -316,14 +316,10 @@ export default function CertificatesPage() {
 
   return (
     <div className="relative space-y-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-72 rounded-b-[3rem] bg-gradient-to-br from-amber-200/50 via-orange-100/30 to-transparent dark:from-amber-900/25 dark:via-orange-900/10 sm:-inset-x-6"
-      />
 
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/30">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Award className="h-7 w-7" />
           </span>
           <div>
@@ -358,7 +354,7 @@ export default function CertificatesPage() {
                 type="button"
                 onClick={() => setCertType(ct.id)}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start transition hover:-translate-y-0.5 hover:shadow-sm",
+                  "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-start transition hover:shadow-sm",
                   on ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-card",
                 )}
               >
@@ -385,7 +381,7 @@ export default function CertificatesPage() {
               type="button"
               onClick={() => set("design", d.id)}
               className={cn(
-                "group overflow-hidden rounded-2xl border bg-card text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+                "group overflow-hidden rounded-2xl border bg-card text-start shadow-sm transition hover:shadow-md",
                 on && "ring-2 ring-primary",
               )}
             >

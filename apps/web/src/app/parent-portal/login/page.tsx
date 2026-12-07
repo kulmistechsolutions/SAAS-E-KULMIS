@@ -69,7 +69,7 @@ export default function ParentPortalLoginPage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={branding.logoUrl} alt="" className="mx-auto mb-3 h-14 w-14 rounded-full object-contain" />
             ) : (
-              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
                 {branding.name.slice(0, 2).toUpperCase()}
               </div>
             )}

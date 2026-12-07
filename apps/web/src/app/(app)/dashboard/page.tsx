@@ -101,13 +101,15 @@ const ACTION_ROUTES: Record<string, string> = {
   "Send Notice": "/announcements?compose=1",
 };
 
+// Quick actions are plain buttons: one look, the icon says what each does.
+const ACTION_TILE = "border bg-card text-foreground hover:bg-muted";
 const ACTION_THEME: Record<StatTheme, string> = {
-  violet: "bg-violet-500/10 text-violet-600 hover:bg-violet-500/15 dark:text-violet-400",
-  emerald: "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400",
-  amber: "bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-400",
-  sky: "bg-sky-500/10 text-sky-600 hover:bg-sky-500/15 dark:text-sky-400",
-  rose: "bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 dark:text-rose-400",
-  teal: "bg-teal-500/10 text-teal-600 hover:bg-teal-500/15 dark:text-teal-400",
+  violet: ACTION_TILE,
+  emerald: ACTION_TILE,
+  amber: ACTION_TILE,
+  sky: ACTION_TILE,
+  rose: ACTION_TILE,
+  teal: ACTION_TILE,
 };
 
 const ALERT_TONE: Record<string, string> = {
@@ -535,7 +537,7 @@ function AdminDashboard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-            {tr("dashboard.welcomeBack")} {name}! <span className="align-middle">👋</span>
+            {tr("dashboard.welcomeBack")} {name}!
           </h1>
           {/* Who is signed in, where, and for which year — the greeting alone
               said "Kts" and nothing else. */}
@@ -577,7 +579,7 @@ function AdminDashboard() {
                 e.stopPropagation();
                 setActionsOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
             >
               {tr("dashboard.quickActions")}
               <ChevronDown className={cn("h-4 w-4 transition-transform", actionsOpen && "rotate-180")} />

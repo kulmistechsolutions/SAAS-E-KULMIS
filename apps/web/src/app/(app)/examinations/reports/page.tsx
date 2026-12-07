@@ -296,7 +296,7 @@ export default function ExamReportsPage() {
             <Link
               key={r.title}
               href={r.href}
-              className="flex flex-col gap-2 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              className="flex flex-col gap-2 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-md"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <r.icon className="h-5 w-5" />

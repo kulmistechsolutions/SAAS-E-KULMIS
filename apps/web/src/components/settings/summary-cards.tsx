@@ -47,7 +47,7 @@ export function SettingsSummaryCards({
         <a
           key={c.key}
           href={c.href}
-          className="rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+          className="rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md"
         >
           <span className={cn("mb-2 flex h-8 w-8 items-center justify-center rounded-lg", c.chip)}>
             <c.icon className="h-4 w-4" />

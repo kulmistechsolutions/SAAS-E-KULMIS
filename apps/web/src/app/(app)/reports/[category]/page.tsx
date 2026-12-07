@@ -38,7 +38,7 @@ export default function ReportCategoryPage() {
           <Link
             key={report.slug}
             href={`/reports/${categoryId}/${report.slug}`}
-            className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-md"
           >
             <div>
               <p className="font-semibold group-hover:text-primary">{report.title}</p>

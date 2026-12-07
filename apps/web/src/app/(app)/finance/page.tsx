@@ -122,14 +122,10 @@ export default function FeeManagementPage() {
   return (
     <div className="relative space-y-6">
       {/* Soft wash behind the header, as on the reports pages. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-80 rounded-b-[3rem] bg-gradient-to-br from-emerald-200/45 via-sky-100/30 to-transparent dark:from-emerald-900/20 dark:via-sky-900/10 sm:-inset-x-6"
-      />
 
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Wallet className="h-7 w-7" />
           </span>
           <div>

@@ -129,7 +129,7 @@ export function ExamNavBar() {
             className={cn(
               "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition",
               on
-                ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/25"
+                ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-foreground/80 hover:bg-muted",
             )}
           >

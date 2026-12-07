@@ -53,7 +53,7 @@ const PRIMARY: Primary[] = [
     key: "expected",
     label: "feesSummaryCards.totalExpected",
     icon: Wallet,
-    ring: "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400",
+    ring: "bg-muted text-muted-foreground",
     value: "text-sky-600 dark:text-sky-400",
     amount: (s) => money(s.expectedMonthlyIncome),
     note: (s, m, t) =>
@@ -70,7 +70,7 @@ const PRIMARY: Primary[] = [
     key: "collected",
     label: "feesSummaryCards.settledThisMonth",
     icon: Banknote,
-    ring: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+    ring: "bg-muted text-muted-foreground",
     value: "text-emerald-600 dark:text-emerald-400",
     amount: (s) => money(s.settledThisMonth),
     note: (s, _m, t) =>
@@ -81,7 +81,7 @@ const PRIMARY: Primary[] = [
     key: "outstanding",
     label: "feesSummaryCards.totalOutstandingNow",
     icon: CircleDollarSign,
-    ring: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
+    ring: "bg-muted text-muted-foreground",
     value: "text-rose-600 dark:text-rose-400",
     amount: (s) => money(s.outstandingThisMonth),
     note: (s, _m, t) =>
@@ -92,7 +92,7 @@ const PRIMARY: Primary[] = [
     key: "rate",
     label: "feesSummaryCards.collectionRate",
     icon: PieChart,
-    ring: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
+    ring: "bg-muted text-muted-foreground",
     value: "text-violet-600 dark:text-violet-400",
     // Settled against billed, which is what a collection rate means to a
     // school. Dividing cash taken by this month's billing mixed two bases and
@@ -192,7 +192,7 @@ export function FeeSummaryCards({
             type="button"
             onClick={() => onOpenDetails?.(c.metric)}
             className={cn(
-              "group relative overflow-hidden rounded-2xl border bg-gradient-to-br to-card p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+              "group relative overflow-hidden rounded-2xl border bg-card p-5 text-start shadow-sm transition hover:shadow-md",
               TINT[c.key],
             )}
           >
@@ -211,8 +211,8 @@ export function FeeSummaryCards({
               </div>
             </div>
             {c.key === "rate" && (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-violet-500/15">
-                <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-500" style={{ width: `${rate}%` }} />
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${rate}%` }} />
               </div>
             )}
             <ArrowUpRight className="absolute end-3 top-3 h-4 w-4 text-muted-foreground opacity-0 transition group-hover:opacity-100 rtl:-scale-x-100" />
@@ -226,7 +226,7 @@ export function FeeSummaryCards({
             key={c.key}
             type="button"
             onClick={() => onOpenDetails?.(c.key)}
-            className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+            className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 text-start shadow-sm transition hover:border-primary/40 hover:shadow-md"
           >
             <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/70", c.tone)}>
               <c.icon className="h-4 w-4" />

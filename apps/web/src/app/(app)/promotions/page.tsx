@@ -72,9 +72,9 @@ export default function PromotionsDashboardPage() {
           <Link
             key={q.href}
             href={q.href}
-            className="group flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            className="group flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-all hover:shadow-md"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-110">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform">
               <q.icon className="h-5 w-5" />
             </span>
             <div className="flex-1">

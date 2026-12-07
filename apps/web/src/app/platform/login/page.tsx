@@ -45,7 +45,7 @@ export default function PlatformLoginPage() {
       <Card className="w-full max-w-md border-white/10 bg-[#0f172a] text-slate-200 shadow-2xl">
         <CardContent className="pt-8">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Shield className="h-7 w-7" />
             </div>
             <h1 className="text-2xl font-bold text-white">{t("platformLogin.platformSuperAdmin")}</h1>

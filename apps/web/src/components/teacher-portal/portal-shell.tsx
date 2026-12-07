@@ -84,7 +84,7 @@ export function TeacherPortalShell({
       <aside className="hidden w-60 shrink-0 flex-col border-e bg-card lg:flex">
         <div className="border-b p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-sm font-bold text-white">
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-primary text-sm font-bold text-primary-foreground">
               {branding.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -182,7 +182,7 @@ export function TeacherPortalShell({
           <div className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col bg-card shadow-xl">
             <div className="flex items-center justify-between border-b p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-sm font-bold text-white">
+                <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-primary text-sm font-bold text-primary-foreground">
                   {branding.logoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

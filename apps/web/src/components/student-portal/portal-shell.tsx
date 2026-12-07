@@ -82,7 +82,7 @@ export function StudentPortalShell({
                 <img src={photoUrl} alt={me.fullName} className="h-full w-full object-cover" />
               </button>
             ) : (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-base font-bold text-white shadow-sm">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-base font-bold text-primary-foreground shadow-sm">
                 {me.fullName.charAt(0).toUpperCase()}
               </span>
             )}

@@ -324,7 +324,7 @@ export default function StudentCasesPage() {
               "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium shadow-sm transition-all",
               tab === x.id
                 ? "border-primary bg-primary text-primary-foreground shadow-md"
-                : "bg-card hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md",
+                : "bg-card hover:border-primary/30 hover:shadow-md",
             )}
           >
             <x.icon className="h-4 w-4" />

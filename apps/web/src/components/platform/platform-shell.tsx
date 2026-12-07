@@ -105,7 +105,7 @@ function PlatformNav({
     <>
       <div className="border-b border-white/10 p-5">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Shield className="h-5 w-5" />
           </span>
           <div>

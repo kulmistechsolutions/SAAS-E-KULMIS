@@ -100,7 +100,7 @@ function EmployeeProfileContent({ id }: { id: string }) {
       </Link>
 
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-6 shadow-sm sm:flex-row sm:items-center">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-2xl font-bold text-white">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary text-2xl font-bold text-primary-foreground">
           {employee.fullName.charAt(0)}
         </span>
         <div className="min-w-0 flex-1">

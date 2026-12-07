@@ -261,7 +261,7 @@ export default function PromotePage() {
               key={pt.id}
               onClick={() => setType(pt.id)}
               className={cn(
-                "flex flex-col items-start gap-3 rounded-2xl border bg-card p-5 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md",
+                "flex flex-col items-start gap-3 rounded-2xl border bg-card p-5 text-start shadow-sm transition-all hover:shadow-md",
                 type === pt.id && "border-primary ring-2 ring-primary/20",
               )}
             >

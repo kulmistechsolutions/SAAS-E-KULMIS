@@ -208,13 +208,9 @@ export default function DocumentsCenterPage() {
 
   return (
     <div className="relative space-y-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-72 rounded-b-[3rem] bg-gradient-to-br from-sky-200/50 via-indigo-100/30 to-transparent dark:from-sky-900/25 dark:via-indigo-900/10 sm:-inset-x-6"
-      />
 
       <div className="relative flex items-center gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/30">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <FolderOpen className="h-7 w-7" />
         </span>
         <div>
@@ -335,7 +331,7 @@ export default function DocumentsCenterPage() {
                         onClick={() =>
                           who === "students" ? setStudentDoc(d.key as StudentDocKind) : setPersonDoc(d.key as PersonDocKind)
                         }
-                        className="group flex items-center gap-3 rounded-xl border bg-card p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                        className="group flex items-center gap-3 rounded-xl border bg-card p-4 text-start shadow-sm transition hover:border-primary/40 hover:shadow-md"
                       >
                         <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", d.tone)}>
                           <Icon className="h-5 w-5" />
@@ -351,7 +347,7 @@ export default function DocumentsCenterPage() {
                   {who === "students" && (
                     <Link
                       href="/certificates"
-                      className="group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                      className="group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md"
                     >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                         <Award className="h-5 w-5" />
@@ -440,7 +436,7 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition hover:shadow-md"
     >
       <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", tone)}>
         <Icon className="h-6 w-6" />

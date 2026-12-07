@@ -37,28 +37,28 @@ const CARDS: CardDef[] = [
     label: "academicsSummaryCards.totalClasses",
     href: "/academics/classes",
     icon: Library,
-    chip: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+    chip: "bg-muted text-muted-foreground",
   },
   {
     key: "totalSections",
     label: "academicsSummaryCards.totalSections",
     href: "/academics/sections",
     icon: Layers,
-    chip: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    chip: "bg-muted text-muted-foreground",
   },
   {
     key: "totalSubjects",
     label: "academicsSummaryCards.totalSubjects",
     href: "/academics/subjects",
     icon: BookOpen,
-    chip: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    chip: "bg-muted text-muted-foreground",
   },
   {
     key: "totalStudents",
     label: "academicsSummaryCards.totalStudents",
     href: "/students",
     icon: Users,
-    chip: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
+    chip: "bg-muted text-muted-foreground",
   },
 ];
 
@@ -76,12 +76,12 @@ export function AcademicsSummaryCards({
           <Link
             key={c.key}
             href={c.href}
-            className="group rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            className="group rounded-2xl border bg-card p-5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105",
+                  "flex h-10 w-10 items-center justify-center rounded-xl transition-transform",
                   c.chip,
                 )}
               >

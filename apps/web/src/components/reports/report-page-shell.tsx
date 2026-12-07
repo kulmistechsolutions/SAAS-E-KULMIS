@@ -729,10 +729,6 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
   return (
     <div className="relative space-y-6">
       {/* Soft wash behind the header, as on the Reports Center. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -inset-x-4 -top-4 h-72 rounded-b-[3rem] bg-gradient-to-br from-violet-200/50 via-indigo-100/30 to-transparent dark:from-violet-900/25 dark:via-indigo-900/10 sm:-inset-x-6"
-      />
 
       <Link
         href={`/reports/${categoryId}`}

@@ -99,7 +99,7 @@ export function ReceiptDialog({ payment, onClose }: ReceiptDialogProps) {
               className="h-12 w-12 rounded-xl object-contain"
             />
           ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
               {branding.name.slice(0, 2).toUpperCase()}
             </span>
           )}

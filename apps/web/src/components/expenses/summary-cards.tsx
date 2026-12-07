@@ -42,7 +42,7 @@ const CARDS: CardDef[] = [
     href: "/expenses/list",
     note: "Recorded this month",
     icon: Wallet,
-    chip: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+    chip: "bg-muted text-muted-foreground",
     value: "text-orange-600 dark:text-orange-400",
     money: true,
   },
@@ -52,7 +52,7 @@ const CARDS: CardDef[] = [
     href: "/expenses/list",
     note: "This academic year",
     icon: TrendingDown,
-    chip: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+    chip: "bg-muted text-muted-foreground",
     value: "text-rose-600 dark:text-rose-400",
     money: true,
   },
@@ -62,7 +62,7 @@ const CARDS: CardDef[] = [
     href: "/expenses/reports",
     note: "Income less salaries and expenses",
     icon: TrendingUp,
-    chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    chip: "bg-muted text-muted-foreground",
     value: "text-emerald-600 dark:text-emerald-400",
     money: true,
     server: true,
@@ -73,7 +73,7 @@ const CARDS: CardDef[] = [
     href: "/expenses/list",
     note: "Awaiting approval",
     icon: Clock,
-    chip: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    chip: "bg-muted text-muted-foreground",
     value: "text-sky-600 dark:text-sky-400",
   },
 ];
@@ -94,12 +94,12 @@ export function ExpenseSummaryCards({
           <Link
             key={c.key}
             href={c.href}
-            className="group rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            className="group rounded-2xl border bg-card p-5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105",
+                  "flex h-10 w-10 items-center justify-center rounded-xl transition-transform",
                   c.chip,
                 )}
               >

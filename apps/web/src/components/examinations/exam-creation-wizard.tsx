@@ -626,7 +626,7 @@ export function ExamCreationWizard({
                             type="button"
                             onClick={() => toggleClass(c.id)}
                             className={cn(
-                              "rounded-xl border p-4 text-start transition-all hover:-translate-y-0.5",
+                              "rounded-xl border p-4 text-start transition-all",
                               on
                                 ? "border-primary bg-primary/10 ring-2 ring-primary/20"
                                 : "hover:bg-muted/50",

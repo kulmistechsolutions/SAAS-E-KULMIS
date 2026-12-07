@@ -18,13 +18,13 @@ const CARDS: {
   chip: string;
   value: string;
 }[] = [
-  { key: "total", label: "studentsSummaryCards.totalStudents", icon: Users, chip: "bg-violet-500/15 text-violet-600 dark:text-violet-400", value: "text-foreground" },
-  { key: "active", label: "studentsSummaryCards.active", icon: UserCheck, chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", value: "text-foreground" },
+  { key: "total", label: "studentsSummaryCards.totalStudents", icon: Users, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
+  { key: "active", label: "studentsSummaryCards.active", icon: UserCheck, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
   { key: "inactive", label: "studentsSummaryCards.inactive", icon: UserX, chip: "bg-slate-500/15 text-slate-500", value: "text-foreground" },
-  { key: "graduated", label: "studentsSummaryCards.graduated", icon: GraduationCap, chip: "bg-sky-500/15 text-sky-600 dark:text-sky-400", value: "text-foreground" },
-  { key: "male", label: "studentsSummaryCards.male", icon: User, chip: "bg-blue-500/15 text-blue-600 dark:text-blue-400", value: "text-foreground" },
-  { key: "female", label: "studentsSummaryCards.female", icon: User, chip: "bg-pink-500/15 text-pink-600 dark:text-pink-400", value: "text-foreground" },
-  { key: "newThisMonth", label: "studentsSummaryCards.newThisMonth", icon: UserPlus, chip: "bg-amber-500/15 text-amber-600 dark:text-amber-400", value: "text-foreground" },
+  { key: "graduated", label: "studentsSummaryCards.graduated", icon: GraduationCap, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
+  { key: "male", label: "studentsSummaryCards.male", icon: User, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
+  { key: "female", label: "studentsSummaryCards.female", icon: User, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
+  { key: "newThisMonth", label: "studentsSummaryCards.newThisMonth", icon: UserPlus, chip: "bg-muted text-muted-foreground", value: "text-foreground" },
 ];
 
 export function SummaryCards({ summary }: { summary: StudentSummary }) {
@@ -34,12 +34,12 @@ export function SummaryCards({ summary }: { summary: StudentSummary }) {
       {CARDS.map((c) => (
         <div
           key={c.key}
-          className="group rounded-xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+          className="group rounded-xl border bg-card p-4 shadow-sm transition-all hover:shadow-md"
         >
           <div className="flex items-center justify-between gap-2">
             <span
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-lg transition-transform group-hover:scale-110",
+                "flex h-9 w-9 items-center justify-center rounded-lg transition-transform",
                 c.chip,
               )}
             >

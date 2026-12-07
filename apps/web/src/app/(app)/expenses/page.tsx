@@ -209,7 +209,7 @@ export default function ExpensesDashboardPage() {
             key={q.href}
             href={q.href}
             title={q.desc}
-            className="group inline-flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm font-medium shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            className="group inline-flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm font-medium shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <q.icon className="h-4 w-4" />

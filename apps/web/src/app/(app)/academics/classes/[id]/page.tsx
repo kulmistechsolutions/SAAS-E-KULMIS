@@ -572,7 +572,7 @@ function ReportBtn({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center justify-between rounded-xl border bg-card p-4 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+      className="flex items-center justify-between rounded-xl border bg-card p-4 text-start shadow-sm transition-all hover:shadow-md"
     >
       <span className="font-medium">{label}</span>
       <Printer className="h-4 w-4 text-muted-foreground" />

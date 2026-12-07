@@ -181,7 +181,7 @@ export default function StudentProfilePage({
 
       {/* Header card */}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent px-6 py-8">
+        <div className="border-b bg-muted/30 px-6 py-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
             <StudentAvatar
               name={student.fullName}
