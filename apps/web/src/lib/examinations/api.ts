@@ -601,15 +601,33 @@ async function downloadBlob(
   return { blob: await res.blob(), filename: match?.[1] ?? fallbackFilename };
 }
 
+/** What a printed results sheet shows, as the results page chose it. */
+export interface ResultSheetQuery {
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+  top?: number;
+  showPosition?: boolean;
+  orientation?: "portrait" | "landscape";
+}
+
+function setSheetParams(params: URLSearchParams, o: ResultSheetQuery) {
+  if (o.sortBy) params.set("sortBy", o.sortBy);
+  if (o.sortDir) params.set("sortDir", o.sortDir);
+  if (o.top) params.set("top", String(o.top));
+  if (o.showPosition === false) params.set("position", "0");
+  if (o.orientation) params.set("orientation", o.orientation);
+}
+
 export async function apiDownloadClassResultsCombinedPdf(opts: {
   classId: string;
   examGroupId?: string;
   sectionId?: string;
-}): Promise<{ blob: Blob; filename: string }> {
+} & ResultSheetQuery): Promise<{ blob: Blob; filename: string }> {
   const params = new URLSearchParams();
   params.set("classId", opts.classId);
   if (opts.examGroupId) params.set("examGroupId", opts.examGroupId);
   if (opts.sectionId) params.set("sectionId", opts.sectionId);
+  setSheetParams(params, opts);
   return downloadBlob(
     "/examinations/results/matrix/combined/export/pdf",
     params,
@@ -651,16 +669,13 @@ export async function apiDownloadClassResultsPdf(opts: {
   examId: string;
   sectionId?: string;
   search?: string;
-  sortBy?: string;
-  sortDir?: "asc" | "desc";
-}): Promise<{ blob: Blob; filename: string }> {
+} & ResultSheetQuery): Promise<{ blob: Blob; filename: string }> {
   const params = new URLSearchParams();
   params.set("classId", opts.classId);
   params.set("examId", opts.examId);
   if (opts.sectionId) params.set("sectionId", opts.sectionId);
   if (opts.search) params.set("search", opts.search);
-  if (opts.sortBy) params.set("sortBy", opts.sortBy);
-  if (opts.sortDir) params.set("sortDir", opts.sortDir);
+  setSheetParams(params, opts);
   const token = getAccessToken();
   const res = await fetch(
     `${API_URL}/api/examinations/results/matrix/export/pdf?${params}`,

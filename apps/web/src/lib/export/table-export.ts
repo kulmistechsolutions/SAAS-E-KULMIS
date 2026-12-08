@@ -21,6 +21,8 @@ export interface ExportSpec {
   rows: Record<string, string | number | null | undefined>[];
   /** File name without extension; the title is used when omitted. */
   fileName?: string;
+  /** Word and PDF page; absent = portrait whenever the columns fit. */
+  orientation?: "portrait" | "landscape";
 }
 
 export const EXPORT_FORMATS: { id: ExportFormat; label: string; hint: string }[] = [
@@ -197,6 +199,27 @@ function wrap76(b64: string): string {
  * school's banner and the coloured table all arrive in Word, landscape and
  * still editable.
  */
+/**
+ * How wide the table is in points at 9 pt, as Word will set it: each column
+ * as wide as its widest value or the longest word of its heading.
+ */
+function tableWidthPt(spec: ExportSpec): number {
+  const ctx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+  const w = (t: string, bold: boolean) => {
+    if (!ctx) return t.length * 4.6;
+    ctx.font = `${bold ? "bold " : ""}12px Calibri, Arial, sans-serif`; // 12px = 9pt
+    return ctx.measureText(t).width * 0.75;
+  };
+  const cols = spec.columns.map((c) =>
+    Math.max(
+      ...c.label.split(/\s+/).map((x) => w(x, true)),
+      ...spec.rows.map((r) => w(cellText(r[c.key]), false)),
+    ) + 8,
+  );
+  const num = w(String(spec.rows.length), false) + 8;
+  return cols.reduce((a, b) => a + b, num);
+}
+
 async function exportWord(spec: ExportSpec, name: string) {
   const school = schoolBranding();
   const accent = school.primaryColor || "#4f46e5";
@@ -204,7 +227,7 @@ async function exportWord(spec: ExportSpec, name: string) {
   const logo = banner ? null : await embed(school.logoUrl, "logo");
 
   // Columns are as wide as what they hold, and the page turns landscape
-  // only when they do not fit upright (about 95 characters across A4).
+  // only when they do not fit upright: measured in the table's own type.
   const longest = spec.columns.map((c) =>
     Math.max(
       ...c.label.split(/\s+/).map((w) => w.length),
@@ -212,7 +235,9 @@ async function exportWord(spec: ExportSpec, name: string) {
     ),
   );
   const short = longest.map((n) => n <= 12);
-  const landscape = longest.reduce((a, n) => a + n + 3, 4) > 95;
+  const landscape =
+    spec.orientation === "landscape" ||
+    (spec.orientation !== "portrait" && tableWidthPt(spec) > 523);
   // A4 leaves ~770pt across landscape, ~523pt upright; Word takes image sizes in px (96/in).
   const PAGE_PX = landscape ? 1026 : 697;
   let letterhead: string;
@@ -266,9 +291,9 @@ async function exportWord(spec: ExportSpec, name: string) {
   .rule { border-bottom: 2.25pt solid ${accent}; margin: 6pt 0 8pt; font-size: 2pt; }
   .title { color: ${accent}; font-size: 14pt; font-weight: bold; margin: 10pt 0 2pt; text-align: center; }
   .sub { color: #475569; font-size: 10pt; margin: 0; text-align: center; }
-  table.data { border-collapse: collapse; width: 100%; font-size: 10pt; margin-top: 8pt; }
-  table.data th { background: ${accent}; color: #ffffff; padding: 5pt 6pt; border: 0.75pt solid ${accent}; }
-  table.data td { padding: 4pt 6pt; border: 0.75pt solid #475569; }
+  table.data { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 8pt; }
+  table.data th { background: ${accent}; color: #ffffff; padding: 4pt 3pt; border: 0.75pt solid ${accent}; }
+  table.data td { padding: 3pt 3pt; border: 0.75pt solid #475569; }
   table.data tr.alt td { background: #f8fafc; }
   table.data td.n { color: #64748b; text-align: center; width: 24pt; }
   .foot { color: #94a3b8; font-size: 8.5pt; margin-top: 10pt; }

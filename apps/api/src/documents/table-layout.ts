@@ -35,13 +35,10 @@ export interface ColumnPlan {
   align: ("left" | "center")[];
 }
 
-const PAD = 3;
-const AIR = 4; // a little breathing room either side of the widest value
+const PAD = 2.5;
+const AIR = 2; // a little breathing room either side of the widest value
 const MAX_HEAD_LINES = 3;
-
-function baseFont(n: number): number {
-  return n > 14 ? 6.5 : n > 10 ? 7 : 8;
-}
+const PORTRAIT_MIN_FONT = 7;
 
 export function planColumns(
   m: Measure,
@@ -78,10 +75,26 @@ export function planColumns(
   const contentW = (landscape: boolean) => (landscape ? A4.h : A4.w) - opts.margin * 2;
   const total = (w: number[]) => w.reduce((a, b) => a + b, 0);
 
-  let font = baseFont(n);
+  // Full-size type to start with; it only gets smaller when the columns
+  // need the room.
+  let font = 8;
   let plan = natural(font);
-  let landscape =
-    opts.landscape ?? total(plan.widths) > contentW(false);
+  let landscape = opts.landscape;
+  if (landscape === undefined) {
+    // Upright A4 is what a school files and photocopies, so a sheet stays
+    // portrait if slightly smaller type (down to 7 pt, still easy to read
+    // on paper) makes it fit; only a wider table turns the page.
+    landscape = true;
+    for (let f = font; f >= PORTRAIT_MIN_FONT - 0.01; f -= 0.5) {
+      const p = natural(f);
+      if (total(p.widths) <= contentW(false)) {
+        font = f;
+        plan = p;
+        landscape = false;
+        break;
+      }
+    }
+  }
   const room = contentW(landscape);
 
   // Too wide even so: smaller type before anything is cut short.

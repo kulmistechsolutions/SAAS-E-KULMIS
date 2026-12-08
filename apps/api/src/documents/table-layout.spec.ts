@@ -9,19 +9,22 @@ const m = {
   body: (t: string, s: number) => ruler.font("Helvetica").fontSize(s).widthOfString(t),
 };
 
-const names = ["Maxamed Cabdullaahi Xasan", "Faadumo Axmed Cali", "Cabdiraxmaan Yuusuf Maxamuud Nuur", "Hodan Ismaaciil"];
+const names = ["fadumo abdirahman mahmed mohamud", "Maxamed Cabdullaahi Xasan", "Faadumo Axmed Cali", "Cabdiraxmaan Yuusuf Maxamuud Nuur", "Hodan Ismaaciil"];
 function results(subjects: string[], n = 30) {
   const columns = [
+    { key: "sn", label: "No" },
     { key: "code", label: "Student ID", width: 70 },
     { key: "name", label: "Student Name", width: 120 },
     ...subjects.map((s) => ({ key: s, label: s, width: 56 })),
     { key: "total", label: "Total", width: 48 },
     { key: "average", label: "Avg", width: 40 },
     { key: "grade", label: "Grade", width: 40 },
-    { key: "remark", label: "Remark", width: 48 },
+    { key: "pos", label: "Pos" },
   ];
   const rows = Array.from({ length: n }, (_, i) => {
     const r: Record<string, string | number> = {
+      sn: i + 1,
+      pos: `${i + 1}th`,
       code: `KTS-${String(i + 1).padStart(4, "0")}`,
       name: names[i % names.length]!,
       total: 400 + i,
@@ -36,6 +39,7 @@ function results(subjects: string[], n = 30) {
 }
 
 const FEW = ["Math", "English", "Somali", "Arabic", "Science"];
+const SEVEN = ["Islamic", "Arabic", "Maths", "English", "Somali", "Science", "Social"];
 const MANY = ["Mathematics", "English Language", "Somali", "Arabic", "Islamic Studies", "Physics", "Chemistry", "Biology", "Geography", "History", "Business", "ICT", "Technical Drawing", "Agriculture"];
 
 describe("planColumns", () => {
@@ -43,11 +47,18 @@ describe("planColumns", () => {
     const { columns, rows } = results(FEW);
     const p = planColumns(m, columns, rows, { margin: 36 });
     expect(p.landscape).toBe(false);
-    const markCol = p.widths[2]!;
-    const nameCol = p.widths[1]!;
+    const markCol = p.widths[3]!;
+    const nameCol = p.widths[2]!;
     expect(markCol).toBeLessThan(60);
     expect(nameCol).toBeGreaterThan(markCol * 2);
     expect(p.width).toBeLessThanOrEqual(595.28 - 72 + 0.01);
+  });
+
+  it("keeps a seven-subject class sheet on upright A4, as schools print it", () => {
+    const { columns, rows } = results(SEVEN);
+    const p = planColumns(m, columns, rows, { margin: 36 });
+    expect(p.landscape).toBe(false);
+    expect(p.font).toBeGreaterThanOrEqual(7);
   });
 
   it("turns landscape only when the columns do not fit upright", () => {
@@ -80,7 +91,7 @@ describe("planColumns", () => {
     const out = process.env.SAMPLE_PDF_DIR;
     if (!out) return;
     const docs = new DocumentsService();
-    for (const [name, subj] of [["few", FEW], ["many", MANY]] as const) {
+    for (const [name, subj] of [["few", FEW], ["seven", SEVEN], ["many", MANY]] as const) {
       const { columns, rows } = results([...subj]);
       const buf = await docs.buildBrandedPdfReport({
         schoolName: "Kulmis Test School",

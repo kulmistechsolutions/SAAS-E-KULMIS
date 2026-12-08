@@ -2219,6 +2219,9 @@ export class ExaminationsService {
         };
       });
 
+      // Class position by total, over the whole class or section — searching
+      // for one student must not make them 1st.
+      const positionOf = classPositions(rows);
       const q = opts.search?.trim().toLowerCase();
       if (q) {
         rows = rows.filter(
@@ -2232,6 +2235,12 @@ export class ExaminationsService {
       const sortBy = opts.sortBy ?? "name";
       rows.sort((a, b) => {
         switch (sortBy) {
+          case "rank":
+            // 1st first when ascending; ties keep A→Z order.
+            return (
+              ((positionOf.get(a.studentId) ?? 0) - (positionOf.get(b.studentId) ?? 0)) * dir ||
+              a.studentName.localeCompare(b.studentName)
+            );
           case "total":
             return (a.totalObtained - b.totalObtained) * dir;
           case "average":
@@ -2268,7 +2277,7 @@ export class ExaminationsService {
             ? Math.round((completed / rows.length) * 100)
             : 0,
         },
-        rows,
+        rows: rows.map((r) => ({ ...r, position: positionOf.get(r.studentId) ?? 0 })),
       };
     });
   }
@@ -2403,6 +2412,9 @@ export class ExaminationsService {
         };
       });
 
+      // Class position by total, over the whole class or section — searching
+      // for one student must not make them 1st.
+      const positionOf = classPositions(rows);
       const q = opts.search?.trim().toLowerCase();
       if (q) {
         rows = rows.filter(
@@ -2416,6 +2428,12 @@ export class ExaminationsService {
       const sortBy = opts.sortBy ?? "name";
       rows.sort((a, b) => {
         switch (sortBy) {
+          case "rank":
+            // 1st first when ascending; ties keep A→Z order.
+            return (
+              ((positionOf.get(a.studentId) ?? 0) - (positionOf.get(b.studentId) ?? 0)) * dir ||
+              a.studentName.localeCompare(b.studentName)
+            );
           case "total":
             return (a.totalObtained - b.totalObtained) * dir;
           case "average":
@@ -2457,7 +2475,7 @@ export class ExaminationsService {
             ? Math.round((completed / rows.length) * 100)
             : 0,
         },
-        rows,
+        rows: rows.map((r) => ({ ...r, position: positionOf.get(r.studentId) ?? 0 })),
       };
     });
   }
@@ -2465,7 +2483,13 @@ export class ExaminationsService {
   /** Branded PDF export for the "All Terms (Combined)" matrix. */
   async exportClassResultsCombinedPdf(
     schoolId: string,
-    opts: { classId: string; examGroupId?: string; sectionId?: string },
+    opts: {
+      classId: string;
+      examGroupId?: string;
+      sectionId?: string;
+      sortBy?: string;
+      sortDir?: "asc" | "desc";
+    } & ResultSheetOptions,
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const matrix = await this.classResultsMatrixCombined(schoolId, opts);
@@ -2473,17 +2497,23 @@ export class ExaminationsService {
       await this.printBranding(schoolId);
 
     const columns = [
+      { key: "sn", label: "No" },
       { key: "code", label: "Student ID", width: 70 },
       { key: "name", label: "Student Name", width: 120 },
       ...matrix.subjects.map((s) => ({ key: s.subjectId, label: s.name, width: 56 })),
       { key: "total", label: "Combined %", width: 56 },
       { key: "average", label: "Avg", width: 40 },
       { key: "grade", label: "Grade", width: 40 },
-      { key: "remark", label: "Remark", width: 48 },
+      // "Pos" rather than "Position", and no Pass/Fail column (the grade says
+      // it): a seven-subject class then fits upright A4, the way schools
+      // here print and file a results sheet.
+      ...(opts.showPosition === false ? [] : [{ key: "pos", label: "Pos" }]),
     ];
 
-    const rows = matrix.rows.map((r) => {
+    const rows = sheetRows(matrix.rows, opts).map((r, i) => {
       const row: Record<string, string | number> = {
+        sn: i + 1,
+        pos: ordinal(r.position),
         code: r.studentCode,
         name: r.studentName,
         total: r.totalObtained,
@@ -2504,6 +2534,7 @@ export class ExaminationsService {
       bannerBuffer,
       bannerHeightMm,
       title: "Combined Term Examination Results",
+      portrait: sheetPortrait(opts.orientation),
       headerLines: [
         `${matrix.exam.academicYear} · All Terms (Combined)`,
         `${matrix.exam.className}${sectionLabel}`,
@@ -3448,7 +3479,7 @@ export class ExaminationsService {
       search?: string;
       sortBy?: string;
       sortDir?: "asc" | "desc";
-    },
+    } & ResultSheetOptions,
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
     const matrix = await this.classResultsMatrix(schoolId, opts);
@@ -3456,6 +3487,7 @@ export class ExaminationsService {
       await this.printBranding(schoolId);
 
     const columns = [
+      { key: "sn", label: "No" },
       { key: "code", label: "Student ID", width: 70 },
       { key: "name", label: "Student Name", width: 120 },
       ...matrix.subjects.map((s) => ({
@@ -3466,11 +3498,16 @@ export class ExaminationsService {
       { key: "total", label: "Total", width: 48 },
       { key: "average", label: "Avg", width: 40 },
       { key: "grade", label: "Grade", width: 40 },
-      { key: "remark", label: "Remark", width: 48 },
+      // "Pos" rather than "Position", and no Pass/Fail column (the grade says
+      // it): a seven-subject class then fits upright A4, the way schools
+      // here print and file a results sheet.
+      ...(opts.showPosition === false ? [] : [{ key: "pos", label: "Pos" }]),
     ];
 
-    const rows = matrix.rows.map((r) => {
+    const rows = sheetRows(matrix.rows, opts).map((r, i) => {
       const row: Record<string, string | number> = {
+        sn: i + 1,
+        pos: ordinal(r.position),
         code: r.studentCode,
         name: r.studentName,
         total: r.totalObtained,
@@ -3493,6 +3530,7 @@ export class ExaminationsService {
       bannerBuffer,
       bannerHeightMm,
       title: "Class Examination Results",
+      portrait: sheetPortrait(opts.orientation),
       headerLines: [
         `${matrix.exam.academicYear} · ${matrix.exam.name}`,
         `${matrix.exam.className}${sectionLabel}`,
@@ -3609,4 +3647,50 @@ export class ExaminationsService {
       },
     });
   }
+}
+
+/** What a printed results sheet shows, as the results page chose it. */
+export interface ResultSheetOptions {
+  /** Only the students placed this high (ties included); absent = everyone. */
+  top?: number;
+  /** Print the class position column (default yes). */
+  showPosition?: boolean;
+  /** absent = whichever the columns need (portrait whenever it fits). */
+  orientation?: "portrait" | "landscape";
+}
+
+/**
+ * Class positions by total marks, highest first; equal totals share a place
+ * (1, 2, 2, 4), which is how schools here write a results sheet.
+ */
+export function classPositions(
+  rows: { studentId: string; totalObtained: number }[],
+): Map<string, number> {
+  const ordered = [...rows].sort((a, b) => b.totalObtained - a.totalObtained);
+  const out = new Map<string, number>();
+  let place = 0;
+  let prev: number | null = null;
+  ordered.forEach((r, i) => {
+    if (prev === null || r.totalObtained !== prev) place = i + 1;
+    out.set(r.studentId, place);
+    prev = r.totalObtained;
+  });
+  return out;
+}
+
+function sheetRows<T extends { position: number }>(rows: T[], opts: ResultSheetOptions): T[] {
+  const top = opts.top && opts.top > 0 ? opts.top : 0;
+  return top ? rows.filter((r) => r.position > 0 && r.position <= top) : rows;
+}
+
+function sheetPortrait(o: ResultSheetOptions["orientation"]): boolean | undefined {
+  return o === "portrait" ? true : o === "landscape" ? false : undefined;
+}
+
+/** 1 → "1st", 22 → "22nd"; 0 (no marks) → "—". */
+export function ordinal(n: number): string {
+  if (!n) return "—";
+  const t = n % 100;
+  const suf = t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+  return `${n}${suf}`;
 }

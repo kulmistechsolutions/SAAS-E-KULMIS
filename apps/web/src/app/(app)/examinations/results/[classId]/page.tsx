@@ -49,7 +49,7 @@ import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 import { exportTable, type ExportFormat } from "@/lib/export/table-export";
 
-type SortKey = "name" | "total" | "average" | "grade";
+type SortKey = "name" | "rank" | "total" | "average" | "grade";
 
 export default function ClassResultsPage() {
   const t = useT();
@@ -80,6 +80,15 @@ function ClassResultsContent() {
   const [sortBy, setSortBy] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [topN, setTopN] = useState<"all" | "3" | "5" | "10">("all");
+  /** Print the class position column (on screen, PDF and Word). */
+  const [showPosition, setShowPosition] = useState(true);
+  /** Page for the PDF, print and Word; "auto" = portrait whenever it fits. */
+  const [orientation, setOrientation] = useState<"auto" | "portrait" | "landscape">("auto");
+  const sheetOpts = {
+    top: topN === "all" ? undefined : Number(topN),
+    showPosition,
+    orientation: orientation === "auto" ? undefined : orientation,
+  };
   const [data, setData] = useState<ApiClassResultsMatrix | null>(null);
   const [classMeta, setClassMeta] = useState<{
     className: string;
@@ -390,15 +399,18 @@ function ClassResultsContent() {
     if (format === "pdf" || format === "xlsx") return downloadExport(format);
     if (!data) return;
     const columns = [
+      { key: "sn", label: "No", align: "center" as const },
       { key: "code", label: "Student ID" },
       { key: "name", label: "Student Name" },
       ...data.subjects.map((s) => ({ key: `s_${s.subjectId}`, label: s.name, align: "right" as const })),
       { key: "total", label: "Total", align: "right" as const },
       { key: "average", label: "Average", align: "right" as const },
       { key: "grade", label: "Grade", align: "center" as const },
-      { key: "remark", label: "Remark" },
+      ...(showPosition ? [{ key: "pos", label: "Pos", align: "center" as const }] : []),
     ];
-    const rows = data.rows.map((r) => ({
+    const rows = visibleRows.map((r, i) => ({
+      sn: i + 1,
+      pos: ordinal(rankByStudent.get(r.studentId) ?? 0),
       code: r.studentCode,
       name: r.studentName,
       ...Object.fromEntries(
@@ -407,13 +419,13 @@ function ClassResultsContent() {
       total: r.totalObtained,
       average: r.average,
       grade: r.grade,
-      remark: r.remark,
     }));
     try {
       await exportTable(format, {
+        orientation: sheetOpts.orientation,
         title: `${data.exam.name} — Results`,
         fileName: `${data.exam.name}-${data.exam.className}-results`,
-        subtitle: [`Class: ${data.exam.className} · ${data.rows.length} student(s)`],
+        subtitle: [`Class: ${data.exam.className} · ${rows.length} student(s)`],
         columns,
         rows,
       });
@@ -494,6 +506,9 @@ function ClassResultsContent() {
                 classId,
                 examGroupId: combinedGroupId,
                 sectionId: sectionId || undefined,
+                sortBy,
+                sortDir,
+                ...sheetOpts,
               })
             : apiDownloadClassResultsCombinedExcel({
                 classId,
@@ -508,6 +523,7 @@ function ClassResultsContent() {
                 search: search.trim() || undefined,
                 sortBy,
                 sortDir,
+                ...sheetOpts,
               })
             : apiDownloadClassResultsExcel({
                 classId,
@@ -589,7 +605,7 @@ function ClassResultsContent() {
         )}
       </div>
 
-      <div className="grid gap-3 rounded-xl border bg-card p-4 print:hidden sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid gap-3 rounded-xl border bg-card p-4 print:hidden sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("examinationsResults.academicYear")}
@@ -665,7 +681,8 @@ function ClassResultsContent() {
               onChange={(e) => setSortBy(e.target.value as SortKey)}
               className="h-9"
             >
-              <option value="name">{t("examinationsResults.name")}</option>
+              <option value="name">{t("examinationsResults.sortAz")}</option>
+              <option value="rank">{t("examinationsResults.sortPosition")}</option>
               <option value="total">{t("examinationsResults.total")}</option>
               <option value="average">{t("examinationsResults.average")}</option>
               <option value="grade">{t("examinationsResults.grade")}</option>
@@ -694,6 +711,29 @@ function ClassResultsContent() {
             <option value="5">{t("examinationsResults.top5")}</option>
             <option value="10">{t("examinationsResults.top10")}</option>
           </Select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            {t("examinationsResults.paper")}
+          </label>
+          <Select
+            value={orientation}
+            onChange={(e) => setOrientation(e.target.value as typeof orientation)}
+            className="h-9"
+          >
+            <option value="auto">{t("examinationsResults.paperAuto")}</option>
+            <option value="portrait">{t("examinationsResults.paperPortrait")}</option>
+            <option value="landscape">{t("examinationsResults.paperLandscape")}</option>
+          </Select>
+          <label className="mt-2 flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={showPosition}
+              onChange={(e) => setShowPosition(e.target.checked)}
+              className="h-4 w-4 rounded border-input"
+            />
+            {t("examinationsResults.showPosition")}
+          </label>
         </div>
       </div>
 
@@ -808,7 +848,9 @@ function ClassResultsContent() {
             <table className="w-full min-w-[800px] text-sm">
               <thead className="sticky top-0 bg-secondary/90 text-start text-xs text-muted-foreground backdrop-blur">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">{t("examinationsResults.rank")}</th>
+                  {showPosition && (
+                    <th className="px-3 py-2.5 font-medium">{t("examinationsResults.rank")}</th>
+                  )}
                   <th className="px-3 py-2.5 font-medium">{t("examinationsResults.studentId")}</th>
                   <th className="px-3 py-2.5 font-medium">{t("examinationsResults.studentName")}</th>
                   {data.subjects.map((s) => (
@@ -831,9 +873,11 @@ function ClassResultsContent() {
                     key={r.studentId}
                     className={`border-t ${!r.complete ? "bg-amber-50/50" : ""}`}
                   >
-                    <td className="px-3 py-2">
-                      <RankBadge rank={rankByStudent.get(r.studentId)} />
-                    </td>
+                    {showPosition && (
+                      <td className="px-3 py-2">
+                        <RankBadge rank={rankByStudent.get(r.studentId)} />
+                      </td>
+                    )}
                     <td className="px-3 py-2 font-mono text-xs">
                       {r.studentCode}
                     </td>
@@ -1014,4 +1058,12 @@ function PrintLetterhead() {
       </div>
     </div>
   );
+}
+
+/** 1 → "1st", 22 → "22nd"; 0 (no marks) → "—". */
+function ordinal(n: number): string {
+  if (!n) return "—";
+  const t = n % 100;
+  const suf = t >= 11 && t <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suf}`;
 }

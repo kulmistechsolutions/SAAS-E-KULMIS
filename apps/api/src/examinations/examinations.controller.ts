@@ -172,6 +172,9 @@ export class ExaminationsController {
     @Query("search") search: string | undefined,
     @Query("sortBy") sortBy: string | undefined,
     @Query("sortDir") sortDir: "asc" | "desc" | undefined,
+    @Query("top") top: string | undefined,
+    @Query("position") position: string | undefined,
+    @Query("orientation") orientation: string | undefined,
     @Res() res: Response,
   ) {
     if (!classId || !examId) {
@@ -179,7 +182,7 @@ export class ExaminationsController {
     }
     const { buffer, filename } = await this.exams.exportClassResultsPdf(
       me.schoolId,
-      { classId, examId, sectionId, search, sortBy, sortDir },
+      { classId, examId, sectionId, search, sortBy, sortDir, ...sheetQuery(top, position, orientation) },
       me.username,
     );
     res.setHeader("Content-Disposition", contentDispositionHeader(filename));
@@ -330,6 +333,11 @@ export class ExaminationsController {
     @Query("classId") classId: string,
     @Query("examGroupId") examGroupId: string | undefined,
     @Query("sectionId") sectionId: string | undefined,
+    @Query("sortBy") sortBy: string | undefined,
+    @Query("sortDir") sortDir: "asc" | "desc" | undefined,
+    @Query("top") top: string | undefined,
+    @Query("position") position: string | undefined,
+    @Query("orientation") orientation: string | undefined,
     @Res() res: Response,
   ) {
     if (!classId) {
@@ -337,7 +345,7 @@ export class ExaminationsController {
     }
     const { buffer, filename } = await this.exams.exportClassResultsCombinedPdf(
       me.schoolId,
-      { classId, examGroupId, sectionId },
+      { classId, examGroupId, sectionId, sortBy, sortDir, ...sheetQuery(top, position, orientation) },
       me.username,
     );
     res.setHeader("Content-Disposition", contentDispositionHeader(filename));
@@ -752,4 +760,17 @@ export class ExaminationsController {
   publishExam(@CurrentUser() me: AuthUser, @Param("id") id: string) {
     return this.exams.updateExamStatus(me.schoolId, id, "PUBLISHED");
   }
+}
+
+/** The results-sheet choices as query strings: ?top=10&position=0&orientation=portrait */
+function sheetQuery(top?: string, position?: string, orientation?: string) {
+  const n = Number(top);
+  return {
+    top: Number.isInteger(n) && n > 0 && n <= 1000 ? n : undefined,
+    showPosition: position !== "0",
+    orientation:
+      orientation === "portrait" || orientation === "landscape"
+        ? (orientation as "portrait" | "landscape")
+        : undefined,
+  };
 }
