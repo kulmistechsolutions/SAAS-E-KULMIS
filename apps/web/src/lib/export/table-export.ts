@@ -23,6 +23,8 @@ export interface ExportSpec {
   fileName?: string;
   /** Word and PDF page; absent = portrait whenever the columns fit. */
   orientation?: "portrait" | "landscape";
+  /** Signature lines under the table in Word, e.g. ["Class Teacher", "Principal"]. */
+  signatures?: string[];
 }
 
 export const EXPORT_FORMATS: { id: ExportFormat; label: string; hint: string }[] = [
@@ -265,10 +267,12 @@ async function exportWord(spec: ExportSpec, name: string) {
   const head = spec.columns
     .map((c, i) => `<th style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}${fit(i)}">${escapeHtml(c.label)}</th>`)
     .join("");
+  // A table that numbers its own rows (a "No" column) gets no second one.
+  const numbered = !spec.columns.some((c) => c.key === "sn");
   const body = spec.rows
     .map(
       (r, i) =>
-        `<tr${i % 2 ? ' class="alt"' : ""}><td class="n">${i + 1}</td>${spec.columns
+        `<tr${i % 2 ? ' class="alt"' : ""}>${numbered ? `<td class="n">${i + 1}</td>` : ""}${spec.columns
           .map(
             (c, k) =>
               `<td style="text-align:${c.align === "right" ? "right" : c.align === "center" ? "center" : "left"}${fit(k)}">${escapeHtml(cellText(r[c.key]))}</td>`,
@@ -288,13 +292,20 @@ async function exportWord(spec: ExportSpec, name: string) {
   td.lh-logo { width: 84pt; }
   .school { font-size: 18pt; font-weight: bold; margin: 0; }
   .tag { color: #64748b; font-size: 10pt; margin: 2pt 0 0; }
-  .rule { border-bottom: 2.25pt solid ${accent}; margin: 6pt 0 8pt; font-size: 2pt; }
-  .title { color: ${accent}; font-size: 14pt; font-weight: bold; margin: 10pt 0 2pt; text-align: center; }
-  .sub { color: #475569; font-size: 10pt; margin: 0; text-align: center; }
-  table.data { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 8pt; }
-  table.data th { background: ${accent}; color: #ffffff; padding: 4pt 3pt; border: 0.75pt solid ${accent}; }
-  table.data td { padding: 3pt 3pt; border: 0.75pt solid #475569; }
-  table.data tr.alt td { background: #f8fafc; }
+  .rule { border-bottom: 1pt solid #111827; margin: 4pt 0 6pt; font-size: 2pt; }
+  .title { color: #111827; font-size: 12pt; font-weight: bold; margin: 8pt 0 2pt; text-align: center; }
+  .sub { color: #6b7280; font-size: 9pt; margin: 0; text-align: center; }
+  /* Word gives every paragraph, a table cell's included, the spacing of its
+     Normal style; without this each row is two lines tall. */
+  p.MsoNormal, li.MsoNormal, div.MsoNormal, p { margin: 0; }
+  table.data { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 8pt; mso-table-lspace: 0; mso-table-rspace: 0; }
+  table.data th, table.data td { mso-line-height-rule: exactly; line-height: 11pt; vertical-align: middle; }
+  table.data th { background: #f3f4f6; color: #111827; font-weight: bold; text-align: center !important; padding: 3pt 3pt; border: 0.75pt solid #475569; }
+  table.data td { padding: 2pt 3pt; border: 0.75pt solid #475569; }
+  table.data tr.alt td { background: #fafafa; }
+  table.sign { border-collapse: collapse; width: 100%; margin-top: 30pt; }
+  table.sign td { border: none; border-top: 0.75pt solid #111827; padding: 3pt 0 0; font-size: 8.5pt; color: #6b7280; width: 30%; }
+  table.sign td.gap { border-top: none; width: 5%; }
   table.data td.n { color: #64748b; text-align: center; width: 24pt; }
   .foot { color: #94a3b8; font-size: 8.5pt; margin-top: 10pt; }
 </style></head>
@@ -303,9 +314,16 @@ async function exportWord(spec: ExportSpec, name: string) {
   <p class="rule">&nbsp;</p>
   <p class="title">${escapeHtml(spec.title)}</p>
   ${(spec.subtitle ?? []).filter(Boolean).map((s) => `<p class="sub">${escapeHtml(s)}</p>`).join("")}
-  <table class="data"><thead><tr><th style="text-align:center">#</th>${head}</tr></thead><tbody>${
+  <table class="data"><thead><tr>${numbered ? `<th style="text-align:center">#</th>` : ""}${head}</tr></thead><tbody>${
     body || `<tr><td colspan="${spec.columns.length + 1}">No records</td></tr>`
   }</tbody></table>
+  ${
+    spec.signatures?.length
+      ? `<table class="sign"><tr>${spec.signatures
+          .map((x, i) => `${i ? '<td class="gap">&nbsp;</td>' : ""}<td>${escapeHtml(x)}</td>`)
+          .join("")}</tr></table>`
+      : ""
+  }
   <p class="foot">Total: ${spec.rows.length} · Generated ${escapeHtml(new Date().toLocaleString())} · eKulmis</p>
 </div></body></html>`;
 

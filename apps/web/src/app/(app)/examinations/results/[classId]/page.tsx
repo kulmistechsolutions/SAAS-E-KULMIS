@@ -400,11 +400,11 @@ function ClassResultsContent() {
     if (!data) return;
     const columns = [
       { key: "sn", label: "No", align: "center" as const },
-      { key: "code", label: "Student ID" },
+      { key: "code", label: "Student ID", align: "center" as const },
       { key: "name", label: "Student Name" },
-      ...data.subjects.map((s) => ({ key: `s_${s.subjectId}`, label: s.name, align: "right" as const })),
-      { key: "total", label: "Total", align: "right" as const },
-      { key: "average", label: "Average", align: "right" as const },
+      ...data.subjects.map((s) => ({ key: `s_${s.subjectId}`, label: s.name, align: "center" as const })),
+      { key: "total", label: "Total", align: "center" as const },
+      { key: "average", label: "Avg", align: "center" as const },
       { key: "grade", label: "Grade", align: "center" as const },
       ...(showPosition ? [{ key: "pos", label: "Pos", align: "center" as const }] : []),
     ];
@@ -417,15 +417,20 @@ function ClassResultsContent() {
         data.subjects.map((s) => [`s_${s.subjectId}`, r.subjectMarks[s.subjectId] ?? ""]),
       ),
       total: r.totalObtained,
-      average: r.average,
+      average: r.average.toFixed(1),
       grade: r.grade,
     }));
     try {
       await exportTable(format, {
         orientation: sheetOpts.orientation,
-        title: `${data.exam.name} — Results`,
+        // The same heading as the PDF sheet, so the two read alike.
+        title: "Class Examination Results",
         fileName: `${data.exam.name}-${data.exam.className}-results`,
-        subtitle: [`Class: ${data.exam.className} · ${rows.length} student(s)`],
+        subtitle: [
+          `${data.exam.academicYear} · ${data.exam.name}`,
+          `${data.exam.className}${data.exam.sectionName ? ` · Section ${data.exam.sectionName}` : ""}`,
+        ],
+        signatures: ["Class Teacher", "Principal", "School Stamp"],
         columns,
         rows,
       });
