@@ -212,10 +212,16 @@ export function FeeMetricBreakdownDialog({
 
   // A payment carries the student's id, not their name; the roster is where
   // the name lives and is already loaded for the page behind this dialog.
+  const roster = listStudentFees({ academicYear, monthKey: month });
   const nameOf = (studentId: string) =>
-    listStudentFees({ academicYear, monthKey: month }).find(
-      (r) => r.studentId === studentId,
-    )?.fullName ?? studentId;
+    roster.find((r) => r.studentId === studentId)?.fullName ?? studentId;
+
+  // A list of who still owes is a list of families to ring, so it carries the
+  // parent's phone — on screen, on paper and in the spreadsheet alike.
+  const phoneBy = new Map(
+    roster.map((r) => [r.studentId, r.parentPhone && r.parentPhone !== "—" ? r.parentPhone : ""]),
+  );
+  const phoneOf = (studentId: string) => phoneBy.get(studentId) || "—";
 
   // What paper and spreadsheet both get: the rows on screen, and the filters
   // that chose them. Built from the same arrays the table renders, so an
@@ -229,6 +235,7 @@ export function FeeMetricBreakdownDialog({
     : rows.map((r) => ({
         primary: r.name,
         secondary: r.className,
+        phone: phoneOf(r.key),
         amounts: [r.expected, r.paid, r.outstanding],
       }));
 
@@ -243,6 +250,7 @@ export function FeeMetricBreakdownDialog({
     secondaryHeading: isPayments
       ? t("feesMetricBreakdown.student")
       : t("feesMetricBreakdown.classLabel"),
+    phoneHeading: isPayments ? undefined : t("students.parentPhone"),
     amountHeadings: isPayments
       ? [t("feesMetricBreakdown.amount")]
       : [
@@ -321,6 +329,7 @@ export function FeeMetricBreakdownDialog({
                     <>
                       <th className="p-2 text-start">{t("feesMetricBreakdown.student")}</th>
                       <th className="p-2 text-start">{t("feesMetricBreakdown.classLabel")}</th>
+                      <th className="p-2 text-start">{t("students.parentPhone")}</th>
                       <th className="p-2 text-end">{t("feesMetricBreakdown.expected")}</th>
                       <th className="p-2 text-end">{t("feesMetricBreakdown.paid")}</th>
                       <th className="p-2 text-end">{t("feesMetricBreakdown.balance")}</th>
@@ -354,6 +363,15 @@ export function FeeMetricBreakdownDialog({
                           </Link>
                         </td>
                         <td className="p-2 text-muted-foreground">{r.className}</td>
+                        <td className="whitespace-nowrap p-2 tabular-nums">
+                          {phoneOf(r.key) !== "—" ? (
+                            <a href={`tel:${phoneOf(r.key)}`} className="hover:underline">
+                              {phoneOf(r.key)}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="p-2 text-end tabular-nums">{money(r.expected)}</td>
                         <td className="p-2 text-end tabular-nums">{money(r.paid)}</td>
                         <td className="p-2 text-end font-medium tabular-nums">

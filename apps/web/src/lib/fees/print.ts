@@ -300,6 +300,7 @@ export function printClassCollectionList(
         <td>${money(r.monthlyFee)}</td>
         <td>${money(r.outstandingBalance)}</td>
         <td>${feeStatusLabel(r.status, r.advanceMonthsLeft)}</td>
+        <td class="phone">${escapeHtml(r.parentPhone && r.parentPhone !== "—" ? r.parentPhone : "—")}</td>
       </tr>`,
     )
     .join("");
@@ -311,6 +312,7 @@ export function printClassCollectionList(
     table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
     th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
+    .phone{white-space:nowrap;font-variant-numeric:tabular-nums}
     .foot{margin-top:24px;font-size:11px;color:#94a3b8}
     @media print{body{padding:0}}
   </style></head><body>
@@ -324,8 +326,9 @@ export function printClassCollectionList(
       <th>${tr("feesCollectFeesSection.monthlyFee")}</th>
       <th>${tr("feesCollectFeesSection.outstandingBalance")}</th>
       <th>${tr("feesCollectFeesSection.status")}</th>
+      <th>${tr("students.parentPhone")}</th>
     </tr></thead>
-    <tbody>${body || `<tr><td colspan="7">${tr("feesCollectFeesSection.noStudentsMatchYourFilters")}</td></tr>`}</tbody>
+    <tbody>${body || `<tr><td colspan="8">${tr("feesCollectFeesSection.noStudentsMatchYourFilters")}</td></tr>`}</tbody>
   </table>
   <div class="foot">Total: ${rows.length} · Generated ${new Date().toLocaleString()}</div>
   <script>window.onload=function(){window.print()}</script>
@@ -341,6 +344,8 @@ export interface BreakdownRow {
   secondary: string;
   /** Money columns, in the order the dialog shows them. */
   amounts: number[];
+  /** Parent's phone, for lists of students the school will ring. */
+  phone?: string;
 }
 
 export interface BreakdownMeta {
@@ -353,6 +358,8 @@ export interface BreakdownMeta {
   /** Heading for `secondary`. */
   secondaryHeading: string;
   primaryHeading: string;
+  /** Set when the rows carry a parent phone: adds that column. */
+  phoneHeading?: string;
   /** The figure the card showed, so paper and screen can be compared. */
   total?: number;
 }
@@ -379,12 +386,13 @@ export function printFeeBreakdown(rows: BreakdownRow[], meta: BreakdownMeta) {
         <td>${i + 1}</td>
         <td>${escapeHtml(r.primary)}</td>
         <td>${escapeHtml(r.secondary)}</td>
+        ${meta.phoneHeading ? `<td class="phone">${escapeHtml(r.phone || "—")}</td>` : ""}
         ${r.amounts.map((a) => `<td class="num">${money(a)}</td>`).join("")}
       </tr>`,
     )
     .join("");
 
-  const cols = 3 + meta.amountHeadings.length;
+  const cols = 3 + (meta.phoneHeading ? 1 : 0) + meta.amountHeadings.length;
   w.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(meta.title)}</title>
   <style>
     *{font-family:Arial,Helvetica,sans-serif;box-sizing:border-box}
@@ -394,6 +402,7 @@ export function printFeeBreakdown(rows: BreakdownRow[], meta: BreakdownMeta) {
     th,td{border:1px solid #475569;padding:7px 10px;text-align:left}
     th{background:#f1f5f9}
     .num{text-align:right;font-variant-numeric:tabular-nums}
+    .phone{white-space:nowrap;font-variant-numeric:tabular-nums}
     tfoot td{font-weight:bold;background:#f8fafc}
     .foot{margin-top:24px;font-size:11px;color:#94a3b8}
     @media print{body{padding:0}}
@@ -404,6 +413,7 @@ export function printFeeBreakdown(rows: BreakdownRow[], meta: BreakdownMeta) {
       <th>#</th>
       <th>${escapeHtml(meta.primaryHeading)}</th>
       <th>${escapeHtml(meta.secondaryHeading)}</th>
+      ${meta.phoneHeading ? `<th>${escapeHtml(meta.phoneHeading)}</th>` : ""}
       ${meta.amountHeadings.map((h) => `<th class="num">${escapeHtml(h)}</th>`).join("")}
     </tr></thead>
     <tbody>${
@@ -432,13 +442,36 @@ export function exportFeeBreakdownCsv(rows: BreakdownRow[], meta: BreakdownMeta)
   const lines = [
     q(`${meta.title} — ${meta.context}`),
     "",
-    ["#", meta.primaryHeading, meta.secondaryHeading, ...meta.amountHeadings]
+    [
+      "#",
+      meta.primaryHeading,
+      meta.secondaryHeading,
+      ...(meta.phoneHeading ? [meta.phoneHeading] : []),
+      ...meta.amountHeadings,
+    ]
       .map(q)
       .join(","),
-    ...rows.map((r, i) => csvRow([i + 1, r.primary, r.secondary, ...r.amounts])),
+    ...rows.map((r, i) =>
+      csvRow([
+        i + 1,
+        r.primary,
+        r.secondary,
+        ...(meta.phoneHeading ? [r.phone || ""] : []),
+        ...r.amounts,
+      ]),
+    ),
   ];
   if (meta.total !== undefined) {
-    lines.push("", csvRow(["Total", "", "", meta.total]));
+    lines.push(
+      "",
+      csvRow([
+        "Total",
+        "",
+        "",
+        ...(meta.phoneHeading ? [""] : []),
+        meta.total,
+      ]),
+    );
   }
 
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
