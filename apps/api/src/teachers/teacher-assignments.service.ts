@@ -165,13 +165,17 @@ export class TeacherAssignmentsService {
     sectionId: string | null,
     subjectId: string,
   ): Promise<void> {
-    try {
-      await tx.classSubject.create({
-        data: { schoolId, academicYearId, classId, sectionId, subjectId },
-      });
-    } catch (e) {
-      if (!isUniqueViolation(e)) throw e;
-    }
+    // ON CONFLICT DO NOTHING, never a caught error. This runs inside the
+    // assignment's own transaction, and in Postgres a failed statement aborts
+    // the whole transaction: catching the unique violation here left it
+    // aborted, the COMMIT quietly became a ROLLBACK, and the assignment just
+    // created was thrown away while the screen reported success. Every second
+    // teacher given a subject a class already had (a second shift, a shared
+    // subject) vanished that way — 31 of them at two Towfiiq branches.
+    await tx.classSubject.createMany({
+      data: [{ schoolId, academicYearId, classId, sectionId, subjectId }],
+      skipDuplicates: true,
+    });
   }
 
   async create(schoolId: string, dto: CreateAssignmentInput) {
