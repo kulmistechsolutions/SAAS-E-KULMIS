@@ -430,6 +430,11 @@ function LicenceCard({
  * connection exists and whether it is working; it has no route that writes a
  * key, a secret or an endpoint.
  */
+const PROVIDER_URLS = {
+  HORMUUD: "https://smsapi.hormuud.com",
+  DHAMBAAL: "https://dhambaal.golis.so",
+};
+
 function GatewayCard({
   schoolId,
   gateway,
@@ -540,7 +545,16 @@ function GatewayCard({
           <Label className="text-slate-400">Provider</Label>
           <Select
             value={provider}
-            onChange={(e) => setProvider(e.target.value as "HORMUUD" | "DHAMBAAL")}
+            onChange={(e) => {
+              const next = e.target.value as "HORMUUD" | "DHAMBAAL";
+              setProvider(next);
+              // The address follows the provider, unless someone typed their own.
+              setBaseUrl((url) =>
+                !url.trim() || Object.values(PROVIDER_URLS).includes(url.trim().replace(/\/+$/, ""))
+                  ? PROVIDER_URLS[next]
+                  : url,
+              );
+            }}
             className="mt-1 border-white/10 bg-[#0b1120] text-white"
           >
             <option value="HORMUUD">Hormuud</option>
