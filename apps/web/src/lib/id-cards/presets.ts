@@ -49,6 +49,8 @@ export const PRESET_STYLES: PresetStyle[] = [
     { label: "Exam", field: "examName" }, { label: "Date", field: "examDate" },
     { label: "Class", field: "className" }, { label: "Year", field: "academicYear" },
   ] },
+  // No photo: a QR code and the written details only. Drawn by `entryCard`.
+  { id: "exam-entry", name: "Exam Card — Entry Card", cardType: "EXAM_CARD", accent: "#1d7fc4", centeredHeader: true, titlebar: false, outlinePill: false, footer: "accent", rows: [] },
   { id: "clearance-official", name: "Clearance Card", cardType: "CLEARANCE_CARD", accent: "#047857", centeredHeader: true, titlebar: true, outlinePill: true, footer: "accent", rows: [
     { label: "Class", field: "className" }, { label: "Section", field: "section" },
     { label: "Status", field: "clearanceStatus" }, { label: "Issued", field: "issueDate" },
@@ -215,6 +217,70 @@ function landscape(s: PresetStyle, W: number, H: number): CardElement[] {
   return els;
 }
 
+/**
+ * The exam entry card schools hand out at the door: school banner, then the
+ * student's details line by line beside a QR code. It carries no photo.
+ * The branch and the slogan are plain text, so a school retypes them freely.
+ */
+function entryCard(W: number, H: number): CardElement[] {
+  const wide = W > H;
+  const els: CardElement[] = [];
+  const text = (t: string, x: number, y: number, w: number, h: number, fontSize: number, extra: Partial<CardElement> = {}) =>
+    els.push({ id: id("t"), type: "text", text: t, x, y, w, h, fontSize, bold: true, color: "#0f172a", ...extra });
+  const field = (f: CardElement["field"], x: number, y: number, w: number, h: number, fontSize: number, extra: Partial<CardElement> = {}) =>
+    els.push({ id: id("f"), type: "field", field: f, x, y, w, h, fontSize, color: "#0f172a", ...extra });
+
+  els.push({ id: id("hdr"), type: "box", x: 0, y: 0, w: W, h: 9, bg: "accent" });
+  els.push({ id: id("band"), type: "box", x: 0, y: 9, w: W, h: 7, bg: "#dbeafe" });
+  els.push({ id: id("logo"), type: "logo", x: 1.5, y: 1.5, w: 13, h: 13, color: "accentDark" });
+  field("schoolName", 15.5, 0.8, W - 17, 7.4, wide ? 9 : 6.5, { bold: true, align: "center", color: "#ffffff", uppercase: true });
+  field("schoolMotto", 15.5, 9.5, W - 17, 6, wide ? 8 : 6, { bold: true, align: "center", color: "#7f1d1d" });
+
+  text("Exam Class Entry Card", 2, 17, wide ? 48 : W - 4, 4.6, wide ? 7.5 : 6.5);
+  field("examName", wide ? 50 : 2, wide ? 17 : 21.6, wide ? W - 52 : W - 4, 4.6, 6.5, { bold: true, align: wide ? "right" : "left" });
+
+  const left = wide ? 22 : 2;
+  const top = wide ? 22.4 : 27;
+  const step = wide ? 4.9 : 5.6;
+  const full = W - left - 1.5;
+  const half = full / 2;
+  const line = (i: number) => top + i * step;
+
+  text("RNO:", left, line(0), 9, 4.4, 7);
+  field("studentId", left + 9, line(0), wide ? 21 : full - 9, 4.4, 7);
+  const dateX = wide ? left + 31 : left;
+  const dateY = line(wide ? 0 : 1);
+  text("Date:", dateX, dateY, 8.5, 4.4, 7);
+  field("examDateDmy", dateX + 8.5, dateY, W - dateX - 9.5, 4.4, 7);
+  const n = wide ? 1 : 2;
+  text("Name:", left, line(n), 10.5, 4.4, 7);
+  field("studentName", left + 10.5, line(n), full - 10.5, 4.4, 7, { bold: true });
+  text("M-Name:", left, line(n + 1), 13.5, 4.4, 7);
+  field("motherName", left + 13.5, line(n + 1), full - 13.5, 4.4, 6.5);
+  text("A/Year:", left, line(n + 2), 11.5, 4.4, 7);
+  field("academicYear", left + 11.5, line(n + 2), (wide ? half + 4 : full) - 11.5, 4.4, 6);
+  const brX = wide ? left + half + 5 : left;
+  const brY = line(wide ? n + 2 : n + 3);
+  text("Branch:", brX, brY, 12, 4.4, 7);
+  text("HQ", brX + 12, brY, 12, 4.4, 6.5, { bold: false });
+  const c = wide ? n + 3 : n + 4;
+  text("Class:", left, line(c), 10, 4.4, 7);
+  field("className", left + 10, line(c), (wide ? half : full) - 10, 4.4, 7, { bold: true });
+  const secX = wide ? left + half + 5 : left;
+  const secY = line(wide ? c : c + 1);
+  text("Section:", secX, secY, 12.5, 4.4, 7);
+  field("section", secX + 12.5, secY, 12, 4.4, 7, { bold: true });
+
+  els.push(
+    wide
+      ? { id: id("qr"), type: "qr", x: 2, y: 24, w: 18, h: 18 }
+      : { id: id("qr"), type: "qr", x: (W - 16) / 2, y: H - 22.5, w: 16, h: 16 },
+  );
+  els.push({ id: id("ftbg"), type: "box", x: 0, y: H - 5.5, w: W, h: 5.5, bg: "accent" });
+  text("GUUSHAADU WAXAY KUXIRAN TAHAY DADAAL KAAGA", 1, H - 5.5, W - 2, 5.5, wide ? 6 : 4.2, { align: "center", color: "#ffffff" });
+  return els;
+}
+
 /** Build a fresh design for a style at the given physical size. */
 export function presetDesign(
   styleId: string,
@@ -227,7 +293,10 @@ export function presetDesign(
     width,
     height,
     accent: s.accent,
-    elements: orientation === "PORTRAIT" ? portrait(s, width, height) : landscape(s, width, height),
+    elements:
+      s.id === "exam-entry"
+        ? entryCard(width, height)
+        : orientation === "PORTRAIT" ? portrait(s, width, height) : landscape(s, width, height),
   };
 }
 

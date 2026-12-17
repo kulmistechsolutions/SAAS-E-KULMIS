@@ -269,6 +269,12 @@ export default function IdCardsPage() {
 
   const grid = useMemo(() => resolveGrid(layout), [layout]);
 
+  // The entry card is drawn wide, so choosing it starts in landscape. The
+  // office can still switch back.
+  useEffect(() => {
+    if (templateId === "exam-entry") setLayout((l) => ({ ...l, orientation: "LANDSCAPE" }));
+  }, [templateId]);
+
   // ── The editable design ──
   // Keyed by style + orientation + physical size, because a layout laid out for
   // 54×86mm means nothing on an 86×54mm card. Edits are kept per key so
@@ -1298,6 +1304,7 @@ const PLACEHOLDER_CTX: CardContext = {
   photoDataUrl: null,
   guardianName: "",
   guardianPhone: "",
+  motherName: "",
   schoolName: "School",
   schoolMotto: "",
   schoolAddress: "",
@@ -1314,6 +1321,7 @@ const PLACEHOLDER_CTX: CardContext = {
   qrDataUrl: null,
   examName: "",
   examDate: "",
+  examDateDmy: "",
   examSession: "",
   examOffice: "",
   clearanceStatus: "",

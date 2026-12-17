@@ -316,6 +316,8 @@ export function certificateContext(
     photoDataUrl: st.photoUrl ?? null,
     guardianName: st.guardianName ?? "",
     guardianPhone: "",
+    motherName: "",
+    examDateDmy: "",
     schoolName: b.name,
     schoolMotto: b.tagline ?? "",
     schoolAddress: [b.address, b.city].filter(Boolean).join(", "),

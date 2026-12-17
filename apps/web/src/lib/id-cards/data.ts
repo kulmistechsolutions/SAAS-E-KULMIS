@@ -156,6 +156,7 @@ export async function buildCardContexts(
       photoDataUrl: photos.get(s.id) ?? null,
       guardianName: guardian?.name ?? "",
       guardianPhone: guardian?.phone ?? "",
+      motherName: s.motherName ?? "",
 
       schoolName: school.name || branding.name,
       schoolMotto: school.motto || "",
@@ -175,6 +176,7 @@ export async function buildCardContexts(
 
       examName: opts.exam?.examName ?? "",
       examDate: opts.exam?.examDate ?? "",
+      examDateDmy: (opts.exam?.examDate ?? "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1"),
       examSession: opts.exam?.examSession ?? "",
       examOffice: opts.exam?.examOffice ?? "",
       clearanceStatus:

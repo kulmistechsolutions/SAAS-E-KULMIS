@@ -32,10 +32,10 @@ export type ElementType =
 /** Dynamic values a `field` element can bind to (PRD §6). */
 export const FIELD_KEYS = [
   "studentName", "studentId", "className", "section", "academicYear",
-  "gender", "dob", "guardianName", "guardianPhone",
+  "gender", "dob", "guardianName", "guardianPhone", "motherName",
   "schoolName", "schoolMotto", "schoolAddress", "schoolPhone", "schoolEmail",
   "schoolWebsite", "principalName", "cardTitle", "idLabel", "footerText",
-  "issueDate", "examName", "examDate", "examSession", "examOffice",
+  "issueDate", "examName", "examDate", "examDateDmy", "examSession", "examOffice",
   "clearanceStatus", "clearanceDetail", "customLine1", "customLine2",
 ] as const;
 
@@ -45,13 +45,13 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   studentName: "Student Name", studentId: "Student ID (permanent)",
   className: "Class", section: "Section", academicYear: "Academic Year",
   gender: "Gender", dob: "Date of Birth",
-  guardianName: "Guardian Name", guardianPhone: "Guardian Phone",
+  guardianName: "Guardian Name", guardianPhone: "Guardian Phone", motherName: "Mother Name",
   schoolName: "School Name", schoolMotto: "School Motto",
   schoolAddress: "School Address", schoolPhone: "School Phone",
   schoolEmail: "School Email", schoolWebsite: "School Website",
   principalName: "Principal / Officer Name", cardTitle: "Card Title",
   idLabel: "ID Label", footerText: "Footer Text", issueDate: "Issue Date",
-  examName: "Exam Name", examDate: "Exam Date", examSession: "Exam Session",
+  examName: "Exam Name", examDate: "Exam Date", examDateDmy: "Exam Date (day/month/year)", examSession: "Exam Session",
   examOffice: "Exam Office", clearanceStatus: "Clearance Status",
   clearanceDetail: "Clearance Detail",
   customLine1: "Custom Line 1", customLine2: "Custom Line 2",

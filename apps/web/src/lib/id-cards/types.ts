@@ -40,6 +40,7 @@ export interface CardContext {
   photoDataUrl: string | null;
   guardianName: string;
   guardianPhone: string;
+  motherName: string;
 
   // ── School branding (from Settings, applied automatically) ──
   schoolName: string;
@@ -62,6 +63,8 @@ export interface CardContext {
   // ── Card-type specific ──
   examName: string;
   examDate: string;
+  /** The same date written day/month/year. */
+  examDateDmy: string;
   examSession: string;
   examOffice: string;
   clearanceStatus: string;
