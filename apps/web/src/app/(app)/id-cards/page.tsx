@@ -269,10 +269,10 @@ export default function IdCardsPage() {
 
   const grid = useMemo(() => resolveGrid(layout), [layout]);
 
-  // The entry card is drawn wide, so choosing it starts in landscape. The
+  // The entry card and hall ticket are drawn wide, so choosing one starts in landscape. The
   // office can still switch back.
   useEffect(() => {
-    if (templateId === "exam-entry") setLayout((l) => ({ ...l, orientation: "LANDSCAPE" }));
+    if (templateId === "exam-entry" || templateId === "exam-hall-ticket") setLayout((l) => ({ ...l, orientation: "LANDSCAPE" }));
   }, [templateId]);
 
   // ── The editable design ──

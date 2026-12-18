@@ -51,6 +51,8 @@ export const PRESET_STYLES: PresetStyle[] = [
   ] },
   // No photo: a QR code and the written details only. Drawn by `entryCard`.
   { id: "exam-entry", name: "Exam Card — Entry Card", cardType: "EXAM_CARD", accent: "#1d7fc4", centeredHeader: true, titlebar: false, outlinePill: false, footer: "accent", rows: [] },
+  // Gold and navy hall ticket with a QR code and no photo. Drawn by `hallTicket`.
+  { id: "exam-hall-ticket", name: "Exam Hall Ticket — Gold", cardType: "EXAM_CARD", accent: "#0f766e", centeredHeader: true, titlebar: false, outlinePill: false, footer: "none", rows: [] },
   { id: "clearance-official", name: "Clearance Card", cardType: "CLEARANCE_CARD", accent: "#047857", centeredHeader: true, titlebar: true, outlinePill: true, footer: "accent", rows: [
     { label: "Class", field: "className" }, { label: "Section", field: "section" },
     { label: "Status", field: "clearanceStatus" }, { label: "Issued", field: "issueDate" },
@@ -281,6 +283,77 @@ function entryCard(W: number, H: number): CardElement[] {
   return els;
 }
 
+/**
+ * Frame of the hall ticket, as one vector picture: the ornament is far past
+ * what plain boxes can draw, and a picture still prints when the browser is
+ * told to leave background colours out.
+ */
+const HALL_TICKET_ART = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 678" width="1080" height="678" preserveAspectRatio="none">
+<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2a4a"/><stop offset=".45" stop-color="#0f766e"/><stop offset="1" stop-color="#0a1f44"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dc8c"/><stop offset=".5" stop-color="#c9982f"/><stop offset="1" stop-color="#ecd07a"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2350"/><stop offset="1" stop-color="#081633"/></linearGradient></defs>
+<rect width="1080" height="678" fill="url(#t)"/>
+<g stroke="#2dd4bf" stroke-opacity=".28" stroke-width="2"><path d="M0 90L90 0M0 130L130 0M0 170L170 0M1080 90L990 0M1080 130L950 0M1080 588L990 678M1080 548L950 678M0 588L90 678M0 548L130 678"/></g>
+<path d="M46 226H1034V596L990 640H90L46 596Z" fill="#f7fbfb" stroke="url(#g)" stroke-width="4"/>
+<g fill="none" stroke="url(#g)" stroke-width="4"><path d="M32 100V32H140M940 32H1048V100M32 578V648H140M940 648H1048V578"/><path d="M32 250V578M1048 250V578M140 648H940M140 32H490M590 32H940" stroke-width="2"/></g>
+<path d="M46 46H100L46 100ZM1034 46H980L1034 100Z" fill="url(#g)"/>
+<path d="M24 138L104 54H486L540 22L594 54H976L1056 138L976 226H104Z" fill="url(#n)" stroke="url(#g)" stroke-width="5"/>
+<path d="M42 138L110 66H490L540 37L590 66H970L1038 138L970 214H110Z" fill="none" stroke="url(#g)" stroke-width="1.8"/>
+<path d="M68 138L86 119L104 138L86 157ZM976 138L994 119L1012 138L994 157Z" fill="url(#g)"/>
+<circle cx="540" cy="132" r="71" fill="#fff" stroke="url(#g)" stroke-width="5"/>
+<path d="M326 222H400V276H326L346 249ZM754 222H680V276H754L734 249Z" fill="#a87a1f"/>
+<path d="M362 210H718V266H362Z" fill="url(#g)" stroke="#8a6214" stroke-width="1.5"/>
+</svg>`,
+)}`;
+
+/**
+ * Exam hall ticket in gold and navy. The left of the banner is the school's
+ * name, the right is free for a second language; both are ordinary elements.
+ * Laid out on the art's own 1080×678 grid, which is a standard 86×54 mm card.
+ */
+function hallTicket(W: number, H: number): CardElement[] {
+  const X = (v: number) => (v / 1080) * W;
+  const Y = (v: number) => (v / 678) * H;
+  const pt = (v: number) => Math.round(v * (W / 1080) * 28.35) / 10;
+  const navy = "#0a1d44";
+  const gold = "#f0d583";
+  const els: CardElement[] = [
+    { id: id("art"), type: "image", src: HALL_TICKET_ART, fit: "fill", x: 0, y: 0, w: W, h: H, locked: true },
+    { id: id("logo"), type: "logo", x: X(540) - X(62), y: Y(132) - X(62), w: X(124), h: X(124), radius: X(62), color: navy },
+  ];
+  const put = (what: { text: string } | { field: CardElement["field"] }, x: number, y: number, w: number, h: number, size: number, extra: Partial<CardElement> = {}) =>
+    els.push({ id: id("h"), type: "text" in what ? "text" : "field", ...what, x: X(x), y: Y(y), w: X(w), h: Y(h), fontSize: pt(size), color: navy, ...extra });
+
+  put({ field: "schoolName" }, 112, 72, 346, 76, 21, { bold: true, align: "center", color: gold, uppercase: true });
+  put({ field: "schoolMotto" }, 112, 146, 346, 50, 18, { align: "center", color: "#ffffff" });
+  put({ field: "schoolAddress" }, 622, 84, 346, 56, 21, { bold: true, align: "center", color: gold });
+  put({ field: "schoolPhone" }, 622, 146, 346, 40, 19, { align: "center", color: "#ffffff" });
+  put({ text: "EXAM HALL TICKET" }, 362, 210, 356, 56, 34, { bold: true, align: "center" });
+
+  const row = (y: number, label: string, labelW: number, lineEnd: number) => {
+    els.push({ id: id("lb"), type: "box", x: X(88), y: Y(y), w: X(labelW), h: Y(48), bg: "#dcb655" });
+    put({ text: label }, 100, y, labelW - 12, 48, 25, { bold: true });
+    els.push({ id: id("ln"), type: "line", x: X(88), y: Y(y + 48), w: X(lineEnd - 88), h: 0.25, borderColor: "#c9982f" });
+    return 88 + labelW + 14;
+  };
+  let v = row(290, "Student's Name:", 236, 992);
+  put({ field: "studentName" }, v, 290, 992 - v, 48, 29, { bold: true });
+  v = row(368, "Academic Year:", 226, 770);
+  put({ field: "academicYear" }, v, 368, 770 - v, 48, 29, { bold: true });
+  v = row(446, "Student's Class:", 232, 770);
+  put({ field: "className" }, v, 446, 160, 48, 29, { bold: true });
+  put({ text: "|  Section:" }, v + 162, 446, 140, 48, 29, { bold: true });
+  put({ field: "section" }, v + 306, 446, 770 - v - 306, 48, 29, { bold: true });
+  v = row(524, "Exam Type:", 176, 770);
+  put({ field: "examName" }, v, 524, 770 - v, 48, 29, { bold: true });
+
+  els.push({ id: id("qr"), type: "qr", x: X(812), y: Y(356), w: X(180), h: X(180) });
+  put({ field: "studentId" }, 792, 540, 220, 28, 22, { bold: true, align: "center" });
+  put({ text: "STUDENT EXAM CARD" }, 700, 592, 292, 30, 20, { align: "right" });
+  return els;
+}
+
 /** Build a fresh design for a style at the given physical size. */
 export function presetDesign(
   styleId: string,
@@ -296,6 +369,8 @@ export function presetDesign(
     elements:
       s.id === "exam-entry"
         ? entryCard(width, height)
+        : s.id === "exam-hall-ticket"
+        ? hallTicket(width, height)
         : orientation === "PORTRAIT" ? portrait(s, width, height) : landscape(s, width, height),
   };
 }
