@@ -22,6 +22,10 @@ psqlq() { docker exec "$PG" psql -U postgres -d "$DB" -At -c "$1" 2>/dev/null; }
 to_ms() { awk -v t="$1" 'BEGIN { printf "%d", t * 1000 }'; }
 problems=()
 
+# Read first: opening every school's site below loads the machine by itself, and
+# a reading taken afterwards reported this script's own work as "High load".
+load1=$(cut -d' ' -f1 /proc/loadavg)
+
 # ── API and website ─────────────────────────────────────────────────────────
 r=$(curl -s -o /dev/null -m 15 -w "%{http_code} %{time_total}" \
   -H "x-tenant-subdomain: kts" https://api.ekulmis.com/api/settings/branding)
@@ -53,7 +57,6 @@ disk_pct=$(df --output=pcent / | tail -1 | tr -dc 0-9)
 [ "$disk_pct" -ge 85 ] && problems+=("Disk ${disk_pct}% full")
 mem_avail=$(free -m | awk '/^Mem:/ { print $7 }')
 [ "$mem_avail" -lt 500 ] && problems+=("Low memory (${mem_avail} MB free)")
-load1=$(cut -d' ' -f1 /proc/loadavg)
 cores=$(nproc)
 awk -v l="$load1" -v c="$cores" 'BEGIN { exit !(l > c * 2) }' && problems+=("High load ($load1 on $cores cores)")
 booted_at=$(uptime -s)
