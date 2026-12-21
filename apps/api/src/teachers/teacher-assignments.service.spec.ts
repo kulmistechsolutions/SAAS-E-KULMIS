@@ -86,6 +86,7 @@ function fakePrisma() {
     // an undefined model rather than on anything it meant to assert.
     classSubject: {
       create: () => Promise.resolve({ id: "cs1" }),
+      findMany: () => Promise.resolve([]),
       createMany: (args: { data: unknown[] }) =>
         Promise.resolve({ count: args.data.length }),
     },

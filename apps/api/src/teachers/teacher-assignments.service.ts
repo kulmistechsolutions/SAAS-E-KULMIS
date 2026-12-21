@@ -10,6 +10,7 @@ import type {
   CreateAssignmentInput,
 } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { addClassSubjects } from "../academics/class-subject.util";
 
 /** True for a Postgres unique-constraint violation (the exact-duplicate index). */
 function isUniqueViolation(e: unknown): boolean {
@@ -172,10 +173,9 @@ export class TeacherAssignmentsService {
     // created was thrown away while the screen reported success. Every second
     // teacher given a subject a class already had (a second shift, a shared
     // subject) vanished that way — 31 of them at two Towfiiq branches.
-    await tx.classSubject.createMany({
-      data: [{ schoolId, academicYearId, classId, sectionId, subjectId }],
-      skipDuplicates: true,
-    });
+    await addClassSubjects(tx, schoolId, [
+      { academicYearId, classId, sectionId, subjectId },
+    ]);
   }
 
   async create(schoolId: string, dto: CreateAssignmentInput) {
@@ -452,10 +452,7 @@ export class TeacherAssignmentsService {
           });
         }
         if (classSubjectRows.length > 0) {
-          await tx.classSubject.createMany({
-            data: classSubjectRows,
-            skipDuplicates: true,
-          });
+          await addClassSubjects(tx, schoolId, classSubjectRows);
         }
       }
 

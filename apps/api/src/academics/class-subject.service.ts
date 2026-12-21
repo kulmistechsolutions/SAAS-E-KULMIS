@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
 import { removeSubjectsFromExam } from "../examinations/exam-subject-removal";
 import type { CreateClassSubjectInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { onUniqueViolation } from "./prisma-errors";
+import { uniqueClassSubjects } from "./class-subject.util";
 
 @Injectable()
 export class ClassSubjectService {
@@ -49,11 +50,11 @@ export class ClassSubjectService {
     });
   }
 
-  findAll(
+  async findAll(
     schoolId: string,
     filter?: { academicYearId?: string; classId?: string },
   ) {
-    return this.prisma.forTenant(schoolId, (tx) =>
+    const rows = await this.prisma.forTenant(schoolId, (tx) =>
       tx.classSubject.findMany({
         where: {
           ...(filter?.academicYearId
@@ -64,6 +65,7 @@ export class ClassSubjectService {
         orderBy: { createdAt: "asc" },
       }),
     );
+    return uniqueClassSubjects(rows);
   }
 
   async create(schoolId: string, dto: CreateClassSubjectInput) {
@@ -82,18 +84,20 @@ export class ClassSubjectService {
     if (!cls) throw new NotFoundException("Class not found");
     if (!subject) throw new NotFoundException("Subject not found");
 
+    const slot = {
+      academicYearId: dto.academicYearId || cls.academicYearId,
+      classId: dto.classId,
+      sectionId: dto.sectionId ?? null,
+      subjectId: dto.subjectId,
+    };
     return this.prisma
-      .forTenant(schoolId, (tx) =>
-        tx.classSubject.create({
-          data: {
-            schoolId,
-            academicYearId: dto.academicYearId || cls.academicYearId,
-            classId: dto.classId,
-            sectionId: dto.sectionId ?? null,
-            subjectId: dto.subjectId,
-          },
-        }),
-      )
+      .forTenant(schoolId, async (tx) => {
+        // Checked here because the unique index does not cover whole-class rows.
+        if (await tx.classSubject.findFirst({ where: slot, select: { id: true } })) {
+          throw new ConflictException("This subject is already assigned to the class/section");
+        }
+        return tx.classSubject.create({ data: { schoolId, ...slot } });
+      })
       .catch(
         onUniqueViolation("This subject is already assigned to the class/section"),
       );
@@ -113,7 +117,7 @@ export class ClassSubjectService {
     const existing = await this.prisma.forTenant(schoolId, (tx) =>
       tx.classSubject.findFirst({
         where: { id },
-        select: { id: true, classId: true, subjectId: true, subject: { select: { name: true } } },
+        select: { id: true, academicYearId: true, classId: true, sectionId: true, subjectId: true, subject: { select: { name: true } } },
       }),
     );
     if (!existing) throw new NotFoundException("Assignment not found");
@@ -142,8 +146,16 @@ export class ClassSubjectService {
         })
       : [];
 
+    // Every stored copy goes, or the subject would come straight back.
     await this.prisma.forTenant(schoolId, (tx) =>
-      tx.classSubject.delete({ where: { id } }),
+      tx.classSubject.deleteMany({
+        where: {
+          academicYearId: existing.academicYearId,
+          classId: existing.classId,
+          sectionId: existing.sectionId,
+          subjectId: existing.subjectId,
+        },
+      }),
     );
 
     if (opts.alsoFromExams) {
