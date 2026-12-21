@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
-import type { CardDesign, CardElement } from "./elements";
+import type { CardBorder, CardDesign, CardElement } from "./elements";
 
 /**
  * Saved card layouts live on the server so every admin in a school sees the
@@ -17,6 +17,7 @@ export interface StoredCardDesign {
   width: number;
   height: number;
   elements: CardElement[];
+  border?: CardBorder | null;
   updatedAt: string;
 }
 
@@ -40,6 +41,7 @@ export async function apiSaveCardDesign(
       width: design.width,
       height: design.height,
       elements: design.elements,
+      border: design.border,
     },
   });
 }
@@ -55,7 +57,13 @@ export function toDesignMap(rows: StoredCardDesign[]): Record<string, CardDesign
   const out: Record<string, CardDesign> = {};
   for (const r of rows) {
     if (!r.width || !r.height || !Array.isArray(r.elements)) continue;
-    out[r.designKey] = { width: r.width, height: r.height, accent: r.accent, elements: r.elements };
+    out[r.designKey] = {
+      width: r.width,
+      height: r.height,
+      accent: r.accent,
+      elements: r.elements,
+      border: r.border ?? undefined,
+    };
   }
   return out;
 }

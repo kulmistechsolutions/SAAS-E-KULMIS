@@ -38,3 +38,34 @@ describe("an uploaded banner on an ID card", () => {
     expect(r.success).toBe(false);
   });
 });
+
+/** Cards came out of the printer with no edge, so a school sets its own. */
+describe("the border around an ID card", () => {
+  const border = { show: true, color: "#b91c1c", width: 1.2, radius: 0 };
+
+  it("is kept as the school set it", () => {
+    const r = saveCardDesignSchema.safeParse({ ...base, elements: [], border });
+    expect(r.success && r.data.border).toEqual(border);
+  });
+
+  it("takes a brand colour, and can be turned off", () => {
+    const r = saveCardDesignSchema.safeParse({
+      ...base,
+      elements: [],
+      border: { ...border, show: false, color: "accentDark" },
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("is optional, so older saved designs still save", () => {
+    expect(saveCardDesignSchema.safeParse({ ...base, elements: [] }).success).toBe(true);
+  });
+
+  it("refuses a colour that is not a colour, and a border that swallows the card", () => {
+    for (const bad of [{ color: 'red"><script>' }, { width: 30 }]) {
+      expect(
+        saveCardDesignSchema.safeParse({ ...base, elements: [], border: { ...border, ...bad } }).success,
+      ).toBe(false);
+    }
+  });
+});

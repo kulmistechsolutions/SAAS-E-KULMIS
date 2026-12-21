@@ -151,7 +151,6 @@ export default function CardHistoryPage() {
         contexts: ctxs,
         design,
         grid,
-        border: true,
         cutLines: true,
         title: `Reprint — ${student.fullName}`,
       });

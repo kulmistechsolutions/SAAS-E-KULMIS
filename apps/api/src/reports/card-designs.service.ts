@@ -57,6 +57,16 @@ const elementSchema = z
   })
   .strip();
 
+/** The colour goes into printed markup, so only a hex value or a brand token. */
+const borderSchema = z
+  .object({
+    show: z.boolean(),
+    color: z.string().regex(/^(#[0-9a-fA-F]{6}|accent|accentDark)$/),
+    width: z.number().finite().min(0).max(4),
+    radius: z.number().finite().min(0).max(10),
+  })
+  .strip();
+
 export const saveCardDesignSchema = z.object({
   designKey: z.string().min(1).max(120),
   styleId: z.string().min(1).max(60),
@@ -67,6 +77,8 @@ export const saveCardDesignSchema = z.object({
   // A card is a few dozen elements; the cap stops a malformed client turning
   // one row into megabytes of JSON.
   elements: z.array(elementSchema).max(200),
+  /** The line around the card. Missing means the built-in one. */
+  border: borderSchema.optional(),
 });
 
 export type SaveCardDesignInput = z.infer<typeof saveCardDesignSchema>;
@@ -79,6 +91,7 @@ export interface StoredCardDesign {
   width: number;
   height: number;
   elements: unknown[];
+  border: unknown;
   updatedAt: string;
 }
 
@@ -91,7 +104,7 @@ export class CardDesignsService {
       tx.cardDesign.findMany({ orderBy: { updatedAt: "desc" } }),
     );
     return rows.map((r) => {
-      const payload = (r.elements ?? {}) as { elements?: unknown[]; width?: number; height?: number };
+      const payload = (r.elements ?? {}) as { elements?: unknown[]; width?: number; height?: number; border?: unknown };
       return {
         designKey: r.designKey,
         styleId: r.styleId,
@@ -100,6 +113,7 @@ export class CardDesignsService {
         width: payload.width ?? 0,
         height: payload.height ?? 0,
         elements: payload.elements ?? [],
+        border: payload.border ?? null,
         updatedAt: r.updatedAt.toISOString(),
       };
     });
@@ -116,6 +130,7 @@ export class CardDesignsService {
       width: input.width,
       height: input.height,
       elements: input.elements,
+      ...(input.border ? { border: input.border } : {}),
     };
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.cardDesign.upsert({

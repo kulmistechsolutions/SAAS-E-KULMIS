@@ -48,9 +48,14 @@ import {
   type CardType,
   type PrintLayoutSettings,
 } from "@/lib/id-cards/types";
-import { CARD_CSS } from "@/lib/id-cards/templates";
+import { CARD_CSS, darken } from "@/lib/id-cards/templates";
 import { presetDesign, presetById, presetsForType } from "@/lib/id-cards/presets";
-import type { CardDesign } from "@/lib/id-cards/elements";
+import {
+  DEFAULT_BORDER,
+  MAX_BORDER_WIDTH,
+  type CardBorder,
+  type CardDesign,
+} from "@/lib/id-cards/elements";
 import {
   apiDeleteCardDesign,
   apiListCardDesigns,
@@ -328,6 +333,19 @@ export default function IdCardsPage() {
 
   const isCustomised = !!designs[designKey];
 
+  // The border belongs to the design, so it is saved for the whole school and
+  // a reprint months later comes out with the same edge.
+  const border = design.border ?? DEFAULT_BORDER;
+  const setBorder = (patch: Partial<CardBorder>) =>
+    saveDesign((d) => ({ ...d, border: { ...(d.border ?? DEFAULT_BORDER), ...patch } }));
+  const borderAccent = effectiveAccent || design.accent;
+  const borderHex =
+    border.color === "accent"
+      ? borderAccent
+      : border.color === "accentDark"
+        ? darken(borderAccent)
+        : border.color;
+
   const setLayoutField = <K extends keyof PrintLayoutSettings>(
     key: K,
     value: PrintLayoutSettings[K],
@@ -437,7 +455,6 @@ export default function IdCardsPage() {
     contexts,
     design,
     grid,
-    border: layout.showCardBorder,
     cutLines: layout.showCutLines,
   };
 
@@ -888,10 +905,49 @@ export default function IdCardsPage() {
               />
               <Check
                 label={t("idCards.cardBorder")}
-                checked={layout.showCardBorder}
-                onChange={(v) => setLayoutField("showCardBorder", v)}
+                checked={border.show}
+                onChange={(show) => setBorder({ show })}
               />
             </div>
+            {border.show && (
+              <div className="mt-3 grid gap-4 rounded-xl border bg-secondary/20 p-3 sm:grid-cols-3">
+                <div>
+                  <Label>{t("idCards.borderColor")}</Label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      aria-label={t("idCards.borderColor")}
+                      value={borderHex}
+                      onChange={(e) => setBorder({ color: e.target.value })}
+                      className="h-10 w-14 cursor-pointer rounded-lg border bg-background p-1"
+                    />
+                    {border.color !== DEFAULT_BORDER.color && (
+                      <button
+                        type="button"
+                        onClick={() => setBorder({ color: DEFAULT_BORDER.color })}
+                        className="text-xs text-muted-foreground underline"
+                      >
+                        {t("idCards.reset")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <Slider
+                  label={t("idCards.borderThickness")}
+                  value={border.width}
+                  min={0.2}
+                  max={MAX_BORDER_WIDTH}
+                  onChange={(width) => setBorder({ width })}
+                />
+                <Slider
+                  label={t("idCards.borderCorners")}
+                  value={border.radius}
+                  min={0}
+                  max={6}
+                  onChange={(radius) => setBorder({ radius })}
+                />
+              </div>
+            )}
             {grid.clamped && (
               <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">
                 {t("idCards.cardsDoNotFit")} {grid.capacity}.
@@ -919,7 +975,7 @@ export default function IdCardsPage() {
             }
           >
             {previewCtx ? (
-              <ScaledCard ctx={previewCtx} design={design} border={layout.showCardBorder} />
+              <ScaledCard ctx={previewCtx} design={design} />
             ) : (
               <p className="py-10 text-center text-xs text-muted-foreground">
                 {t("idCards.selectStudentsFirst")}
@@ -1034,7 +1090,6 @@ export default function IdCardsPage() {
 // ── Small presentational helpers ──────────────────────────────────────────
 
 const PREVIEW_EXTRA_CSS = `
-.idc-bordered { border: 0.3mm solid rgba(15,23,42,.18); border-radius: 1.6mm; }
 .idc-cut { outline: 0.2mm dashed #cbd5e1; outline-offset: 1.5mm; }
 .idc-preview-wrap { position: relative; }
 .idc-scaled { transform-origin: top left; }
@@ -1103,6 +1158,39 @@ function NumField({
         min="0"
         value={value}
         onChange={(e) => onChange(Number(e.target.value) || 0)}
+      />
+    </div>
+  );
+}
+
+/** A millimetre slider that shows its value, for things judged by eye. */
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div>
+      <Label>
+        {label}: <span className="font-semibold tabular-nums">{value} mm</span>
+      </Label>
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={0.1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-2 w-full cursor-pointer accent-primary"
       />
     </div>
   );
@@ -1203,18 +1291,16 @@ function FitBox({
 function ScaledCard({
   ctx,
   design,
-  border,
 }: {
   ctx: CardContext;
   design: CardDesign;
-  border: boolean;
 }) {
   return (
     <FitBox
       contentWidth={design.width * MM}
       contentHeight={design.height * MM}
       maxScale={2.4}
-      html={renderCard(ctx, design, { border, cutLines: false })}
+      html={renderCard(ctx, design, { cutLines: false })}
     />
   );
 }
@@ -1249,7 +1335,6 @@ function MiniCard({
       contentHeight={design.height * MM}
       maxScale={1}
       html={renderCard({ ...sample, accent: accent || design.accent }, design, {
-        border: true,
         cutLines: false,
       })}
     />
@@ -1270,7 +1355,6 @@ function SheetPreview({
   const cards = contexts
     .map((c) =>
       renderCard(c, design, {
-        border: layout.showCardBorder,
         cutLines: layout.showCutLines,
       }),
     )

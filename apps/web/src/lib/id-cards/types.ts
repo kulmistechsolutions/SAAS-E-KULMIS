@@ -118,7 +118,6 @@ export interface PrintLayoutSettings {
   /** Page margin in millimetres. */
   margin: number;
   showCutLines: boolean;
-  showCardBorder: boolean;
 }
 
 export const DEFAULT_LAYOUT: PrintLayoutSettings = {
@@ -130,7 +129,6 @@ export const DEFAULT_LAYOUT: PrintLayoutSettings = {
   gap: 6,
   margin: 10,
   showCutLines: true,
-  showCardBorder: true,
 };
 
 /** Admin-editable label overrides. The ID VALUE is deliberately absent. */

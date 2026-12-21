@@ -1,6 +1,6 @@
 "use client";
 
-import { renderDesign, type CardDesign } from "./elements";
+import { borderHtml, DEFAULT_BORDER, renderDesign, type CardDesign } from "./elements";
 import { PAGE_A4, paginate, type ResolvedGrid } from "./layout";
 import { CARD_CSS, darken } from "./templates";
 import type { CardContext } from "./types";
@@ -9,19 +9,20 @@ import type { CardContext } from "./types";
 export function renderCard(
   ctx: CardContext,
   design: CardDesign,
-  opts: { border: boolean; cutLines: boolean },
+  opts: { cutLines: boolean },
 ): string {
   const classes = ["idc"];
-  if (opts.border) classes.push("idc-bordered");
   if (opts.cutLines) classes.push("idc-cut");
   const accent = ctx.accent || design.accent;
+  const border = design.border ?? DEFAULT_BORDER;
   const style = [
     `width:${design.width}mm`,
     `height:${design.height}mm`,
     `--idc-accent:${accent}`,
     `--idc-accent-dark:${darken(accent)}`,
+    ...(border.show ? [`border-radius:${border.radius}mm`] : []),
   ].join(";");
-  return `<div class="${classes.join(" ")}" style="${style}">${renderDesign(design, ctx)}</div>`;
+  return `<div class="${classes.join(" ")}" style="${style}">${renderDesign(design, ctx)}${borderHtml(design, accent)}</div>`;
 }
 
 /**
@@ -35,7 +36,6 @@ export function renderCard(
 export function sheetCss(grid: ResolvedGrid, _cutLines: boolean): string {
   return `
 ${CARD_CSS}
-.idc-bordered { border: 0.3mm solid rgba(15,23,42,.18); border-radius: 1.6mm; }
 .idc-cut { outline: 0.2mm dashed #cbd5e1; outline-offset: ${Math.max(0.6, grid.gap / 2)}mm; }
 .idc-sheet {
   width: ${PAGE_A4.width}mm;
@@ -59,7 +59,7 @@ export function renderSheets(
   contexts: CardContext[],
   design: CardDesign,
   grid: ResolvedGrid,
-  opts: { border: boolean; cutLines: boolean },
+  opts: { cutLines: boolean },
 ): string {
   return paginate(contexts, grid.perPage)
     .map(
@@ -119,7 +119,6 @@ export interface PrintRequest {
   contexts: CardContext[];
   design: CardDesign;
   grid: ResolvedGrid;
-  border: boolean;
   cutLines: boolean;
   title?: string;
 }
@@ -135,7 +134,6 @@ function openDocument(html: string): boolean {
 /** Open the print dialog on a freshly built sheet set. */
 export function printCards(req: PrintRequest): boolean {
   const body = renderSheets(req.contexts, req.design, req.grid, {
-    border: req.border,
     cutLines: req.cutLines,
   });
   return openDocument(
@@ -158,7 +156,6 @@ export function downloadCardsPdf(req: PrintRequest): boolean {
 /** Open the sheets WITHOUT auto-printing, for a full-page visual check. */
 export function openFullPreview(req: PrintRequest): boolean {
   const body = renderSheets(req.contexts, req.design, req.grid, {
-    border: req.border,
     cutLines: req.cutLines,
   });
   return openDocument(

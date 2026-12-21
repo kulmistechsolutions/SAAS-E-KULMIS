@@ -124,7 +124,32 @@ export interface CardDesign {
   height: number;
   accent: string;
   elements: CardElement[];
+  /** The line around the card. Absent on designs saved before it could be set. */
+  border?: CardBorder;
 }
+
+/** The line around the card's edge, chosen by the school. */
+export interface CardBorder {
+  show: boolean;
+  color: ColorToken;
+  /** Thickness in millimetres. */
+  width: number;
+  /** Corner radius in millimetres; 0 is a square corner. */
+  radius: number;
+}
+
+export const MAX_BORDER_WIDTH = 4;
+
+/**
+ * Solid and thick enough to come out of an office printer. The border used to
+ * be a 0.3mm line at 18% opacity, which showed on screen and vanished on paper.
+ */
+export const DEFAULT_BORDER: CardBorder = {
+  show: true,
+  color: "accentDark",
+  width: 0.7,
+  radius: 1.6,
+};
 
 // ── Value resolution ──────────────────────────────────────────────────────
 
@@ -283,6 +308,17 @@ function renderOne(el: CardElement, c: CardContext, accent: string): string {
 export function renderDesign(design: CardDesign, c: CardContext): string {
   const accent = c.accent || design.accent;
   return design.elements.map((el) => renderOne(el, c, accent)).join("");
+}
+
+/**
+ * The card's border, laid over the finished card. Drawn last and inside the
+ * edge so a coloured header cannot cover it and the card keeps its exact size.
+ */
+export function borderHtml(design: CardDesign, cardAccent: string): string {
+  const b = design.border ?? DEFAULT_BORDER;
+  if (!b.show || b.width <= 0) return "";
+  const line = color(b.color, cardAccent || design.accent, "#0f172a");
+  return `<div class="idc-border" style="position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border:${b.width}mm solid ${line};border-radius:${b.radius}mm;pointer-events:none"></div>`;
 }
 
 // ── Helpers used by the designer ──────────────────────────────────────────

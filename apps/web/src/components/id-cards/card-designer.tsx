@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import {
   FIELD_KEYS,
   FIELD_LABELS,
+  borderHtml,
   clampElement,
   elementLabel,
   newElementId,
@@ -306,7 +307,10 @@ export function CardDesigner({
                 height: `${design.height}mm`,
                 transform: `scale(${scale})`,
               }}
-              dangerouslySetInnerHTML={{ __html: (backgroundHtml ?? "") + renderDesign(design, ctx) }}
+              dangerouslySetInnerHTML={{ __html: backgroundHtml !== undefined
+                  ? backgroundHtml + renderDesign(design, ctx)
+                  : renderDesign(design, ctx) + borderHtml(design, ctx.accent),
+              }}
             />
 
             {/* Hit areas, one per element, in the same coordinate space. */}
