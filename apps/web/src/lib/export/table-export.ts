@@ -324,7 +324,7 @@ async function exportWord(spec: ExportSpec, name: string) {
           .join("")}</tr></table>`
       : ""
   }
-  <p class="foot">Total: ${spec.rows.length} · Generated ${escapeHtml(new Date().toLocaleString())} · eKulmis</p>
+  <p class="foot">Total: ${spec.rows.length} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
 </div></body></html>`;
 
   const B = "----=_NextPart_eKulmis_0001";

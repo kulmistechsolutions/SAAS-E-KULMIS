@@ -453,12 +453,12 @@ export class SmsService {
       provider === "DHAMBAAL"
         ? await dhambaalSendSms(config, {
             mobile: testPhone,
-            message: `eKulmis: "${senderId}" sender ID verification test.`,
+            message: `"${senderId}" sender ID verification test.`,
             senderid: senderId,
           })
         : await hormuudSendSms(config, {
             mobile: testPhone,
-            message: `eKulmis: "${senderId}" sender ID verification test.`,
+            message: `"${senderId}" sender ID verification test.`,
             senderid: senderId,
           });
     if (result.ok) {

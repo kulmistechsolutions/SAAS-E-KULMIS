@@ -561,7 +561,7 @@ export function schoolBranding() {
   return {
     name: s.school.name,
     tagline: s.school.motto,
-    pageTitle: `${s.school.name} — School Management ERP`,
+    pageTitle: s.school.name,
     description: s.school.motto,
     loginTitle: s.branding.loginTitle,
     footerText: s.branding.footerText,

@@ -1080,7 +1080,7 @@ export const arGenerated: PartialDictionary = {
     enterpriseExamCreationWorkflowSubjectsAre: "سير عمل إنشاء الامتحانات — تُحمَّل المواد تلقائيًا من إسنادات المعلمين. يدعم عدة صفوف وشعب وفصولًا مرجّحة واستيراد Excel.",
   },
   platformPrompt: {
-    fromPlatform: "رسالة من eKulmis",
+    fromPlatform: "رسالة من النظام",
     close: "إغلاق",
     later: "لاحقاً",
     send: "إرسال الإجابة",

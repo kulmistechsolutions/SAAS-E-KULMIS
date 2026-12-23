@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { schoolBranding, useSettingsState } from "@/lib/settings/store";
 import { BRAND } from "@/lib/brand";
+import { useTenantName } from "@/lib/settings/tenant-name";
 
 const STATIC_BRANDING = {
   name: BRAND.name,
@@ -29,6 +30,7 @@ let sessionHydrated = false;
 /** Reactive school name/branding from System Settings (SSR-safe, flicker-free). */
 export function useSchoolBranding() {
   const settings = useSettingsState();
+  const tenant = useTenantName();
   const [hydrated, setHydrated] = useState(sessionHydrated);
 
   useEffect(() => {
@@ -37,5 +39,8 @@ export function useSchoolBranding() {
   }, [hydrated]);
 
   void settings; // re-render when branding changes in the store
-  return hydrated ? schoolBranding() : STATIC_BRANDING;
+  if (hydrated) return schoolBranding();
+  return tenant
+    ? { ...STATIC_BRANDING, name: tenant, tagline: "", loginTitle: tenant, footerText: "" }
+    : STATIC_BRANDING;
 }

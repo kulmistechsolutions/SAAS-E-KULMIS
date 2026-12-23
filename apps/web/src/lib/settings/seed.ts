@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/brand";
+import { defaultName } from "@/lib/brand";
 import type { SettingsState } from "./types";
 
 export function buildSettingsSeed(): SettingsState {
@@ -15,7 +15,7 @@ export function buildSettingsSeed(): SettingsState {
     // Blank is honest, and the letterhead already leaves out what a school has
     // not filled in, so an empty field prints as nothing rather than as a lie.
     school: {
-      name: BRAND.name,
+      name: defaultName(),
       motto: "",
       logoDataUrl: null,
       address: "",
@@ -45,8 +45,8 @@ export function buildSettingsSeed(): SettingsState {
       accentColor: "#0ea5e9",
       faviconDataUrl: null,
       loginBackgroundDataUrl: null,
-      loginTitle: BRAND.name,
-      footerText: `© ${new Date().getFullYear()} ${BRAND.name}. All rights reserved.`,
+      loginTitle: defaultName(),
+      footerText: `© ${new Date().getFullYear()} ${defaultName()}. All rights reserved.`,
     },
     academic: {
       activeAcademicYear: "2024-2025",
@@ -179,7 +179,7 @@ export function buildSettingsSeed(): SettingsState {
       smtpPort: 587,
       smtpUsername: "",
       smtpPassword: "",
-      senderName: BRAND.name,
+      senderName: defaultName(),
       senderEmail: "noreply@ekulmis.edu",
     },
     security: {
@@ -208,7 +208,7 @@ export function buildSettingsSeed(): SettingsState {
       expiresAt: new Date(new Date().getFullYear() + 1, 11, 31).toISOString(),
     },
     system: {
-      systemName: BRAND.name,
+      systemName: defaultName(),
       version: "1.0.0",
       buildNumber: "2025.07.001",
       installationDate: installed,

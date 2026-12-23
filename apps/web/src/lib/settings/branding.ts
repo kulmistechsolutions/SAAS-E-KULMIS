@@ -29,5 +29,6 @@ export function applyBrandingToDocument(settings?: SettingsState) {
     link.href = s.branding.faviconDataUrl;
   }
 
-  document.title = `${s.school.name} — School Management ERP`;
+  // The name as entered, and nothing after it: a tenant may be a university.
+  document.title = s.school.name.replace(/\s+/g, " ");
 }

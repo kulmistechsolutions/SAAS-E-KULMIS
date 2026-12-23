@@ -1081,7 +1081,7 @@ export const generated = {
     enterpriseExamCreationWorkflowSubjectsAre: "Enterprise exam creation workflow — subjects are loaded automatically from teacher assignments. Supports multiple classes, sections, weighted terms, and school Excel import.",
   },
   platformPrompt: {
-    fromPlatform: "Message from eKulmis",
+    fromPlatform: "System message",
     close: "Close",
     later: "Later",
     send: "Send answer",

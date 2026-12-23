@@ -133,7 +133,7 @@ export class ExportsController {
     rows: Record<string, string | number>[],
   ): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
-    wb.creator = "eKulmis";
+    wb.creator = "";
     const ws = wb.addWorksheet(dto.title.slice(0, 31).replace(/[\\/?*[\]:]/g, " "), {
       pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
     });
@@ -196,7 +196,7 @@ export class ExportsController {
     ws.views = [{ state: "frozen", ySplit: header.number }];
     ws.autoFilter = { from: { row: header.number, column: 1 }, to: { row: header.number, column: n } };
 
-    const total = ws.addRow([`Total: ${rows.length} · Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} by eKulmis`]);
+    const total = ws.addRow([`Total: ${rows.length} · Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")}`]);
     ws.mergeCells(total.number, 1, total.number, n);
     total.getCell(1).font = { italic: true, size: 9, color: { argb: "FF94A3B8" } };
 

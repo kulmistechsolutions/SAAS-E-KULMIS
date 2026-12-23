@@ -6,3 +6,15 @@ export const BRAND = {
   pageTitle: "eKulmis — School Management ERP",
   description: "School Management ERP",
 } as const;
+
+let tenantName: string | null = null;
+
+/** Set in the browser from the address the page was opened on. */
+export function setTenantName(name: string | null): void {
+  tenantName = name;
+}
+
+/** The school's name on a school's site, the product's name on the product's own. */
+export function defaultName(): string {
+  return tenantName ?? BRAND.name;
+}

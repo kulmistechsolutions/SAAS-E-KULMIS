@@ -6,6 +6,7 @@ import {
   Get,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from "@nestjs/common";
@@ -20,6 +21,7 @@ import {
 } from "@ekulmis/shared";
 import { SettingsService } from "./settings.service";
 import { assertSchoolLogoMime } from "./school-logo.util";
+import { APP_ICON_SIZES } from "./app-icon";
 import { Public } from "../auth/public.decorator";
 import { Roles } from "../auth/roles.decorator";
 import { STAFF_ROLES } from "../auth/role-groups";
@@ -54,6 +56,21 @@ export class SettingsController {
     const file = await this.settings.getLogoFile(tenant.schoolId);
     const buffer = (await printImage(file.buffer, "webLogo")) ?? file.buffer;
     sendImage(req, res, buffer, imageMime(buffer, file.contentType));
+  }
+
+  /** The logo as a square icon, for the browser tab and the installed app. */
+  @Public()
+  @Get("icon")
+  async icon(
+    @CurrentTenant() tenant: TenantContext,
+    @Query("size") size: string,
+    @Query("maskable") maskable: string | undefined,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const px = APP_ICON_SIZES.find((s) => s === Number(size)) ?? 192;
+    const png = await this.settings.getAppIcon(tenant.schoolId, px, maskable === "1");
+    sendImage(req, res, png, "image/png");
   }
 
   /** Full settings — staff only (portal roles read branding via /branding). */

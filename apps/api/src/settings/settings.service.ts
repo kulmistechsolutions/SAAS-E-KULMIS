@@ -17,6 +17,8 @@ import {
   schoolLogoKey,
   type SchoolLogoMime,
 } from "./school-logo.util";
+import { buildAppIcon } from "./app-icon";
+import { withoutProductName } from "./product-name";
 
 /**
  * School settings & branding (Module 16). The `schools` table is the tenant
@@ -45,7 +47,12 @@ export class SettingsService {
    * through GET /settings/logo (see getLogoFile below).
    */
   private async attachLogoUrl<
-    T extends { logoKey: string | null; headerImageKey?: string | null },
+    T extends {
+      logoKey: string | null;
+      headerImageKey?: string | null;
+      brandLoginTitle?: string | null;
+      brandFooterText?: string | null;
+    },
   >(
     school: T,
   ): Promise<T & { logoUrl: string | null; headerImageUrl: string | null }> {
@@ -53,7 +60,7 @@ export class SettingsService {
       this.signed(school.logoKey),
       this.signed(school.headerImageKey ?? null),
     ]);
-    return { ...school, logoUrl, headerImageUrl };
+    return { ...withoutProductName(school), logoUrl, headerImageUrl };
   }
 
   private async signed(key: string | null): Promise<string | null> {
@@ -165,6 +172,20 @@ export class SettingsService {
       throw new NotFoundException("School not found");
     }
     return this.attachLogoUrl(school);
+  }
+
+  async getAppIcon(schoolId: string, size: number, maskable: boolean): Promise<Buffer> {
+    const [school, logo] = await Promise.all([
+      this.prisma.school.findUnique({
+        where: { id: schoolId },
+        select: { primaryColor: true },
+      }),
+      this.getLogoFile(schoolId).catch((e: unknown) => {
+        if (e instanceof NotFoundException) return null;
+        throw e;
+      }),
+    ]);
+    return buildAppIcon(logo?.buffer ?? null, { size, maskable, color: school?.primaryColor });
   }
 
   /** Public branding subset (used by the login page, resolved by subdomain). */

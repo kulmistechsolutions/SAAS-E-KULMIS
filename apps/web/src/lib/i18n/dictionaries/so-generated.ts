@@ -1081,7 +1081,7 @@ export const soGenerated: PartialDictionary = {
     enterpriseExamCreationWorkflowSubjectsAre: "Habka abuurista imtixaanka — maadooyinka si toos ah ayaa looga soo qaadaa xilalka macallimiinta. Wuxuu taageeraa fasallo badan, qaybo, xilliyo miisaan leh iyo soo gelinta Excel-ka dugsiga.",
   },
   platformPrompt: {
-    fromPlatform: "Fariin ka timid eKulmis",
+    fromPlatform: "Fariin nidaamka ah",
     close: "Xir",
     later: "Mar dambe",
     send: "Dir jawaabta",

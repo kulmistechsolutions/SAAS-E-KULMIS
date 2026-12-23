@@ -181,7 +181,7 @@ export class MarksImportService {
     const bands = await this.gradeBands(schoolId);
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = "eKulmis";
+    wb.creator = "";
     wb.created = new Date();
 
     for (const { exam, students } of loaded) {
