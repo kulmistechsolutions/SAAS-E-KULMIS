@@ -1,7 +1,8 @@
 import { roundMoney } from "@ekulmis/shared";
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
+import { cardBatchSettingsSchema } from "./card-designs.service";
 
 /**
  * Generation history and reprints (PRD §24-27).
@@ -33,7 +34,15 @@ export const recordCardIssuesSchema = z.object({
     // A batch is one class or one school; the cap stops a malformed client
     // writing an unbounded number of rows in a single call.
     .max(5000),
+  /** How the set looks, so it can be opened again later. */
+  settings: cardBatchSettingsSchema.optional(),
 });
+
+/** Sent with a print or export: the design may have changed since Generate. */
+export const markPrintedSchema = z.object({
+  settings: cardBatchSettingsSchema.optional(),
+});
+export type CardBatchSettings = z.infer<typeof cardBatchSettingsSchema>;
 
 export type RecordCardIssuesInput = z.infer<typeof recordCardIssuesSchema>;
 
@@ -64,6 +73,17 @@ export interface CardIssueRow {
   createdAt: string;
   /** How many times this student has been issued this card type in total. */
   issueCount?: number;
+}
+
+export interface CardBatchRow {
+  batchId: string;
+  className: string | null;
+  cardType: string;
+  academicYear: string | null;
+  cards: number;
+  createdAt: string;
+  /** False for sets made before their design was kept: reopened with today's. */
+  exact: boolean;
 }
 
 @Injectable()
@@ -101,6 +121,9 @@ export class CardIssuesService {
       // createMany in one statement: a class of 40 would otherwise be 40 round
       // trips to a remote database and can exceed the transaction timeout.
       await tx.cardIssue.createMany({ data: rows });
+      if (input.settings) {
+        await tx.cardBatch.create({ data: { id: batchId, schoolId, settings: input.settings } });
+      }
       if (input.isReprint && input.reprintOfId) {
         // Mark the card being replaced, so history shows which one is dead.
         await tx.cardIssue.updateMany({
@@ -135,14 +158,94 @@ export class CardIssuesService {
   }
 
   /** Flag a whole batch as actually sent to a printer. */
-  async markPrinted(schoolId: string, batchId: string): Promise<{ updated: number }> {
-    const res = await this.prisma.forTenant(schoolId, (tx) =>
-      tx.cardIssue.updateMany({
+  async markPrinted(
+    schoolId: string,
+    batchId: string,
+    settings?: CardBatchSettings,
+  ): Promise<{ updated: number }> {
+    const res = await this.prisma.forTenant(schoolId, async (tx) => {
+      const done = await tx.cardIssue.updateMany({
         where: { batchId, status: "GENERATED" },
         data: { status: "PRINTED", updatedAt: new Date() },
-      }),
-    );
+      });
+      // Only for a set this school really has: the id comes from the client.
+      if (settings && (await tx.cardIssue.count({ where: { batchId } })) > 0) {
+        await tx.cardBatch.upsert({
+          where: { id: batchId },
+          create: { id: batchId, schoolId, settings },
+          update: { settings },
+        });
+      }
+      return done;
+    });
     return { updated: res.count };
+  }
+
+  /**
+   * The generated sets, newest first, one row per class in each set, so the
+   * office can pick a class and find its cards.
+   */
+  async batches(schoolId: string, className?: string): Promise<CardBatchRow[]> {
+    const { groups, saved } = await this.prisma.forTenant(schoolId, async (tx) => {
+      const groups = await tx.cardIssue.groupBy({
+        by: ["batchId", "className", "cardType", "academicYear"],
+        where: {
+          status: { not: "CANCELLED" },
+          isReprint: false,
+          ...(className ? { className } : {}),
+        },
+        _count: { _all: true },
+        _min: { createdAt: true },
+        orderBy: { _min: { createdAt: "desc" } },
+        take: 300,
+      });
+      const saved = await tx.cardBatch.findMany({
+        where: { id: { in: groups.map((g) => g.batchId) } },
+        select: { id: true },
+      });
+      return { groups, saved };
+    });
+    const exact = new Set(saved.map((b) => b.id));
+    return groups.map((g) => ({
+      batchId: g.batchId,
+      className: g.className,
+      cardType: g.cardType,
+      academicYear: g.academicYear,
+      cards: g._count._all,
+      createdAt: (g._min.createdAt ?? new Date(0)).toISOString(),
+      exact: exact.has(g.batchId),
+    }));
+  }
+
+  /** One set: who is in it and how it was made (null for sets made before that was kept). */
+  async batch(schoolId: string, batchId: string) {
+    const [issues, saved] = await this.prisma.forTenant(schoolId, async (tx) => [
+      await tx.cardIssue.findMany({
+        where: { batchId, status: { not: "CANCELLED" } },
+        orderBy: { studentCode: "asc" },
+        select: {
+          studentId: true, className: true, section: true, academicYear: true,
+          cardType: true, styleId: true, orientation: true, createdAt: true,
+        },
+      }),
+      await tx.cardBatch.findUnique({ where: { id: batchId }, select: { settings: true } }),
+    ]);
+    if (issues.length === 0) throw new NotFoundException("Those cards were not found");
+    const first = issues[0]!;
+    return {
+      batchId,
+      cardType: first.cardType,
+      styleId: first.styleId,
+      orientation: first.orientation,
+      createdAt: first.createdAt.toISOString(),
+      settings: saved?.settings ?? null,
+      students: issues.map((i) => ({
+        studentId: i.studentId,
+        className: i.className,
+        section: i.section,
+        academicYear: i.academicYear,
+      })),
+    };
   }
 
   async list(

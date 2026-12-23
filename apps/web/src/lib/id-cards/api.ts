@@ -2,6 +2,7 @@
 
 import { api } from "@/lib/api";
 import type { CardBorder, CardDesign, CardElement } from "./elements";
+import type { CardLabels, CustomMeta, ExamCardMeta, PrintLayoutSettings } from "./types";
 
 /**
  * Saved card layouts live on the server so every admin in a school sees the
@@ -90,7 +91,57 @@ export interface CardIssueRow {
   issueCount?: number;
 }
 
+/** Everything that decides how a generated set looks, kept with the set. */
+export interface CardBatchSettings {
+  design: CardDesign;
+  layout: PrintLayoutSettings;
+  accent: string;
+  labels: CardLabels;
+  issueDate: string;
+  exam: ExamCardMeta;
+  custom: CustomMeta;
+  clearanceStatus: string;
+  clearance?: Record<string, { status: string; detail: string }>;
+}
+
+/** One class within one generated set. */
+export interface CardBatchRow {
+  batchId: string;
+  className: string | null;
+  cardType: string;
+  academicYear: string | null;
+  cards: number;
+  createdAt: string;
+  /** False when the set predates kept settings and opens with today's design. */
+  exact: boolean;
+}
+
+export interface CardBatchDetail {
+  batchId: string;
+  cardType: string;
+  styleId: string;
+  orientation: string;
+  createdAt: string;
+  settings: CardBatchSettings | null;
+  students: {
+    studentId: string;
+    className: string | null;
+    section: string | null;
+    academicYear: string | null;
+  }[];
+}
+
+export async function apiListCardBatches(className?: string): Promise<CardBatchRow[]> {
+  const q = className ? `?${new URLSearchParams({ className })}` : "";
+  return api<CardBatchRow[]>(`/card-issues/batches${q}`);
+}
+
+export async function apiCardBatch(batchId: string): Promise<CardBatchDetail> {
+  return api<CardBatchDetail>(`/card-issues/batches/${encodeURIComponent(batchId)}`);
+}
+
 export interface RecordIssuesInput {
+  settings?: CardBatchSettings;
   cardType: string;
   styleId: string;
   orientation: string;
@@ -116,9 +167,13 @@ export async function apiRecordCardIssues(
   });
 }
 
-export async function apiMarkBatchPrinted(batchId: string): Promise<{ updated: number }> {
+export async function apiMarkBatchPrinted(
+  batchId: string,
+  settings?: CardBatchSettings,
+): Promise<{ updated: number }> {
   return api<{ updated: number }>(`/card-issues/${encodeURIComponent(batchId)}/printed`, {
     method: "POST",
+    body: { settings },
   });
 }
 

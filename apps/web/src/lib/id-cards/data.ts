@@ -105,6 +105,8 @@ export interface BuildContextOptions {
   exam?: ExamCardMeta;
   clearance?: ClearanceMeta;
   custom?: CustomMeta;
+  /** The date printed as issued; today unless an earlier set is reopened. */
+  issueDate?: string;
   /** Guardian name/phone by student id, when the caller has them loaded. */
   guardians?: Map<string, { name: string; phone: string }>;
   /**
@@ -130,7 +132,7 @@ export async function buildCardContexts(
   const branding = schoolBranding();
   const logoDataUrl = await schoolLogoDataUrl();
   const accent = opts.accent || opts.template.accent;
-  const issueDate = new Date().toLocaleDateString();
+  const issueDate = opts.issueDate ?? new Date().toLocaleDateString();
 
   const needsPhoto = opts.includePhotos && opts.template.usesPhoto !== false;
   const photos = new Map<string, string | null>();

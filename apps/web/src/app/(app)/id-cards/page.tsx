@@ -14,6 +14,7 @@ import {
   CreditCard,
   FileCheck2,
   FileDown,
+  FileText,
   History,
   Layers,
   Loader2,
@@ -28,6 +29,7 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/provider";
+import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -44,6 +46,7 @@ import {
   CARD_SIZES,
   CARD_TYPES,
   DEFAULT_LAYOUT,
+  DEFAULT_TITLES,
   type CardContext,
   type CardType,
   type PrintLayoutSettings,
@@ -64,8 +67,10 @@ import {
   apiRecordCardIssues,
   apiSaveCardDesign,
   toDesignMap,
+  type CardBatchSettings,
 } from "@/lib/id-cards/api";
 import { MotherNamesDialog } from "@/components/id-cards/mother-names-dialog";
+import { downloadCardsFile, type CardFileKind } from "@/lib/id-cards/export-file";
 import { CardDesigner } from "@/components/id-cards/card-designer";
 import { PAGE_A4, paginate, resolveGrid } from "@/lib/id-cards/layout";
 import {
@@ -73,7 +78,6 @@ import {
   studentsMissingPhotos,
 } from "@/lib/id-cards/data";
 import {
-  downloadCardsPdf,
   openFullPreview,
   pageCount,
   printCards,
@@ -116,13 +120,6 @@ const CARD_TYPE_ICONS: Record<CardType, typeof CreditCard> = {
   EXAM_CARD: FileCheck2,
   CLEARANCE_CARD: BadgeCheck,
   CUSTOM_CARD: Layers,
-};
-
-const DEFAULT_TITLES: Record<CardType, string> = {
-  STUDENT_ID: "Student ID Card",
-  EXAM_CARD: "Examination Card",
-  CLEARANCE_CARD: "Clearance Card",
-  CUSTOM_CARD: "Access Card",
 };
 
 type SelectionMode = "INDIVIDUAL" | "CLASS" | "MULTIPLE";
@@ -424,7 +421,23 @@ export default function IdCardsPage() {
     setContexts([]);
     setBatchId(null);
     setPage(0);
-  }, [selected, template, cardTitle, idLabel, footerText, effectiveAccent]);
+  }, [
+    selected, template, cardTitle, idLabel, footerText, effectiveAccent, examName, examDate,
+    examSession, examOffice, customLine1, customLine2, clearanceStatus, clearanceByStudent,
+  ]);
+
+  // Kept with the set, so the same cards can be opened again from the history.
+  const batchSettings = (issueDate: string): CardBatchSettings => ({
+    design,
+    layout,
+    accent: effectiveAccent,
+    labels: { cardTitle, idLabel, footerText },
+    issueDate,
+    exam: { examName, examDate, examSession, examOffice },
+    custom: { line1: customLine1, line2: customLine2 },
+    clearanceStatus,
+    clearance: Object.fromEntries(clearanceByStudent),
+  });
 
   async function handleGenerate() {
     if (!template) return;
@@ -441,7 +454,7 @@ export default function IdCardsPage() {
       // Record what was issued. A failure here must not lose the cards the
       // admin just waited for, so it only costs them the history entry.
       try {
-        const res = await apiRecordCardIssues({
+        const issues = {
           cardType,
           styleId: templateId,
           orientation: layout.orientation,
@@ -453,6 +466,13 @@ export default function IdCardsPage() {
             className: s.className || undefined,
             section: s.section || undefined,
           })),
+        };
+        const settings = batchSettings(ctxs[0]?.issueDate ?? "");
+        // Who was given a card matters more than how it looked: if the design
+        // is refused, the history entry is still written.
+        const res = await apiRecordCardIssues({ ...issues, settings }).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 400) return apiRecordCardIssues(issues);
+          throw e;
         });
         setBatchId(res.batchId);
       } catch {
@@ -478,12 +498,31 @@ export default function IdCardsPage() {
     design,
     grid,
     cutLines: layout.showCutLines,
+    title: [
+      CARD_TYPES.find((c) => c.id === cardType)?.label,
+      mode === "CLASS" ? klass : mode === "INDIVIDUAL" ? selected[0]?.fullName : "",
+    ].filter(Boolean).join(" - "),
   };
+
+  const [exporting, setExporting] = useState<CardFileKind | null>(null);
+  async function exportFile(kind: CardFileKind) {
+    if (!guard()) return;
+    setExporting(kind);
+    try {
+      await downloadCardsFile(printReq, kind);
+      markPrinted();
+      toast(t("idCards.fileReady"), "success");
+    } catch {
+      toast(t("idCards.fileFailed"), "error");
+    } finally {
+      setExporting(null);
+    }
+  }
 
   /** Flag the last generated batch as sent to a printer. */
   function markPrinted() {
     if (!batchId) return;
-    void apiMarkBatchPrinted(batchId).catch(() => {
+    void apiMarkBatchPrinted(batchId, batchSettings(contexts[0]?.issueDate ?? "")).catch(() => {
       /* the cards still printed — only the status flag is lost */
     });
   }
@@ -1110,14 +1149,27 @@ export default function IdCardsPage() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => {
-              if (!guard()) return;
-              downloadCardsPdf(printReq);
-              markPrinted();
-              toast(t("idCards.pdfHint"), "info");
-            }}
+            disabled={!!exporting}
+            onClick={() => void exportFile("pdf")}
           >
-            <FileDown className="me-2 h-4 w-4" /> {t("idCards.downloadPdf")}
+            {exporting === "pdf" ? (
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
+            ) : (
+              <FileDown className="me-2 h-4 w-4" />
+            )}
+            {t("idCards.downloadPdf")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!!exporting}
+            onClick={() => void exportFile("docx")}
+          >
+            {exporting === "docx" ? (
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="me-2 h-4 w-4" />
+            )}
+            {t("idCards.downloadWord")}
           </Button>
           <Button
             variant="outline"

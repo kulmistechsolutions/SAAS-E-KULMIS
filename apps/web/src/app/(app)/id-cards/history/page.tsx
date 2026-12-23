@@ -12,6 +12,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useStudentsState } from "@/lib/students/store";
 import {
+  apiCardBatch,
   apiCardReport,
   apiCardIssueSummary,
   apiListCardIssues,
@@ -24,11 +25,10 @@ import {
   type CardReport,
 } from "@/lib/id-cards/api";
 import { exportCardReportCsv, cardReportExportSpec, printCardReport } from "@/lib/id-cards/report-export";
-import { CARD_TYPES, DEFAULT_LAYOUT } from "@/lib/id-cards/types";
+import { CARD_TYPES } from "@/lib/id-cards/types";
 import type { CardDesign } from "@/lib/id-cards/elements";
-import { presetDesign } from "@/lib/id-cards/presets";
-import { resolveGrid } from "@/lib/id-cards/layout";
-import { buildCardContexts } from "@/lib/id-cards/data";
+import { reopenBatch } from "@/lib/id-cards/batches";
+import { GeneratedSets } from "@/components/id-cards/generated-sets";
 import { printCards } from "@/lib/id-cards/print";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ExportMenu } from "@/components/export/export-menu";
@@ -109,33 +109,19 @@ export default function CardHistoryPage() {
     }
     setReprinting(row.id);
     try {
-      const orientation = row.orientation === "LANDSCAPE" ? "LANDSCAPE" : "PORTRAIT";
-      const layout = { ...DEFAULT_LAYOUT, orientation: orientation as "PORTRAIT" | "LANDSCAPE" };
-      const grid = resolveGrid(layout);
-      const key = `${row.styleId}|${orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`;
-      const design =
-        designs[key] ?? presetDesign(row.styleId, orientation, grid.cardWidth, grid.cardHeight);
-
-      const ctxs = await buildCardContexts([student], {
-        template: { accent: design.accent },
-        labels: {
-          cardTitle: CARD_TYPE_LABEL.get(row.cardType) ?? "Student ID Card",
-          idLabel: row.cardType === "EXAM_CARD" ? "Exam ID" : "Student ID",
-          footerText: "",
-        },
-        accent: design.accent,
-        includePhotos: true,
-        includeQr: true,
-      });
+      // Drawn as the lost card was, exam name and date included.
+      const batch = await apiCardBatch(row.batchId);
+      const req = await reopenBatch(batch, studentsState, designs, { studentId: student.id });
 
       const res = await apiRecordCardIssues({
         cardType: row.cardType,
         styleId: row.styleId,
-        orientation,
+        orientation: row.orientation,
         academicYear: row.academicYear ?? undefined,
         isReprint: true,
         reprintOfId: row.id,
         reprintReason: why,
+        settings: batch.settings ?? undefined,
         students: [
           {
             studentId: student.id,
@@ -148,10 +134,7 @@ export default function CardHistoryPage() {
       });
 
       printCards({
-        contexts: ctxs,
-        design,
-        grid,
-        cutLines: true,
+        ...req,
         title: `Reprint — ${student.fullName}`,
       });
       void apiMarkBatchPrinted(res.batchId).catch(() => undefined);
@@ -202,6 +185,8 @@ export default function CardHistoryPage() {
         <h1 className="text-2xl font-bold">{t("idCards.history")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("idCards.historySubtitle")}</p>
       </div>
+
+      <GeneratedSets designs={designs} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label={t("idCards.totalIssued")} value={summary.total ?? 0} />
@@ -445,10 +430,6 @@ export default function CardHistoryPage() {
       )}
     </div>
   );
-}
-
-function round(n: number): number {
-  return Math.round(n * 10) / 10;
 }
 
 function Attention({

@@ -141,18 +141,6 @@ export function printCards(req: PrintRequest): boolean {
   );
 }
 
-/**
- * PDF export goes through the browser's own print pipeline ("Save as PDF").
- *
- * That keeps the output vector — real text, real fonts, exact millimetre
- * geometry — which a canvas-rasterising client-side PDF library cannot match,
- * and it means the PDF is the same layout Print produces rather than a second
- * implementation that can drift from it.
- */
-export function downloadCardsPdf(req: PrintRequest): boolean {
-  return printCards({ ...req, title: req.title ?? "ID Cards — PDF" });
-}
-
 /** Open the sheets WITHOUT auto-printing, for a full-page visual check. */
 export function openFullPreview(req: PrintRequest): boolean {
   const body = renderSheets(req.contexts, req.design, req.grid, {

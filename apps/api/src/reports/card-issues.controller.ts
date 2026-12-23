@@ -14,6 +14,7 @@ import type { AuthUser } from "../auth/auth.types";
 import {
   CardIssuesService,
   clearanceQuerySchema,
+  markPrintedSchema,
   recordCardIssuesSchema,
   voidCardIssueSchema,
 } from "./card-issues.service";
@@ -63,6 +64,17 @@ export class CardIssuesController {
     return this.issues.summary(me.schoolId);
   }
 
+  /** Generated sets, to open again; optionally only one class. */
+  @Get("batches")
+  batches(@CurrentUser() me: AuthUser, @Query("className") className?: string) {
+    return this.issues.batches(me.schoolId, className || undefined);
+  }
+
+  @Get("batches/:batchId")
+  batch(@CurrentUser() me: AuthUser, @Param("batchId") batchId: string) {
+    return this.issues.batch(me.schoolId, batchId);
+  }
+
   @Post()
   record(@CurrentUser() me: AuthUser, @Body() body: unknown) {
     const parsed = recordCardIssuesSchema.safeParse(body);
@@ -96,7 +108,13 @@ export class CardIssuesController {
   }
 
   @Post(":batchId/printed")
-  markPrinted(@CurrentUser() me: AuthUser, @Param("batchId") batchId: string) {
-    return this.issues.markPrinted(me.schoolId, batchId);
+  markPrinted(
+    @CurrentUser() me: AuthUser,
+    @Param("batchId") batchId: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = markPrintedSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.issues.markPrinted(me.schoolId, batchId, parsed.data.settings);
   }
 }

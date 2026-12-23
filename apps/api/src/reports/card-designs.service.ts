@@ -81,6 +81,45 @@ export const saveCardDesignSchema = z.object({
   border: borderSchema.optional(),
 });
 
+const short = z.string().max(300);
+
+/**
+ * Everything that decides how a generated set looks. It is turned back into
+ * markup when the set is reopened, so the design goes through the same checks
+ * as a saved one.
+ */
+export const cardBatchSettingsSchema = z
+  .object({
+    design: saveCardDesignSchema.pick({
+      accent: true, width: true, height: true, elements: true, border: true,
+    }),
+    layout: z
+      .object({
+        cardsPerPage: z.number().finite().positive().max(100),
+        orientation: z.enum(["PORTRAIT", "LANDSCAPE"]),
+        sizeId: z.string().max(40),
+        customWidth: z.number().finite().positive().max(400),
+        customHeight: z.number().finite().positive().max(400),
+        gap: z.number().finite().nonnegative().max(100),
+        margin: z.number().finite().nonnegative().max(100),
+        showCutLines: z.boolean(),
+      })
+      .strip(),
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    labels: z.object({ cardTitle: short, idLabel: short, footerText: short }).strip(),
+    issueDate: short,
+    exam: z
+      .object({ examName: short, examDate: short, examSession: short, examOffice: short })
+      .strip(),
+    custom: z.object({ line1: short, line2: short }).strip(),
+    clearanceStatus: short,
+    /** What each student's clearance said on the day the card was made. */
+    clearance: z
+      .record(z.string().max(40), z.object({ status: short, detail: short }).strip())
+      .optional(),
+  })
+  .strip();
+
 export type SaveCardDesignInput = z.infer<typeof saveCardDesignSchema>;
 
 export interface StoredCardDesign {

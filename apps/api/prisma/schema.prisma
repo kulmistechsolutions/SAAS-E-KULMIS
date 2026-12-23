@@ -1065,6 +1065,20 @@ model CardIssue {
   @@map("card_issues")
 }
 
+/// How one Generate run was made (design, sheet, labels), so the same cards can
+/// be opened again later. `id` is CardIssue.batchId; the students are the
+/// CardIssue rows, and their details are read fresh.
+model CardBatch {
+  id        String   @id
+  schoolId  String
+  settings  Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId])
+  @@map("card_batches")
+}
+
 /// Daily teacher attendance (Module 6). Shift-scoped: one record per teacher
 /// per day PER SHIFT, so a teacher who works more than one shift in a day can
 /// be marked present in one and absent in another (mirrors StudentAttendance).

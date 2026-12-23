@@ -12,6 +12,13 @@
 
 export type CardType = "STUDENT_ID" | "EXAM_CARD" | "CLEARANCE_CARD" | "CUSTOM_CARD";
 
+export const DEFAULT_TITLES: Record<CardType, string> = {
+  STUDENT_ID: "Student ID Card",
+  EXAM_CARD: "Examination Card",
+  CLEARANCE_CARD: "Clearance Card",
+  CUSTOM_CARD: "Access Card",
+};
+
 export type CardOrientation = "PORTRAIT" | "LANDSCAPE";
 
 export const CARD_TYPES: { id: CardType; label: string; description: string }[] = [
