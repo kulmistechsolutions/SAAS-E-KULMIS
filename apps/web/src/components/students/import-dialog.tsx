@@ -45,7 +45,18 @@ function parseStudentCsv(
     tpl.columns,
   );
   if (headerError) return { rows: [], error: headerError };
-  const mismatch = headersMatch(headers, tpl.headers);
+  const has = (h: string) => !headersMatch(headers, [h]);
+  const absent = (tpl.optional ?? []).filter((h) => !has(h));
+  const mismatch = headersMatch(
+    headers,
+    tpl.headers.filter((h) => !absent.includes(h)),
+  );
+  // Columns are read by position, so an unrelated extra column in an older
+  // file must not be taken for the one it happens to line up with.
+  for (const h of absent) {
+    const key = tpl.columns[tpl.headers.indexOf(h)]!;
+    for (const row of rows) row[key] = "" as never;
+  }
   if (mismatch && rows.length > 0) {
     return { rows, error: mismatch };
   }

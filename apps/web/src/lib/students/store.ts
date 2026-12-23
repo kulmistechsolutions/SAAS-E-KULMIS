@@ -748,6 +748,30 @@ export async function updateStudent(
   }
 }
 
+/**
+ * Record mothers' names for many students: one small request each, a few at a
+ * time, and a single refresh at the end rather than one per student.
+ */
+export async function saveMotherNames(
+  entries: { id: string; motherName: string }[],
+): Promise<{ saved: number; failed: number }> {
+  let saved = 0;
+  const queue = [...entries];
+  const worker = async () => {
+    for (let e = queue.shift(); e; e = queue.shift()) {
+      try {
+        await apiUpdateStudent(e.id, { motherName: e.motherName.trim() });
+        saved += 1;
+      } catch {
+        /* counted below; the dialog keeps what was typed for another try */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  await refreshStudents();
+  return { saved, failed: entries.length - saved };
+}
+
 export interface DeleteResult {
   ok: boolean;
   parentDeleted: boolean;

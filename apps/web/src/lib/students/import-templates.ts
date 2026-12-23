@@ -11,6 +11,8 @@ import type { ImportRow } from "@/lib/students/store";
  */
 export interface ImportTemplate {
   headers: string[];
+  /** Headers a file may leave out, because older templates did not have them. */
+  optional?: string[];
   columns: (keyof ImportRow)[];
   /** Header row + two example rows, offered as the downloadable starter file. */
   sample: string;
@@ -18,8 +20,8 @@ export interface ImportTemplate {
 }
 
 /**
- * The layout every school has always used. Village is last and optional, so a
- * file saved before that column existed still parses correctly.
+ * The layout every school has always used. Mother Name was added last and is
+ * optional, so a file saved before that column existed still imports.
  */
 const STANDARD: ImportTemplate = {
   headers: [
@@ -31,7 +33,9 @@ const STANDARD: ImportTemplate = {
     "Section",
     "Monthly Fee",
     "Village",
+    "Mother Name",
   ],
+  optional: ["Mother Name"],
   columns: [
     "fullName",
     "gender",
@@ -41,11 +45,12 @@ const STANDARD: ImportTemplate = {
     "section",
     "monthlyFee",
     "village",
+    "motherName",
   ],
   sample: [
-    "Student Name,Gender,Parent Name,Parent Phone,Class,Section,Monthly Fee,Village",
-    "Amina Hassan,FEMALE,Mohamed Hassan,+252611000001,Grade 5,A,60,",
-    "Yusuf Ali,MALE,Fadumo Ali,+252611000002,Grade 3,B,50,",
+    "Student Name,Gender,Parent Name,Parent Phone,Class,Section,Monthly Fee,Village,Mother Name",
+    "Amina Hassan,FEMALE,Mohamed Hassan,+252611000001,Grade 5,A,60,,Faadumo Cali",
+    "Yusuf Ali,MALE,Fadumo Ali,+252611000002,Grade 3,B,50,,Xaawo Nuur",
   ].join("\n"),
   filename: "students-template.csv",
 };

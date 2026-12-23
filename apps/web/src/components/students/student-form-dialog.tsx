@@ -603,19 +603,20 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
                   ))}
                 </Select>
               </Field>
-              <Field
-                label={t("studentsStudentFormDialog.motherName")}
-                className="sm:col-span-2"
-              >
-                <Input
-                  className={inputClass}
-                  value={form.motherName}
-                  onChange={(e) => set("motherName", e.target.value)}
-                  placeholder={t("studentsStudentFormDialog.optional")}
-                />
-              </Field>
             </>
           )}
+
+          <Field
+            label={t("studentsStudentFormDialog.motherName")}
+            className="sm:col-span-2"
+          >
+            <Input
+              className={inputClass}
+              value={form.motherName}
+              onChange={(e) => set("motherName", e.target.value)}
+              placeholder={t("studentsStudentFormDialog.optional")}
+            />
+          </Field>
 
           <Field label={t("studentsStudentFormDialog.parentGuardianName")} required className="sm:col-span-2">
             <Input

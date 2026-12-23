@@ -65,6 +65,7 @@ import {
   apiSaveCardDesign,
   toDesignMap,
 } from "@/lib/id-cards/api";
+import { MotherNamesDialog } from "@/components/id-cards/mother-names-dialog";
 import { CardDesigner } from "@/components/id-cards/card-designer";
 import { PAGE_A4, paginate, resolveGrid } from "@/lib/id-cards/layout";
 import {
@@ -332,6 +333,27 @@ export default function IdCardsPage() {
   }, [designKey]);
 
   const isCustomised = !!designs[designKey];
+
+  // A field with nothing behind it prints as a blank line, which looks like the
+  // card is broken. Say which ones, and how many students, before printing.
+  const [mothersOpen, setMothersOpen] = useState(false);
+  const blanks = useMemo(() => {
+    const used = new Set(design.elements.map((e) => (e.type === "field" ? e.field : undefined)));
+    const students = (test: (s: Student) => boolean) => selected.filter(test).length;
+    return {
+      mother: used.has("motherName") ? students((s) => !s.motherName?.trim()) : 0,
+      dob: used.has("dob") ? students((s) => !s.dob) : 0,
+      examDate: (used.has("examDate") || used.has("examDateDmy")) && !examDate,
+      examName: used.has("examName") && !examName,
+    };
+  }, [design.elements, selected, examDate, examName]);
+  const printParentInstead = () =>
+    saveDesign((d) => ({
+      ...d,
+      elements: d.elements.map((e) =>
+        e.type === "field" && e.field === "motherName" ? { ...e, field: "motherOrParent" as const } : e,
+      ),
+    }));
 
   // The border belongs to the design, so it is saved for the whole school and
   // a reprint months later comes out with the same edge.
@@ -981,6 +1003,42 @@ export default function IdCardsPage() {
                 {t("idCards.selectStudentsFirst")}
               </p>
             )}
+            {selected.length > 0 &&
+              (blanks.mother > 0 || blanks.dob > 0 || blanks.examDate || blanks.examName) && (
+                <div className="mt-3 space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                  <p className="font-semibold">{t("idCards.willPrintBlank")}</p>
+                  <ul className="list-disc space-y-0.5 ps-4">
+                    {blanks.mother > 0 && (
+                      <li>
+                        {t("idCards.motherNames")}: {blanks.mother} / {selected.length}
+                      </li>
+                    )}
+                    {blanks.dob > 0 && (
+                      <li>
+                        {t("idCards.birthDate")}: {blanks.dob} / {selected.length}
+                      </li>
+                    )}
+                    {blanks.examName && <li>{t("idCards.blankExamName")}</li>}
+                    {blanks.examDate && <li>{t("idCards.blankExamDate")}</li>}
+                  </ul>
+                  {blanks.mother > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button onClick={() => setMothersOpen(true)}>
+                        {t("idCards.enterMotherNames")}
+                      </Button>
+                      <Button variant="outline" onClick={printParentInstead}>
+                        {t("idCards.useRegisteredParent")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            <MotherNamesDialog
+              open={mothersOpen}
+              onClose={() => setMothersOpen(false)}
+              students={selected}
+              guardians={guardians}
+            />
           </Section>
 
           <Section
@@ -1389,6 +1447,7 @@ const PLACEHOLDER_CTX: CardContext = {
   guardianName: "",
   guardianPhone: "",
   motherName: "",
+  motherOrParent: "",
   schoolName: "School",
   schoolMotto: "",
   schoolAddress: "",

@@ -317,6 +317,7 @@ export function certificateContext(
     guardianName: st.guardianName ?? "",
     guardianPhone: "",
     motherName: "",
+    motherOrParent: "",
     examDateDmy: "",
     schoolName: b.name,
     schoolMotto: b.tagline ?? "",

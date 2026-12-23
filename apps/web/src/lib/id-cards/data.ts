@@ -157,6 +157,7 @@ export async function buildCardContexts(
       guardianName: guardian?.name ?? "",
       guardianPhone: guardian?.phone ?? "",
       motherName: s.motherName ?? "",
+      motherOrParent: s.motherName?.trim() || guardian?.name || "",
 
       schoolName: school.name || branding.name,
       schoolMotto: school.motto || "",

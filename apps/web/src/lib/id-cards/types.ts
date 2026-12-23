@@ -41,6 +41,8 @@ export interface CardContext {
   guardianName: string;
   guardianPhone: string;
   motherName: string;
+  /** The mother, or the parent on record when no mother was entered. */
+  motherOrParent: string;
 
   // ── School branding (from Settings, applied automatically) ──
   schoolName: string;
