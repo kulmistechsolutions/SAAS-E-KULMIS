@@ -3,6 +3,7 @@
 import QRCode from "qrcode";
 import { apiFetchStudentPhotoBlob } from "@/lib/students/api";
 import { getSettings, schoolBranding } from "@/lib/settings/store";
+import { divisionNameOfClass } from "@/lib/academics/store";
 import type { Student } from "@/lib/students/types";
 import { darken } from "./templates";
 import type {
@@ -152,6 +153,7 @@ export async function buildCardContexts(
       studentName: s.fullName,
       className: s.className || "—",
       section: s.section || "—",
+      divisionName: divisionNameOfClass(s.className),
       academicYear: s.academicYear || school.academicYear || "—",
       gender: s.gender,
       dob: s.dob ?? "—",

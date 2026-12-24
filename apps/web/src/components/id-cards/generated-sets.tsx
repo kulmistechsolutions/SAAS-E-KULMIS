@@ -68,8 +68,8 @@ export function GeneratedSets({ designs }: { designs: Record<string, CardDesign>
     return () => {
       stale = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` only words the error
-  }, [klass]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` only words the error; the request reads the division
+  }, [klass, academics.activeDivisionId]);
 
   // This year's classes first, then any older class that still has cards.
   const classes = useMemo(

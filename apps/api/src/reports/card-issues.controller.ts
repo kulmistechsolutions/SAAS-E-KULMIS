@@ -45,29 +45,35 @@ export class CardIssuesController {
     @Query("cardType") cardType?: string,
     @Query("status") status?: string,
     @Query("limit") limit?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
     return this.issues.list(me.schoolId, {
       search,
       cardType,
       status,
       limit: limit ? Number(limit) : undefined,
+      divisionId: divisionId || undefined,
     });
   }
 
   @Get("report")
-  report(@CurrentUser() me: AuthUser) {
-    return this.issues.report(me.schoolId);
+  report(@CurrentUser() me: AuthUser, @Query("divisionId") divisionId?: string) {
+    return this.issues.report(me.schoolId, divisionId || undefined);
   }
 
   @Get("summary")
-  summary(@CurrentUser() me: AuthUser) {
-    return this.issues.summary(me.schoolId);
+  summary(@CurrentUser() me: AuthUser, @Query("divisionId") divisionId?: string) {
+    return this.issues.summary(me.schoolId, divisionId || undefined);
   }
 
   /** Generated sets, to open again; optionally only one class. */
   @Get("batches")
-  batches(@CurrentUser() me: AuthUser, @Query("className") className?: string) {
-    return this.issues.batches(me.schoolId, className || undefined);
+  batches(
+    @CurrentUser() me: AuthUser,
+    @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
+  ) {
+    return this.issues.batches(me.schoolId, className || undefined, divisionId || undefined);
   }
 
   @Get("batches/:batchId")

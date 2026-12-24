@@ -1,7 +1,7 @@
 "use client";
 
-import { useOnDivisionChange } from "@/lib/academics/use-division";
-import { DivisionField } from "@/components/academics/division-select";
+import { useActiveDivision, useOnDivisionChange } from "@/lib/academics/use-division";
+import { DivisionDesignNote, DivisionField } from "@/components/academics/division-select";
 import {
   useCallback,
   useEffect,
@@ -68,6 +68,7 @@ import {
   apiClearanceFor,
   apiRecordCardIssues,
   apiSaveCardDesign,
+  divisionDesignKey,
   toDesignMap,
   type CardBatchSettings,
 } from "@/lib/id-cards/api";
@@ -199,9 +200,19 @@ export default function IdCardsPage() {
   );
 
   const allStudents = studentsState.students;
+  // Words, colour and exam chosen for one division must not land on another's cards.
   useOnDivisionChange(() => {
     setKlass("");
     setSection("");
+    setPicked([]);
+    setAccent("");
+    setCardTitle(DEFAULT_TITLES[cardType]);
+    setFooterText("");
+    setExamId("");
+    setExamName("");
+    setExamDate("");
+    setCustomLine1("");
+    setCustomLine2("");
   });
 
   const classFiltered = useMemo(() => {
@@ -288,7 +299,11 @@ export default function IdCardsPage() {
   // Keyed by style + orientation + physical size, because a layout laid out for
   // 54×86mm means nothing on an 86×54mm card. Edits are kept per key so
   // switching orientation and back does not throw the work away.
-  const designKey = `${templateId}|${layout.orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`;
+  // A division keeps its own beside the school's, and prints with the school's
+  // until it has one.
+  const divisionId = useActiveDivision();
+  const schoolKey = `${templateId}|${layout.orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`;
+  const designKey = divisionDesignKey(schoolKey, divisionId);
   const [designs, setDesigns] = useState<Record<string, CardDesign>>({});
 
   useEffect(() => {
@@ -302,8 +317,9 @@ export default function IdCardsPage() {
   const design: CardDesign = useMemo(
     () =>
       designs[designKey] ??
+      designs[schoolKey] ??
       presetDesign(templateId, layout.orientation, grid.cardWidth, grid.cardHeight),
-    [designs, designKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
+    [designs, designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
   );
 
   // Takes an updater and applies it to whatever is current, so two edits in the
@@ -313,6 +329,7 @@ export default function IdCardsPage() {
       setDesigns((prev) => {
         const base =
           prev[designKey] ??
+          prev[schoolKey] ??
           presetDesign(templateId, layout.orientation, grid.cardWidth, grid.cardHeight);
         const next = updater(base);
         // Persist in the background: a drag fires many updates a second, and
@@ -321,10 +338,13 @@ export default function IdCardsPage() {
         return { ...prev, [designKey]: next };
       });
     },
-    [designKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
+    [designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
   );
 
   const resetDesign = useCallback(() => {
+    // A save still waiting would bring the design straight back.
+    clearTimeout(saveTimers.get(designKey));
+    saveTimers.delete(designKey);
     setDesigns((prev) => {
       const merged = { ...prev };
       delete merged[designKey];
@@ -334,6 +354,8 @@ export default function IdCardsPage() {
       toast("Could not reset the saved design", "error"),
     );
   }, [designKey]);
+
+  const savedFor = (key: string) => designs[divisionDesignKey(key, divisionId)] ?? designs[key];
 
   const isCustomised = !!designs[designKey];
 
@@ -664,11 +686,9 @@ export default function IdCardsPage() {
                     accent={accent}
                     grid={grid}
                     orientation={layout.orientation}
-                    saved={
-                      designs[
-                        `${tpl.id}|${layout.orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`
-                      ]
-                    }
+                    saved={savedFor(
+                      `${tpl.id}|${layout.orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`,
+                    )}
                   />
                   <p className="mt-1.5 truncate text-xs font-medium">{tpl.name}</p>
                 </button>
@@ -1042,6 +1062,7 @@ export default function IdCardsPage() {
               </div>
             }
           >
+            <DivisionDesignNote own={isCustomised} className="mb-3" />
             {previewCtx ? (
               <ScaledCard ctx={previewCtx} design={design} />
             ) : (
@@ -1530,4 +1551,5 @@ const PLACEHOLDER_CTX: CardContext = {
   clearanceDetail: "",
   customLine1: "",
   customLine2: "",
+  divisionName: "",
 };

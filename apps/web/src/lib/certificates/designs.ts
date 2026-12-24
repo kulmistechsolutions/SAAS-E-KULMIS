@@ -1,5 +1,6 @@
 "use client";
 
+import { divisionNameOfClass } from "@/lib/academics/store";
 import { schoolBranding } from "@/lib/settings/store";
 import {
   FONT_LINK,
@@ -145,6 +146,7 @@ export const CERTIFICATE_FIELDS: { key: FieldKey; label: string }[] = [
   { key: "studentId", label: "Student ID" },
   { key: "className", label: "Class" },
   { key: "section", label: "Section" },
+  { key: "divisionName", label: "Division" },
   { key: "academicYear", label: "Academic Year" },
   { key: "dob", label: "Date of Birth" },
   { key: "guardianName", label: "Parent / Guardian" },
@@ -175,6 +177,7 @@ export const CERTIFICATE_PLACEHOLDERS: { key: string; meaning: string }[] = [
   { key: "{name}", meaning: "Student's full name" },
   { key: "{code}", meaning: "Student ID" },
   { key: "{class}", meaning: "Class and section" },
+  { key: "{division}", meaning: "Division the class is in" },
   { key: "{year}", meaning: "Academic year" },
   { key: "{school}", meaning: "School name" },
   { key: "{date}", meaning: "Date of issue" },
@@ -299,6 +302,7 @@ export function certificateContext(
     "{name}": st.fullName,
     "{code}": st.code,
     "{class}": cls,
+    "{division}": divisionNameOfClass(st.className),
     "{year}": st.academicYear,
     "{school}": b.name.trim(),
     "{date}": longDate(issue.date),
@@ -310,6 +314,7 @@ export function certificateContext(
     studentName: st.fullName,
     className: st.className,
     section: st.section ?? "",
+    divisionName: divisionNameOfClass(st.className),
     academicYear: st.academicYear,
     gender: "",
     dob: st.dob ? longDate(st.dob) : "",

@@ -82,7 +82,10 @@ export async function savePrintDesign(
   documentType: string,
   choice: DocDesignChoice,
 ): Promise<void> {
-  const next = { ...settings, [documentType]: choice };
+  // Read again first: all designs are one record, so writing back a copy that
+  // failed to load, or that another office has since changed, would erase them.
+  const row = await api<SchoolRow>("/settings");
+  const next = { ...(row.printSettings ?? {}), [documentType]: choice };
   await api("/settings", { method: "PATCH", body: { printSettings: next } });
   settings = next;
   loaded = true;
@@ -91,7 +94,8 @@ export async function savePrintDesign(
 
 /** Put one document type back to what the system ships with. */
 export async function resetPrintDesign(documentType: string): Promise<void> {
-  const next = { ...settings };
+  const row = await api<SchoolRow>("/settings");
+  const next = { ...(row.printSettings ?? {}) };
   delete next[documentType];
   await api("/settings", { method: "PATCH", body: { printSettings: next } });
   settings = next;
@@ -116,6 +120,11 @@ export function designFor(documentType: string): DocDesignChoice {
     paper: def?.defaultPaper ?? "A4",
     landscape: def?.defaultLandscape ?? false,
   };
+}
+
+/** What is saved under a key the catalogue does not list, such as a certificate. */
+export function savedDesign(key: string): DocDesignChoice | null {
+  return settings[key] ?? null;
 }
 
 /** Whether this school has chosen, as opposed to running on the default. */

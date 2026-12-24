@@ -33,6 +33,23 @@ export function DivisionSelect({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Whose design is on screen. Designs made while working in a division are that
+ * division's own; until it has one it prints with the school's.
+ */
+export function DivisionDesignNote({ own, className }: { own: boolean; className?: string }) {
+  const t = useT();
+  const { divisions, activeDivisionId } = useAcademicsState();
+  if (!divisions.some((d) => d.status === "ACTIVE")) return null;
+  const name = divisions.find((d) => d.id === activeDivisionId)?.name;
+  const text = !name
+    ? t("divisions.designSchool")
+    : t(own ? "divisions.designOwn" : "divisions.designNotYet").replaceAll("{name}", name);
+  return (
+    <p className={cn("rounded-lg bg-primary/5 px-3 py-2 text-xs text-primary", className)}>{text}</p>
+  );
+}
+
 /** The same filter with its name above it, for bars whose boxes are labelled. */
 export function DivisionField({
   className,

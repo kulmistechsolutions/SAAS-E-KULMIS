@@ -4635,6 +4635,9 @@ export const generated = {
     noClasses: "No classes yet.",
     classHint: "The class keeps this division every year.",
     feeAllInDivision: "You are in {name}: this charges only its classes.",
+    designSchool: "This is the whole school's design. To give a division its own, choose the division first.",
+    designOwn: "This design belongs to {name} only. Your changes do not touch the other divisions.",
+    designNotYet: "{name} has no design of its own yet and uses the school's. What you change here is kept for it alone.",
   },
   settingsVillages: {
     title: "Villages",

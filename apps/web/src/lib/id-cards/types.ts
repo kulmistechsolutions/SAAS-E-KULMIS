@@ -41,6 +41,8 @@ export interface CardContext {
   studentName: string;
   className: string;
   section: string;
+  /** The part of the school ("waax") the class is in; empty when it has none. */
+  divisionName: string;
   academicYear: string;
   gender: string;
   dob: string;

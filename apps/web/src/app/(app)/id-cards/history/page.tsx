@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Ban, FileDown, Loader2, Printer, RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import { reopenBatch } from "@/lib/id-cards/batches";
 import { GeneratedSets } from "@/components/id-cards/generated-sets";
 import { printCards } from "@/lib/id-cards/print";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { ExportMenu } from "@/components/export/export-menu";
 
 const STATUS_TONE: Record<string, string> = {
@@ -47,6 +48,7 @@ export default function CardHistoryPage() {
   useStudentsState();
   const studentsState = getStudentsState();
   const mounted = useHydrated();
+  const divisionId = useActiveDivision();
 
   const [rows, setRows] = useState<CardIssueRow[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({});
@@ -63,17 +65,23 @@ export default function CardHistoryPage() {
   const [voidReason, setVoidReason] = useState("Issued in error");
   const [voiding, setVoiding] = useState(false);
 
+  // `divisionId` is read by the requests themselves; it is listed so that
+  // entering another division asks again, and an answer for the last one is
+  // dropped.
+  const asked = useRef(0);
   const load = useCallback(() => {
+    const mine = ++asked.current;
     setLoading(true);
     void apiListCardIssues({
       search: search || undefined,
       cardType: cardType || undefined,
       status: status || undefined,
     })
-      .then(setRows)
-      .catch(() => toast("Could not load the history", "error"))
-      .finally(() => setLoading(false));
-  }, [search, cardType, status]);
+      .then((r) => mine === asked.current && setRows(r))
+      .catch(() => mine === asked.current && toast("Could not load the history", "error"))
+      .finally(() => mine === asked.current && setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [search, cardType, status, divisionId]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -83,8 +91,16 @@ export default function CardHistoryPage() {
 
   useEffect(() => {
     if (!mounted) return;
-    void apiCardIssueSummary().then(setSummary).catch(() => undefined);
-    void apiCardReport().then(setReport).catch(() => undefined);
+    let stale = false;
+    void apiCardIssueSummary().then((r) => !stale && setSummary(r)).catch(() => undefined);
+    void apiCardReport().then((r) => !stale && setReport(r)).catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [mounted, divisionId]);
+
+  useEffect(() => {
+    if (!mounted) return;
     void apiListCardDesigns()
       .then((r) => setDesigns(toDesignMap(r)))
       .catch(() => undefined);

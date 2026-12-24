@@ -4569,6 +4569,9 @@ export const soGenerated: PartialDictionary = {
     noClasses: "Wali fasallo ma jiraan.",
     classHint: "Fasalku waaxdan ayuu ku jirayaa sannad kasta.",
     feeAllInDivision: "Waxaad ku jirtaa {name}: lacagtan waxaa lagu dallacayaa fasalladeeda oo keliya.",
+    designSchool: "Tani waa naqshadda dugsiga oo dhan. Si waax naqshad u gaar ah ugu samayso, marka hore waaxda dooro.",
+    designOwn: "Naqshaddan waxaa leh {name} oo keliya. Beddelkaagu waaxyaha kale ma taabanayo.",
+    designNotYet: "{name} weli naqshad u gaar ah ma laha, waxay isticmaashaa tan dugsiga. Wixii aad halkan ku beddesho iyada oo keliya ayaa yeelanaysa.",
   },
   settingsVillages: {
     title: "Xaafadaha",

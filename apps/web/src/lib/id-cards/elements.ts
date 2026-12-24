@@ -31,7 +31,7 @@ export type ElementType =
 
 /** Dynamic values a `field` element can bind to (PRD §6). */
 export const FIELD_KEYS = [
-  "studentName", "studentId", "className", "section", "academicYear",
+  "studentName", "studentId", "className", "section", "divisionName", "academicYear",
   "gender", "dob", "guardianName", "guardianPhone", "motherName", "motherOrParent",
   "schoolName", "schoolMotto", "schoolAddress", "schoolPhone", "schoolEmail",
   "schoolWebsite", "principalName", "cardTitle", "idLabel", "footerText",
@@ -43,7 +43,8 @@ export type FieldKey = (typeof FIELD_KEYS)[number];
 
 export const FIELD_LABELS: Record<FieldKey, string> = {
   studentName: "Student Name", studentId: "Student ID (permanent)",
-  className: "Class", section: "Section", academicYear: "Academic Year",
+  className: "Class", section: "Section", divisionName: "Division",
+  academicYear: "Academic Year",
   gender: "Gender", dob: "Date of Birth",
   guardianName: "Guardian Name", guardianPhone: "Guardian Phone", motherName: "Mother Name",
   motherOrParent: "Mother (or registered parent)",

@@ -320,6 +320,12 @@ export function divisionIdOfClassName(className: string): string | null {
   return state?.classes.find((c) => c.name === className)?.divisionId ?? null;
 }
 
+/** The name to print for a class's division; empty where the school has none. */
+export function divisionNameOfClass(className: string): string {
+  const id = divisionIdOfClassName(className);
+  return (id && state?.divisions.find((d) => d.id === id)?.name) || "";
+}
+
 /** `divisionId=…` for a request, or nothing when the whole school is on show. */
 export function withDivision(params: URLSearchParams): URLSearchParams {
   const id = activeDivisionId();

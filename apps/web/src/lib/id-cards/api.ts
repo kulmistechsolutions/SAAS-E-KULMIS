@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
+import { withDivision } from "@/lib/academics/store";
 import type { CardBorder, CardDesign, CardElement } from "./elements";
 import type { CardLabels, CustomMeta, ExamCardMeta, PrintLayoutSettings } from "./types";
 
@@ -51,6 +52,14 @@ export async function apiDeleteCardDesign(designKey: string): Promise<{ removed:
   return api<{ removed: number }>(`/card-designs/${encodeURIComponent(designKey)}`, {
     method: "DELETE",
   });
+}
+
+/**
+ * A division's own version of a design. It sits beside the school's under the
+ * same key, so a division that has none prints with the school's.
+ */
+export function divisionDesignKey(key: string, divisionId: string | null): string {
+  return divisionId ? `${key}|d:${divisionId}` : key;
 }
 
 /** Server rows → the shape the page keeps in state. */
@@ -132,8 +141,8 @@ export interface CardBatchDetail {
 }
 
 export async function apiListCardBatches(className?: string): Promise<CardBatchRow[]> {
-  const q = className ? `?${new URLSearchParams({ className })}` : "";
-  return api<CardBatchRow[]>(`/card-issues/batches${q}`);
+  const q = withDivision(new URLSearchParams(className ? { className } : {}));
+  return api<CardBatchRow[]>(`/card-issues/batches?${q}`);
 }
 
 export async function apiCardBatch(batchId: string): Promise<CardBatchDetail> {
@@ -188,12 +197,12 @@ export async function apiListCardIssues(params?: {
   if (params?.cardType) qs.set("cardType", params.cardType);
   if (params?.status) qs.set("status", params.status);
   if (params?.limit) qs.set("limit", String(params.limit));
-  const q = qs.toString();
+  const q = withDivision(qs).toString();
   return api<CardIssueRow[]>(`/card-issues${q ? `?${q}` : ""}`);
 }
 
 export async function apiCardIssueSummary(): Promise<Record<string, number>> {
-  return api<Record<string, number>>("/card-issues/summary");
+  return api<Record<string, number>>(`/card-issues/summary?${withDivision(new URLSearchParams())}`);
 }
 
 export interface ClearanceRow {
@@ -228,7 +237,7 @@ export interface CardReport {
 
 /** ID card reports (PRD §29). */
 export async function apiCardReport(): Promise<CardReport> {
-  return api<CardReport>("/card-issues/report");
+  return api<CardReport>(`/card-issues/report?${withDivision(new URLSearchParams())}`);
 }
 
 /** Void a record (issued in error). The row is kept and marked CANCELLED. */

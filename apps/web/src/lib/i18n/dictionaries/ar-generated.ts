@@ -4540,6 +4540,9 @@ export const arGenerated: PartialDictionary = {
     noClasses: "لا توجد فصول بعد.",
     classHint: "يبقى الفصل في هذا القسم كل عام.",
     feeAllInDivision: "أنت في {name}: يُحمَّل هذا الرسم على فصوله فقط.",
+    designSchool: "هذا تصميم المدرسة كلها. لتخصيص تصميم لقسم، اختر القسم أولاً.",
+    designOwn: "هذا التصميم خاص بـ {name} فقط، وتعديلاتك لا تمس الأقسام الأخرى.",
+    designNotYet: "ليس لدى {name} تصميم خاص بعد ويستخدم تصميم المدرسة. ما تغيّره هنا يُحفظ له وحده.",
   },
   settingsVillages: {
     title: "الأحياء",

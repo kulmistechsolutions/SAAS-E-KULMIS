@@ -1,5 +1,6 @@
 import { roundMoney } from "@ekulmis/shared";
 import { Injectable, NotFoundException } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
 import { cardBatchSettingsSchema } from "./card-designs.service";
@@ -84,6 +85,24 @@ export interface CardBatchRow {
   createdAt: string;
   /** False for sets made before their design was kept: reopened with today's. */
   exact: boolean;
+}
+
+/**
+ * One division's issues, matched on the class printed on the card: the class
+ * name belongs to the same division every year, so old cards sort too. A
+ * division nobody has, or with no classes, matches nothing.
+ */
+async function issuesOf(
+  tx: Prisma.TransactionClient,
+  divisionId: string | undefined,
+): Promise<{ className?: { in: string[] } }> {
+  if (!divisionId) return {};
+  const classes = await tx.class.findMany({
+    where: { divisionId },
+    distinct: ["name"],
+    select: { name: true },
+  });
+  return { className: { in: classes.map((c) => c.name) } };
 }
 
 @Injectable()
@@ -185,14 +204,14 @@ export class CardIssuesService {
    * The generated sets, newest first, one row per class in each set, so the
    * office can pick a class and find its cards.
    */
-  async batches(schoolId: string, className?: string): Promise<CardBatchRow[]> {
+  async batches(schoolId: string, className?: string, divisionId?: string): Promise<CardBatchRow[]> {
     const { groups, saved } = await this.prisma.forTenant(schoolId, async (tx) => {
       const groups = await tx.cardIssue.groupBy({
         by: ["batchId", "className", "cardType", "academicYear"],
         where: {
           status: { not: "CANCELLED" },
           isReprint: false,
-          ...(className ? { className } : {}),
+          AND: [await issuesOf(tx, divisionId), className ? { className } : {}],
         },
         _count: { _all: true },
         _min: { createdAt: true },
@@ -250,14 +269,21 @@ export class CardIssuesService {
 
   async list(
     schoolId: string,
-    filters: { search?: string; cardType?: string; status?: string; limit?: number },
+    filters: {
+      search?: string;
+      cardType?: string;
+      status?: string;
+      limit?: number;
+      divisionId?: string;
+    },
   ): Promise<CardIssueRow[]> {
     const take = Math.min(Math.max(filters.limit ?? 200, 1), 500);
     const q = filters.search?.trim();
 
-    const rows = await this.prisma.forTenant(schoolId, (tx) =>
+    const rows = await this.prisma.forTenant(schoolId, async (tx) =>
       tx.cardIssue.findMany({
         where: {
+          ...(await issuesOf(tx, filters.divisionId)),
           ...(filters.cardType ? { cardType: filters.cardType } : {}),
           ...(filters.status ? { status: filters.status } : {}),
           ...(q
@@ -368,16 +394,16 @@ export class CardIssuesService {
    * be issued a usable card because they have no photo, and students who have
    * never been issued one at all.
    */
-  async report(schoolId: string): Promise<{
+  async report(schoolId: string, divisionId?: string): Promise<{
     counts: Record<string, number>;
     withoutPhotos: { code: string; name: string; className: string; section: string }[];
     withoutCards: { code: string; name: string; className: string; section: string }[];
   }> {
-    const counts = await this.summary(schoolId);
+    const counts = await this.summary(schoolId, divisionId);
 
     const [students, issued] = await this.prisma.forTenant(schoolId, async (tx) => [
       await tx.student.findMany({
-        where: { status: "ACTIVE" },
+        where: { status: "ACTIVE", ...(divisionId ? { class: { divisionId } } : {}) },
         select: {
           id: true, code: true, fullName: true, photoKey: true,
           class: { select: { name: true } },
@@ -418,18 +444,21 @@ export class CardIssuesService {
   }
 
   /** Headline numbers for the ID reports (PRD §29). */
-  async summary(schoolId: string): Promise<Record<string, number>> {
+  async summary(schoolId: string, divisionId?: string): Promise<Record<string, number>> {
     const [byStatus, reprints, students] = await this.prisma.forTenant(
       schoolId,
-      async (tx) => [
-        await tx.cardIssue.groupBy({ by: ["status"], _count: { _all: true } }),
-        await tx.cardIssue.count({ where: { isReprint: true } }),
-        await tx.cardIssue.findMany({
-          where: { status: { not: "CANCELLED" } },
-          distinct: ["studentId"],
-          select: { studentId: true },
-        }),
-      ],
+      async (tx) => {
+        const mine = await issuesOf(tx, divisionId);
+        return [
+          await tx.cardIssue.groupBy({ by: ["status"], where: mine, _count: { _all: true } }),
+          await tx.cardIssue.count({ where: { ...mine, isReprint: true } }),
+          await tx.cardIssue.findMany({
+            where: { ...mine, status: { not: "CANCELLED" } },
+            distinct: ["studentId"],
+            select: { studentId: true },
+          }),
+        ] as const;
+      },
     );
     const out: Record<string, number> = {
       generated: 0,

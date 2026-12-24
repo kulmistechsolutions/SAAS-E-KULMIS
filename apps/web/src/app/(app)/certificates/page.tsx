@@ -1,7 +1,7 @@
 "use client";
 
-import { DivisionSelect } from "@/components/academics/division-select";
-import { useOnDivisionChange } from "@/lib/academics/use-division";
+import { DivisionDesignNote, DivisionSelect } from "@/components/academics/division-select";
+import { useActiveDivision, useOnDivisionChange } from "@/lib/academics/use-division";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Award,
@@ -46,7 +46,7 @@ import {
 import { useStudentsState } from "@/lib/students/store";
 import { refreshTeachers, useTeachersState } from "@/lib/teachers/store";
 import { ensureEmployeesLoaded, useEmployeesState } from "@/lib/employees/store";
-import { designFor, loadPrintSettings, savePrintDesign, usePrintSettings } from "@/lib/print/design-store";
+import { loadPrintSettings, resetPrintDesign, savePrintDesign, savedDesign, usePrintSettings } from "@/lib/print/design-store";
 import { FONT_LINK, type CardDesign } from "@/lib/id-cards/elements";
 import {
   CERTIFICATE_DESIGNS,
@@ -83,14 +83,23 @@ const TYPE_ICON: Record<CertificateType, typeof Award> = {
 };
 
 
+/** Every class on show: the whole school, or the division being worked in. */
+const ALL_CLASSES = "*";
+
 function todayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** The school's saved design for one kind of certificate, if it has one. */
-function savedSettings(type: CertificateType): CertificateSettings | null {
-  const choice = designFor(certificateKey(type));
+/** Where a kind of certificate is saved: the school's, or one division's own. */
+function certificateSaveKey(type: CertificateType, divisionId: string | null): string {
+  return divisionId ? `${certificateKey(type)}@${divisionId}` : certificateKey(type);
+}
+
+/** The saved design for one kind of certificate: the division's, else the school's. */
+function savedSettings(type: CertificateType, divisionId: string | null): CertificateSettings | null {
+  const choice = savedDesign(certificateSaveKey(type, divisionId)) ?? savedDesign(certificateKey(type));
+  if (!choice) return null;
   if (!choice.fields && !choice.layout && !choice.bodyText) return null;
   const design = CERTIFICATE_DESIGNS.some((d) => d.id === choice.template)
     ? (choice.template as CertificateDesign)
@@ -138,7 +147,8 @@ export default function CertificatesPage() {
   const employeesState = useEmployeesState();
   const [certType, setCertType] = useState<CertificateType>("GRADUATION");
   const kind = certificateType(certType);
-  const KEY = certificateKey(certType);
+  const divisionId = useActiveDivision();
+  const KEY = certificateSaveKey(certType, divisionId);
   const [s, setS] = useState<CertificateSettings>(() => defaultSettings());
   const [fromSaved, setFromSaved] = useState(false);
   const [mode, setMode] = useState<"class" | "single" | "staff">("class");
@@ -184,17 +194,18 @@ export default function CertificatesPage() {
   // Each kind of certificate opens on its own saved design, or its defaults.
   useEffect(() => {
     setFromSaved(false);
-    setS(savedSettings(certType) ?? defaultSettings(undefined, certType));
+    setS(savedSettings(certType, divisionId) ?? defaultSettings(undefined, certType));
     const aud = certificateType(certType).audience;
     setMode((m) => (aud === "staff" ? "staff" : aud === "student" && m === "staff" ? "class" : m));
-  }, [certType]);
+  }, [certType, divisionId]);
 
   useEffect(() => {
-    if (!mounted || fromSaved || !printSettings[KEY]) return;
-    const saved = savedSettings(certType);
-    if (saved) setS(saved);
+    if (!mounted || fromSaved) return;
+    const saved = savedSettings(certType, divisionId);
+    if (!saved) return;
+    setS(saved);
     setFromSaved(true);
-  }, [mounted, printSettings, fromSaved, KEY, certType]);
+  }, [mounted, printSettings, fromSaved, certType, divisionId]);
 
   const staff: CertificateStudent[] = useMemo(
     () => [
@@ -213,11 +224,14 @@ export default function CertificatesPage() {
   }, [staff, staffSearch]);
 
   const classes = useMemo(() => (mounted && year ? classNamesForYear(year) : []), [mounted, year, academics.classes]);
-  const sections = useMemo(() => (klass ? sectionNamesForClass(klass, year) : []), [klass, year, academics.sections]);
+  const sections = useMemo(() => (klass && klass !== ALL_CLASSES ? sectionNamesForClass(klass, year) : []), [klass, year, academics.sections]);
 
   useOnDivisionChange(() => {
     setKlass("");
     setSection("");
+    setSingle("");
+    setStaffPicked(new Set());
+    setPreviewId("");
   });
 
   const all: CertificateStudent[] = useMemo(
@@ -240,9 +254,9 @@ export default function CertificatesPage() {
   const classStudents = useMemo(
     () =>
       all
-        .filter((st) => (!year || st.academicYear === year) && st.className === klass)
+        .filter((st) => (!year || st.academicYear === year) && (klass === ALL_CLASSES ? true : st.className === klass))
         .filter((st) => !section || st.section === section)
-        .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+        .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.fullName.localeCompare(b.fullName)),
     [all, year, klass, section],
   );
 
@@ -271,7 +285,7 @@ export default function CertificatesPage() {
       id: "sample",
       code: "STD0001",
       fullName: "Student Full Name",
-      className: klass || "Grade 12",
+      className: (klass !== ALL_CLASSES && klass) || "Grade 12",
       section: section || null,
       academicYear: year || "2026-2027",
     };
@@ -295,6 +309,13 @@ export default function CertificatesPage() {
   async function save(reset = false) {
     setSaving(true);
     try {
+      if (reset && divisionId) {
+        // Back to the school's design, rather than a copy that would stop following it.
+        await resetPrintDesign(KEY);
+        setS(savedSettings(certType, divisionId) ?? defaultSettings(undefined, certType));
+        toast("This division prints with the school's design again.", "success");
+        return;
+      }
       const next = reset ? defaultSettings(undefined, certType) : s;
       await savePrintDesign(KEY, {
         template: next.design,
@@ -305,7 +326,7 @@ export default function CertificatesPage() {
         layout: JSON.stringify({ ...next.layout, accent: accentOf(next) }),
       });
       if (reset) setS(next);
-      toast(reset ? "Certificate reset to the default." : "Certificate saved as the school's design.", "success");
+      toast(reset ? "Certificate reset to the default." : divisionId ? "Certificate saved for this division." : "Certificate saved as the school's design.", "success");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Could not save the design.", "error");
     } finally {
@@ -421,6 +442,7 @@ export default function CertificatesPage() {
             Showing: <strong>{previewStudent.fullName}</strong>
           </span>
         </div>
+        <DivisionDesignNote own={!!printSettings[KEY]} className="mb-3" />
         <CardDesigner
           design={layout}
           ctx={ctx}
@@ -505,6 +527,7 @@ export default function CertificatesPage() {
               <div className="grid grid-cols-2 gap-2">
                 <Select value={klass} onChange={(e) => { setKlass(e.target.value); setSection(""); }}>
                   <option value="">Choose class</option>
+                  <option value={ALL_CLASSES}>All classes</option>
                   {classes.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
                 <Select value={section} onChange={(e) => setSection(e.target.value)} disabled={sections.length === 0}>
@@ -545,7 +568,7 @@ export default function CertificatesPage() {
                           >
                             {on ? <CheckSquare className="h-4 w-4 shrink-0 text-primary" /> : <Square className="h-4 w-4 shrink-0 text-muted-foreground" />}
                             <span className="min-w-0 flex-1 truncate">{st.fullName}</span>
-                            <span className="font-mono text-[11px] text-muted-foreground">{st.code}</span>
+                            <span className="font-mono text-[11px] text-muted-foreground">{klass === ALL_CLASSES ? `${st.className} · ${st.code}` : st.code}</span>
                           </button>
                         </li>
                       );
@@ -656,7 +679,7 @@ export default function CertificatesPage() {
             {isAdmin && (
               <div className="flex flex-wrap gap-2 border-t pt-3">
                 <Button variant="outline" className="h-8 text-xs" disabled={saving} onClick={() => void save(false)}>
-                  <Save className="me-1.5 h-3.5 w-3.5" /> Save as school design
+                  <Save className="me-1.5 h-3.5 w-3.5" /> {divisionId ? "Save for this division" : "Save as school design"}
                 </Button>
                 <Button variant="ghost" className="h-8 text-xs" disabled={saving} onClick={() => void save(true)}>
                   <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Reset everything
