@@ -1,5 +1,7 @@
 "use client";
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n/provider";
 import {
@@ -21,6 +23,8 @@ import {
   groupClassesByStructure,
   sectionsForClass,
   useAcademicsState,
+  activeDivisionName,
+  inActiveDivision,
 } from "@/lib/academics/store";
 import { refreshStudents, useStudentsState } from "@/lib/students/store";
 import {
@@ -93,7 +97,7 @@ export default function StudentCasesPage() {
   }, [academics.academicYears, year]);
 
   const yearClasses = useMemo(
-    () => academics.classes.filter((c) => c.academicYear === year),
+    () => inActiveDivision(academics.classes).filter((c) => c.academicYear === year),
     [academics.classes, year],
   );
   const yearClassGroups = useMemo(
@@ -239,7 +243,12 @@ export default function StudentCasesPage() {
   useEffect(() => {
     if (!mounted) return;
     void loadDashboard();
-  }, [mounted, loadDashboard]);
+  }, [mounted, loadDashboard, academics.activeDivisionId]);
+  useOnDivisionChange(() => {
+    setRClass("");
+    setFClass("");
+    setFSection("");
+  });
 
   // ── Case records ──────────────────────────────────────────────────────
   const [rClass, setRClass] = useState("");
@@ -265,7 +274,8 @@ export default function StudentCasesPage() {
     } finally {
       setRLoading(false);
     }
-  }, [rClass, rFrom, rTo, year]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request reads the division itself
+  }, [rClass, rFrom, rTo, year, academics.activeDivisionId]);
 
   useEffect(() => {
     if (tab !== "reports" || !mounted) return;
@@ -518,6 +528,11 @@ export default function StudentCasesPage() {
         <div className="space-y-4">
           <div className="rounded-2xl border bg-card p-4 shadow-sm">
             <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {academics.divisions.length > 0 && (
+                <Field label={t("divisions.division")}>
+                  <DivisionSelect />
+                </Field>
+              )}
               <Field label={t("attendanceStudents.class")}>
                 <Select value={rClass} onChange={(e) => setRClass(e.target.value)}>
                   <option value="">{t("attendanceStudents.allClasses")}</option>
@@ -559,7 +574,7 @@ export default function StudentCasesPage() {
                       { label: "Academic Year", value: year },
                       {
                         label: "Class",
-                        value: rClass || t("attendanceStudents.allClasses"),
+                        value: rClass || activeDivisionName() || t("attendanceStudents.allClasses"),
                       },
                       { label: "From", value: rFrom || "Earliest" },
                       { label: "To", value: rTo || "Latest" },

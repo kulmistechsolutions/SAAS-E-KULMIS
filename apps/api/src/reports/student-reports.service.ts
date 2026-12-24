@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { classWhere } from "./class-where";
 import { parseDateFrom, parseDateTo } from "../common/date-range.util";
 import type { ReportData } from "./fee-reports.service";
 
@@ -11,6 +12,8 @@ export const NONE_RECORDED = "__none__";
 
 export interface StudentReportFilters {
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   gender?: string;
   status?: string;
@@ -77,7 +80,7 @@ export class StudentReportsService {
     if (filters.gender && !where.gender && (filters.gender === "MALE" || filters.gender === "FEMALE")) {
       where.gender = filters.gender as Prisma.StudentWhereInput["gender"];
     }
-    if (filters.className) where.class = { name: filters.className };
+    Object.assign(where, classWhere(filters));
     if (filters.section) where.section = { name: filters.section };
     if (filters.village === NONE_RECORDED) where.villageId = null;
     else if (filters.village) where.village = { name: filters.village };
@@ -359,14 +362,20 @@ export class StudentReportsService {
   ): Promise<ReportData> {
     const parents = await this.prisma.forTenant(schoolId, (tx) =>
       tx.parent.findMany({
-        where: filters.search
-          ? {
-              OR: [
-                { name: { contains: filters.search, mode: "insensitive" } },
-                { phone: { contains: filters.search, mode: "insensitive" } },
-              ],
-            }
-          : {},
+        where: {
+          ...(filters.search
+            ? {
+                OR: [
+                  { name: { contains: filters.search, mode: "insensitive" as const } },
+                  { phone: { contains: filters.search, mode: "insensitive" as const } },
+                ],
+              }
+            : {}),
+          // A parent belongs to a division through a child in it.
+          ...(filters.divisionId
+            ? { students: { some: { class: { divisionId: filters.divisionId } } } }
+            : {}),
+        },
         orderBy: { name: "asc" },
         select: {
           code: true,
@@ -405,7 +414,7 @@ export class StudentReportsService {
       tx.student.findMany({
         where: {
           status: "ACTIVE",
-          ...(filters.className ? { class: { name: filters.className } } : {}),
+          ...classWhere(filters),
         },
         orderBy: [{ class: { name: "asc" } }, { code: "asc" }],
         select: {

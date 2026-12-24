@@ -9,6 +9,8 @@ import {
   getAcademicsState,
   subjectsForClass,
 } from "@/lib/academics/store";
+import { activeDivisionId, classNameInActiveDivision } from "@/lib/academics/store";
+import { shownBy, subscribeShown } from "@/lib/academics/shown";
 import { getState as getStudentsState, refreshStudents } from "@/lib/students/store";
 import type { Student } from "@/lib/students/types";
 import { getTeachersState, teacherAssignments } from "@/lib/teachers/store";
@@ -292,8 +294,28 @@ export function getExaminationsState(): ExaminationsState {
   return ensure();
 }
 
+/** Marks stay whole: a sheet is opened by exam, and may be reached by link. */
+const narrowed = shownBy<ExaminationsState>((s, names) => {
+  const classOf = new Map(
+    getStudentsState().students.map((st) => [st.id, st.className]),
+  );
+  return {
+    ...s,
+    exams: s.exams.filter((e) => names.has(e.className)),
+    blockedStudents: s.blockedStudents.filter((b) =>
+      names.has(classOf.get(b.studentId) ?? ""),
+    ),
+  };
+});
+
+function getShownExaminationsState(): ExaminationsState {
+  return narrowed(ensure());
+}
+
+const subscribeToShown = subscribeShown(subscribe);
+
 export function useExaminationsState(): ExaminationsState {
-  return useSyncExternalStore(subscribe, getExaminationsState, () => EMPTY);
+  return useSyncExternalStore(subscribeToShown, getShownExaminationsState, () => EMPTY);
 }
 
 export function resetExaminations() {
@@ -395,8 +417,9 @@ function isExamEditable(exam: Exam): boolean {
 }
 
 export function dashboardSummary(): ExamDashboardSummary {
-  if (dashboardCache) return dashboardCache;
-  const s = ensure();
+  // The server counted the whole school; one division is counted here.
+  if (dashboardCache && !activeDivisionId()) return dashboardCache;
+  const s = getShownExaminationsState();
   const monitoring = monitoringRows();
   return {
     totalExams: s.exams.length,
@@ -412,8 +435,10 @@ export function dashboardSummary(): ExamDashboardSummary {
 }
 
 export function monitoringRows(): MonitoringRow[] {
-  if (monitoringCache.length > 0) return monitoringCache;
-  const s = ensure();
+  if (monitoringCache.length > 0) {
+    return monitoringCache.filter((r) => classNameInActiveDivision(r.className));
+  }
+  const s = getShownExaminationsState();
   const rows: MonitoringRow[] = [];
   for (const exam of s.exams) {
     if (exam.examType === "SCHOOL_IMPORT") continue;
@@ -1088,7 +1113,7 @@ export async function lookupPublicResults(
 }
 
 export function recentExams(limit = 6): Exam[] {
-  return [...ensure().exams].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  return [...getShownExaminationsState().exams].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
 }
 
 export async function deleteExam(

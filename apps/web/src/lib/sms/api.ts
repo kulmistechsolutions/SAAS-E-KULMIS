@@ -378,6 +378,8 @@ export async function apiPreviewAudience(body: {
   audience: SmsAudience;
   classId?: string | null;
   sectionId?: string | null;
+  /** Only this division's people; null is the whole school. */
+  divisionId?: string | null;
   groupId?: string | null;
 }) {
   return api<SmsAudienceRecipient[]>("/sms/preview-audience", {
@@ -392,6 +394,8 @@ export async function apiSendAudienceSms(body: {
   audience: SmsAudience;
   classId?: string | null;
   sectionId?: string | null;
+  /** Only this division's people; null is the whole school. */
+  divisionId?: string | null;
   groupId?: string | null;
   studentIds?: string[];
   parentIds?: string[];
@@ -409,10 +413,10 @@ export async function apiSendAudienceSms(body: {
   }>("/sms/send-audience", { method: "POST", body });
 }
 
-export async function apiFeeReminders(message?: string) {
+export async function apiFeeReminders(message?: string, divisionId?: string | null) {
   return api<{ sent: number; failed: number; creditsUsed: number }>(
     "/sms/fee-reminders",
-    { method: "POST", body: { message } },
+    { method: "POST", body: { message, divisionId } },
   );
 }
 

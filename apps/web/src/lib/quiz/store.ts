@@ -7,6 +7,7 @@ import {
   classByName,
   getAcademicsState,
 } from "@/lib/academics/store";
+import { shownBy, subscribeShown } from "@/lib/academics/shown";
 import { getState as getStudentsState } from "@/lib/students/store";
 import { getTeacher, getTeachersState, teacherAssignments } from "@/lib/teachers/store";
 import {
@@ -162,8 +163,19 @@ export function getQuizState(): QuizState {
   return ensure();
 }
 
+const narrowed = shownBy<QuizState>((s, names) => ({
+  ...s,
+  quizzes: s.quizzes.filter((q) => names.has(q.className)),
+}));
+
+function getShownQuizState(): QuizState {
+  return narrowed(ensure());
+}
+
+const subscribeToShown = subscribeShown(subscribe);
+
 export function useQuizState(): QuizState {
-  return useSyncExternalStore(subscribe, getQuizState, () => EMPTY);
+  return useSyncExternalStore(subscribeToShown, getShownQuizState, () => EMPTY);
 }
 
 export function resetQuiz() {
@@ -218,7 +230,7 @@ export function teacherCanAssign(
 }
 
 export function dashboardSummary(teacherId?: string): QuizDashboardSummary {
-  let quizzes = ensure().quizzes;
+  let quizzes = getShownQuizState().quizzes;
   if (teacherId) quizzes = quizzes.filter((q) => q.teacherId === teacherId);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -246,7 +258,7 @@ export function listQuizzes(opts?: {
   academicYear?: string;
 }): QuizRow[] {
   const q = opts?.search?.trim().toLowerCase() ?? "";
-  let quizzes = ensure().quizzes;
+  let quizzes = getShownQuizState().quizzes;
 
   if (opts?.teacherId) quizzes = quizzes.filter((x) => x.teacherId === opts.teacherId);
   if (opts?.status) quizzes = quizzes.filter((x) => x.status === opts.status);

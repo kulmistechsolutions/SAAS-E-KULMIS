@@ -279,6 +279,18 @@ export async function apiStudentLedger(
   return api<ApiStudentLedger>(`/fees/ledger/${studentId}`);
 }
 
+/** Fees taken in one month and today, for the school or one division of it. */
+export async function apiFeeIncome(
+  month?: string,
+  divisionId?: string,
+): Promise<{ month: string | null; feeIncome: number; feeCollectedToday: number }> {
+  const q = new URLSearchParams();
+  if (month) q.set("month", month);
+  if (divisionId) q.set("divisionId", divisionId);
+  const s = q.toString();
+  return api(`/finance/fee-income${s ? `?${s}` : ""}`);
+}
+
 /** `month` is "YYYY-MM"; omitted, the totals cover all time. */
 export async function apiFinanceDashboard(
   month?: string,
@@ -632,10 +644,12 @@ export interface SchoolPosition {
 export const apiSchoolPosition = (within?: {
   classId?: string;
   sectionId?: string;
+  divisionId?: string;
 }) => {
   const q = new URLSearchParams();
   if (within?.classId) q.set("classId", within.classId);
   if (within?.sectionId) q.set("sectionId", within.sectionId);
+  if (within?.divisionId) q.set("divisionId", within.divisionId);
   const s = q.toString();
   return api<SchoolPosition>(`/fees/position${s ? `?${s}` : ""}`);
 };

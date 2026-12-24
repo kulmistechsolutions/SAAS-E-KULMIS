@@ -101,6 +101,29 @@ export class ScopeService {
   }
 
   /**
+   * The classes of one division of the school, or null when none was asked
+   * for. An unknown division is `[]` — nothing — never the whole school.
+   */
+  async divisionClassIds(
+    schoolId: string,
+    divisionId: string | undefined | null,
+  ): Promise<string[] | null> {
+    if (!divisionId) return null;
+    const rows = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.class.findMany({ where: { divisionId }, select: { id: true } }),
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /** Both limits at once. Null is "no limit"; `[]` stays "nothing". */
+  bothScopes(a: string[] | null, b: string[] | null): string[] | null {
+    if (a === null) return b;
+    if (b === null) return a;
+    const allowed = new Set(b);
+    return a.filter((id) => allowed.has(id));
+  }
+
+  /**
    * A Prisma `where` fragment for a student query, given the scope.
    *
    * Written here rather than at each call site because the empty case is easy

@@ -386,6 +386,8 @@ export class AcademicStructureService {
             shiftId: null, // shifts belong to the year being copied into
             // Time rules are per school, not per year, so the link carries over.
             attendanceTimeRuleId: cls.attendanceTimeRuleId,
+            // Divisions are per school too.
+            divisionId: cls.divisionId,
             levelId: cls.levelId ? (levelIdMap.get(cls.levelId) ?? null) : null,
             stageId: cls.stageId ? (stageIdMap.get(cls.stageId) ?? null) : null,
           },

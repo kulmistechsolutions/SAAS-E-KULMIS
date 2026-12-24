@@ -99,6 +99,8 @@ export const sendAudienceSmsSchema = z.object({
   ]),
   classId: z.string().optional().nullable(),
   sectionId: z.string().optional().nullable(),
+  /** Keep any student audience to one division of the school. */
+  divisionId: z.string().optional().nullable(),
   /** For audience = CONTACT_GROUP — which saved custom group to message. */
   groupId: z.string().optional().nullable(),
   parentIds: z.array(z.string()).optional(),
@@ -152,6 +154,7 @@ export const previewAudienceSchema = z.object({
   ]),
   classId: z.string().optional().nullable(),
   sectionId: z.string().optional().nullable(),
+  divisionId: z.string().optional().nullable(),
   groupId: z.string().optional().nullable(),
 });
 

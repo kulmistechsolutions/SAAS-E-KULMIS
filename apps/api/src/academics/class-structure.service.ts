@@ -10,6 +10,7 @@ import {
   normalizeAcademicName,
 } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { divisionForClassName } from "../divisions/division-of-class";
 import type { Prisma } from "@prisma/client";
 
 export interface ClassStructureRepairResult {
@@ -423,6 +424,7 @@ export class ClassStructureService {
           orderIndex,
           hasSections: false,
           status: "ACTIVE",
+          divisionId: await divisionForClassName(tx, defaultName),
         },
       });
       existing.push(row);

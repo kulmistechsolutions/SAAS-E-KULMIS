@@ -1,5 +1,6 @@
 "use client";
 
+import { withDivision } from "@/lib/academics/store";
 import { api } from "@/lib/api";
 import type {
   StudentCaseDashboard,
@@ -33,12 +34,13 @@ export async function apiListStudentCases(opts: {
   if (opts.sectionId) params.set("sectionId", opts.sectionId);
   if (opts.dateFrom) params.set("dateFrom", opts.dateFrom);
   if (opts.dateTo) params.set("dateTo", opts.dateTo);
-  const qs = params.toString();
+  const qs = withDivision(params).toString();
   return api<StudentCaseRecord[]>(`/student-cases${qs ? `?${qs}` : ""}`);
 }
 
 export async function apiStudentCasesDashboard(): Promise<StudentCaseDashboard> {
-  return api<StudentCaseDashboard>("/student-cases/dashboard");
+  const qs = withDivision(new URLSearchParams()).toString();
+  return api<StudentCaseDashboard>(`/student-cases/dashboard${qs ? `?${qs}` : ""}`);
 }
 
 export async function apiStudentCasesForStudent(

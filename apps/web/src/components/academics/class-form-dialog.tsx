@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
 import {
   activeAcademicYear,
+  activeDivisionId,
   createClass,
   getAcademicsState,
   updateClass,
@@ -27,12 +28,13 @@ interface Props {
 export function ClassFormDialog({ open, onClose, cls }: Props) {
   const t = useT();
   const isEdit = !!cls;
-  const years = getAcademicsState().academicYears;
+  const { academicYears: years, divisions } = getAcademicsState();
   const [name, setName] = useState("");
   const [academicYear, setAcademicYear] = useState<string>(activeAcademicYear());
   const [hasSections, setHasSections] = useState(true);
   const [status, setStatus] = useState<EntityStatus>("ACTIVE");
   const [notes, setNotes] = useState("");
+  const [divisionId, setDivisionId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,12 +46,14 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
       setHasSections(cls.hasSections);
       setStatus(cls.status);
       setNotes(cls.notes ?? "");
+      setDivisionId(cls.divisionId ?? "");
     } else {
       setName("");
       setAcademicYear(activeAcademicYear());
       setHasSections(true);
       setStatus("ACTIVE");
       setNotes("");
+      setDivisionId(activeDivisionId() ?? "");
     }
   }, [open, cls]);
 
@@ -62,6 +66,7 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
       hasSections,
       status,
       notes: notes || null,
+      ...(divisions.length > 0 ? { divisionId: divisionId || null } : {}),
     };
     const res =
       isEdit && cls ? await updateClass(cls.id, input) : await createClass(input);
@@ -136,6 +141,20 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
             <option value="INACTIVE">{t("academicsClassFormDialog.inactive")}</option>
           </Select>
         </div>
+        {divisions.length > 0 && (
+          <div className="sm:col-span-2">
+            <Label>{t("divisions.division")}</Label>
+            <Select value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
+              <option value="">{t("divisions.none")}</option>
+              {divisions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+            <p className="mt-1 text-xs text-muted-foreground">{t("divisions.classHint")}</p>
+          </div>
+        )}
         <div className="sm:col-span-2">
           <Label>{t("academicsClassFormDialog.notes")}</Label>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />

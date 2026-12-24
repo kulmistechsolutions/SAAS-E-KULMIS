@@ -1,8 +1,10 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import {
   BarChart3,
@@ -99,16 +101,25 @@ export default function ExamReportsPage() {
     });
   }, []);
 
+  const division = useActiveDivision();
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const mine = ++latestLoad.current;
     setLoading(true);
     void apiExamReportsOverview(yearId || undefined)
-      .then(setData)
+      .then((next) => {
+        if (mine === latestLoad.current) setData(next);
+      })
       .catch(() => {
+        if (mine !== latestLoad.current) return;
         setData(null);
         toast("Could not load report data", "error");
       })
-      .finally(() => setLoading(false));
-  }, [yearId]);
+      .finally(() => {
+        if (mine === latestLoad.current) setLoading(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request reads the division itself
+  }, [yearId, division]);
 
   useEffect(() => {
     load();
@@ -128,6 +139,8 @@ export default function ExamReportsPage() {
             {t("examinationsReports.viewSearchFilterPrintAndExport")}
           </p>
         </div>
+        <div className="flex flex-wrap gap-3">
+        <DivisionField selectClassName="h-9 w-auto min-w-[11rem]" />
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("examinationsReports.academicYear")}
@@ -144,6 +157,7 @@ export default function ExamReportsPage() {
               </option>
             ))}
           </Select>
+        </div>
         </div>
       </div>
 

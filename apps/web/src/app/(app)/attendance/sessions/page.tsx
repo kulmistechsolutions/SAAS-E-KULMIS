@@ -1,5 +1,7 @@
 "use client";
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -7,7 +9,7 @@ import { useT } from "@/lib/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { activeAcademicYear, refreshAcademics, useAcademicsState } from "@/lib/academics/store";
+import { activeAcademicYear, refreshAcademics, useAcademicsState, inActiveDivision } from "@/lib/academics/store";
 import { apiAttendanceSessions, type ApiAttendanceSessions } from "@/lib/attendance/api";
 import { todayISO } from "@/lib/attendance/format";
 import { toast } from "@/lib/toast";
@@ -44,8 +46,13 @@ export default function AttendanceSessionsPage() {
 
   const classes = useMemo(() => {
     const year = activeAcademicYear();
-    return academics.classes.filter((c) => !year || c.academicYear === year);
+    return inActiveDivision(academics.classes).filter((c) => !year || c.academicYear === year);
   }, [academics.classes]);
+  useOnDivisionChange(() => {
+    setClassId("");
+    setSectionId("");
+    setData(null);
+  });
   const sections = useMemo(
     () => academics.sections.filter((s) => s.classId === classId),
     [academics.sections, classId],
@@ -98,6 +105,7 @@ export default function AttendanceSessionsPage() {
             className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
           />
         </div>
+        <DivisionField />
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("attendanceStudents.class")}

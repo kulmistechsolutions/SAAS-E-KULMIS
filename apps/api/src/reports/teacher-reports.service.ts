@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { formatMoney } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { classWhere } from "./class-where";
 import type { ReportData } from "./fee-reports.service";
 
 const TEACHER_STATUS_VALUES = new Set(["ACTIVE", "INACTIVE"]);
@@ -10,6 +11,8 @@ export interface TeacherReportFilters {
   shift?: string;
   status?: string;
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   subject?: string;
   search?: string;
@@ -54,6 +57,11 @@ export class TeacherReportsService {
     }
     if (filters.status && TEACHER_STATUS_VALUES.has(filters.status)) {
       where.status = filters.status as Prisma.TeacherWhereInput["status"];
+    }
+    // Who teaches in the division, not who is filed under it: one teacher may
+    // work in two.
+    if (filters.divisionId) {
+      where.assignments = { some: { class: { divisionId: filters.divisionId } } };
     }
     if (filters.search) {
       where.OR = [
@@ -167,7 +175,7 @@ export class TeacherReportsService {
     const rows = await this.prisma.forTenant(schoolId, (tx) =>
       tx.teacherAssignment.findMany({
         where: {
-          ...(filters.className ? { class: { name: filters.className } } : {}),
+          ...classWhere(filters),
           ...(filters.section ? { section: { name: filters.section } } : {}),
           ...(filters.subject ? { subject: { name: filters.subject } } : {}),
         },

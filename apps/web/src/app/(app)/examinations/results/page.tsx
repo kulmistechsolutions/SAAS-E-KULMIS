@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
@@ -13,13 +15,17 @@ import {
   activeAcademicYear,
   ensureAcademicsLoaded,
   getAcademicsState,
+  classNameInActiveDivision,
 } from "@/lib/academics/store";
 
 export default function ExamResultsPage() {
   const t = useT();
   const [mounted, setMounted] = useState(false);
   const [yearName, setYearName] = useState("");
-  const [rows, setRows] = useState<ApiResultsClassOverview[]>([]);
+  const [allRows, setRows] = useState<ApiResultsClassOverview[]>([]);
+  const division = useActiveDivision();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+  const rows = useMemo(() => allRows.filter((r) => classNameInActiveDivision(r.className)), [allRows, division]);
   const [loading, setLoading] = useState(true);
 
   const yearId = useMemo(() => {
@@ -52,11 +58,14 @@ export default function ExamResultsPage() {
         </p>
       </div>
 
-      <div className="max-w-xs rounded-xl border bg-card p-4">
+      <div className="max-w-xs space-y-3 rounded-xl border bg-card p-4">
+        <DivisionField />
+        <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
           {t("examinationsResults.academicYear")}
         </label>
         <AcademicYearSelect value={yearName} onChange={setYearName} />
+        </div>
       </div>
 
       {loading ? (

@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import { AlertTriangle, FileDown, Loader2, LockOpen, Plus, Trash2 } from "lucide-react";
@@ -40,6 +42,8 @@ export default function ExaminationsManagePage() {
     const scoped = yearFilter ? exams.filter((e) => e.academicYear === yearFilter) : exams;
     return [...new Set(scoped.map((e) => e.className))].sort();
   }, [exams, yearFilter]);
+
+  useOnDivisionChange(() => setClassFilter(""));
 
   const filtered = useMemo(
     () =>
@@ -141,6 +145,7 @@ export default function ExaminationsManagePage() {
             <option key={y} value={y}>{y}</option>
           ))}
         </Select>
+        <DivisionSelect className="w-auto min-w-[10rem]" />
         <Select className="w-auto min-w-[10rem]" value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
           <option value="">{t("examinationsManage.allClasses")}</option>
           {classes.map((c) => (

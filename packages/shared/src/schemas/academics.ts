@@ -41,6 +41,9 @@ export const createClassSchema = z.object({
   /// runs a custom structure; a stage is optional even then.
   levelId: z.string().min(1).nullable().optional(),
   stageId: z.string().min(1).nullable().optional(),
+  /// The part of the school it belongs to; left out, a class takes the one
+  /// its name already has in another year.
+  divisionId: z.string().min(1).nullable().optional(),
 });
 export type CreateClassInput = z.infer<typeof createClassSchema>;
 
@@ -53,6 +56,7 @@ export const updateClassSchema = z
     status: entityStatusSchema.optional(),
     levelId: z.string().min(1).nullable().optional(),
     stageId: z.string().min(1).nullable().optional(),
+    divisionId: z.string().min(1).nullable().optional(),
   })
   .refine((o) => Object.keys(o).length > 0, { message: "Nothing to update" });
 export type UpdateClassInput = z.infer<typeof updateClassSchema>;

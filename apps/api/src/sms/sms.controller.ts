@@ -325,8 +325,13 @@ export class SmsController {
   @Post("fee-reminders")
   feeReminders(
     @CurrentUser() me: AuthUser,
-    @Body() body: { message?: string } = {},
+    @Body() body: { message?: string; divisionId?: string | null } = {},
   ) {
-    return this.sms.runFeeReminders(me.schoolId, me.userId, body.message);
+    return this.sms.runFeeReminders(
+      me.schoolId,
+      me.userId,
+      body.message,
+      typeof body.divisionId === "string" ? body.divisionId : null,
+    );
   }
 }

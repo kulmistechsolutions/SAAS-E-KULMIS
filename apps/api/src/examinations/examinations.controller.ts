@@ -27,6 +27,7 @@ import {
   UserRole,
 } from "@ekulmis/shared";
 import { ExaminationsService } from "./examinations.service";
+import { ScopeService } from "../scope/scope.service";
 import { Roles } from "../auth/roles.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/auth.types";
@@ -44,7 +45,10 @@ const addExamSubjectsSchema = z.object({
 
 @Controller("examinations")
 export class ExaminationsController {
-  constructor(private readonly exams: ExaminationsService) {}
+  constructor(
+    private readonly exams: ExaminationsService,
+    private readonly scope: ScopeService,
+  ) {}
 
   @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER)
   @RequirePermission("examinations.view")
@@ -57,11 +61,16 @@ export class ExaminationsController {
   @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER, UserRole.ACADEMIC_MANAGER)
   @RequirePermission("examinations.view")
   @Get("reports/overview")
-  reportsOverview(
+  async reportsOverview(
     @CurrentUser() me: AuthUser,
     @Query("academicYearId") academicYearId?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
-    return this.exams.reportsOverview(me.schoolId, academicYearId);
+    return this.exams.reportsOverview(
+      me.schoolId,
+      academicYearId,
+      await this.scope.divisionClassIds(me.schoolId, divisionId),
+    );
   }
 
   @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER, UserRole.TEACHER)

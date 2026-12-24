@@ -34,6 +34,7 @@ import {
   parentDashboard,
   resetParentPassword,
   useStudentsState,
+  getState as getStudentsState,
 } from "@/lib/students/store";
 import {
   genderLabel,
@@ -93,7 +94,9 @@ export default function ParentProfilePage({
   const { id } = use(params);
   const mounted = useHydrated();
 
-  const state = useStudentsState();
+  useStudentsState();
+  // Whole: one family may have children in several divisions.
+  const state = getStudentsState();
   const parent = useMemo(() => getParentWithChildren(id), [state, id]);
 
   // The family's real ledgers, loaded once for the whole page: the headline

@@ -46,7 +46,7 @@ export function UserScopeCard({
   const [saving, setSaving] = useState(false);
 
   const classes = useMemo(
-    () => classesForYear(academicYear),
+    () => classesForYear(academicYear, { allDivisions: true }),
     [academicYear],
   );
 

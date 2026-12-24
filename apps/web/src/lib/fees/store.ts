@@ -6,13 +6,15 @@ import {
   getAcademicsState,
   activeAcademicYear as getActiveAcademicYear,
 } from "@/lib/academics/store";
+import { activeDivisionId, classNameInActiveDivision } from "@/lib/academics/store";
+import { shownBy, subscribeShown } from "@/lib/academics/shown";
 import { getState as getStudentsState, withParents } from "@/lib/students/store";
 import type { Student } from "@/lib/students/types";
 import { studentClassLabel } from "@/lib/students/types";
 import {
   apiChargeMonth,
   apiFeeSettings,
-  apiFinanceDashboard,
+  apiFeeIncome,
   apiListActivatedMonths,
   apiListCharges,
   apiListPayments,
@@ -65,6 +67,8 @@ let loaded = false;
  * engine computes them once, on the server, from the whole ledger.
  */
 let positionCache: import("./api").SchoolPosition | null = null;
+/** The division those figures are for; null is the whole school. */
+let positionDivision: string | null = null;
 /** Per student, keyed by id — what the collection lists read. */
 let studentPositions = new Map<string, import("./api").StudentPosition>();
 
@@ -72,12 +76,17 @@ export async function refreshSchoolPosition(within?: {
   classId?: string;
   sectionId?: string;
 }): Promise<void> {
+  const divisionId = activeDivisionId();
   try {
     const [school, all] = await Promise.all([
-      apiSchoolPosition(within),
+      apiSchoolPosition({ ...within, divisionId: divisionId ?? undefined }),
       apiAllPositions().catch(() => [] as import("./api").StudentPosition[]),
     ]);
-    positionCache = school;
+    // Answered for a division since left: whoever changed it asked again.
+    if (divisionId === activeDivisionId()) {
+      positionCache = school;
+      positionDivision = divisionId;
+    }
     if (all.length > 0) studentPositions = new Map(all.map((p) => [p.studentId, p]));
     // A fresh snapshot, not just a notification. Subscribers read the store
     // through useSyncExternalStore, which compares snapshots by reference and
@@ -238,8 +247,38 @@ export function getFeesState(): FeesState {
   return ensure();
 }
 
+/**
+ * Money belongs to the division of the class a student is billed in. An extra
+ * class puts them on that division's lists, but their fee is still one fee.
+ */
+const narrowed = shownBy<FeesState>((s, names) => {
+  const ids = new Set(
+    getStudentsState()
+      .students.filter((st) => names.has(st.className))
+      .map((st) => st.id),
+  );
+  return {
+    ...s,
+    charges: s.charges.filter((c) => ids.has(c.studentId)),
+    payments: s.payments.filter((p) => ids.has(p.studentId)),
+  };
+});
+/** Rebuilt when students arrive after the fees did. */
+let narrowedWith: unknown = null;
+
+function getShownFeesState(): FeesState {
+  const students = getStudentsState().students;
+  if (narrowedWith !== students) {
+    narrowedWith = students;
+    if (state && activeDivisionId()) state = { ...state };
+  }
+  return narrowed(ensure());
+}
+
+const subscribeToShown = subscribeShown(subscribe);
+
 export function useFeesState(): FeesState {
-  return useSyncExternalStore(subscribe, getFeesState, () => EMPTY);
+  return useSyncExternalStore(subscribeToShown, getShownFeesState, () => EMPTY);
 }
 
 export function resetFees() {
@@ -261,6 +300,11 @@ function logAudit(action: string, user: string, detail?: string) {
       ...s.audit,
     ].slice(0, 200),
   });
+}
+
+/** The students whose fees are on show; activeStudents() is the whole school. */
+function shownActiveStudents(year: string): Student[] {
+  return activeStudents(year).filter((s) => classNameInActiveDivision(s.className));
 }
 
 function activeStudents(year: string): Student[] {
@@ -712,13 +756,13 @@ export function dashboardSummary(
   filterMonth?: string,
   academicYear?: string,
 ): FeeDashboardSummary {
-  const s = ensure();
+  const s = getShownFeesState();
 
   // The engine's answer, whenever we have one and the caller is asking about
   // the month the school is actually collecting. Everything below is the old
   // browser-side arithmetic, kept only for a month the user has scrolled back
   // to and for the moment before the first fetch lands.
-  const pos = positionCache;
+  const pos = positionDivision === activeDivisionId() ? positionCache : null;
   if (pos && (!filterMonth || filterMonth === pos.liveMonth.monthKey)) {
     return {
       totalOutstanding: pos.outstanding,
@@ -744,7 +788,7 @@ export function dashboardSummary(
 
   const month = filterMonth ?? s.activeMonthKey;
   const year = academicYear ?? s.academicYear;
-  const students = activeStudents(year);
+  const students = shownActiveStudents(year);
   const today = new Date().toISOString().slice(0, 10);
 
   const monthCharges = s.charges.filter(
@@ -770,7 +814,9 @@ export function dashboardSummary(
   // real $1,239. The student counts below still come from charges, which are
   // loaded in full.
   const serverFinance =
-    financeDashCache && financeDashCache.month === month.slice(0, 7)
+    financeDashCache &&
+    financeDashCache.month === month.slice(0, 7) &&
+    financeDashDivision === activeDivisionId()
       ? financeDashCache
       : null;
 
@@ -851,12 +897,16 @@ export function dashboardSummary(
  * these instead of summing its own cached payments, which is only ever the
  * newest page of them.
  */
-let financeDashCache: Awaited<ReturnType<typeof apiFinanceDashboard>> | null = null;
+let financeDashCache: Awaited<ReturnType<typeof apiFeeIncome>> | null = null;
+let financeDashDivision: string | null = null;
 
 export async function refreshFinanceDashboard(month?: string): Promise<void> {
   const key = month?.slice(0, 7);
+  const divisionId = activeDivisionId();
   try {
-    financeDashCache = await apiFinanceDashboard(key);
+    const income = await apiFeeIncome(key, divisionId ?? undefined);
+    financeDashCache = income;
+    financeDashDivision = divisionId;
   } catch {
     // Drop it rather than show another month's totals as though they were
     // this one's; dashboardSummary falls back to what it has cached.
@@ -868,7 +918,7 @@ export async function refreshFinanceDashboard(month?: string): Promise<void> {
 export function paymentSummary(filterMonth?: string): PaymentSummarySlice[] {
   const s = ensure();
   const month = filterMonth ?? s.activeMonthKey;
-  const students = activeStudents(s.academicYear);
+  const students = shownActiveStudents(s.academicYear);
 
   let paidCount = 0;
   let unpaidCount = 0;
@@ -916,7 +966,7 @@ export function paymentSummary(filterMonth?: string): PaymentSummarySlice[] {
 }
 
 export function recentPayments(limit = 5): RecentPaymentRow[] {
-  const s = ensure();
+  const s = getShownFeesState();
   const students = getStudentsState().students;
   return s.payments.slice(0, limit).map((p) => {
     const st = students.find((x) => x.id === p.studentId);
@@ -972,7 +1022,10 @@ export function listStudentFees(opts: {
   const year =
     opts.academicYear || s.academicYear || activeAcademicYear();
   let students = withParents(getStudentsState()).filter(
-    (x) => x.status === "ACTIVE" && x.academicYear === year,
+    (x) =>
+      x.status === "ACTIVE" &&
+      x.academicYear === year &&
+      classNameInActiveDivision(x.className),
   );
 
   if (opts.className) students = students.filter((x) => x.className === opts.className);
@@ -1095,7 +1148,10 @@ export function listFamilies(opts: {
   const month = opts.monthKey ?? s.activeMonthKey;
   const year = opts.academicYear || s.academicYear || activeAcademicYear();
   const students = withParents(getStudentsState()).filter(
-    (x) => x.status === "ACTIVE" && x.academicYear === year,
+    (x) =>
+      x.status === "ACTIVE" &&
+      x.academicYear === year &&
+      classNameInActiveDivision(x.className),
   );
 
   const q = opts.search?.trim().toLowerCase();

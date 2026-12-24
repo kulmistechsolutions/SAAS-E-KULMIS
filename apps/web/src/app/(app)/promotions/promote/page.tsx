@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -80,7 +82,13 @@ export default function PromotePage() {
     (yearsWithStudents.includes(activeAcademicYear())
       ? activeAcademicYear()
       : (yearsWithStudents[0] ?? activeAcademicYear()));
-  const classes = useMemo(() => orderedClassNames(year), [year, mounted]);
+  const classes = useMemo(() => orderedClassNames(year), [year, mounted, studentsState]);
+  useOnDivisionChange(() => {
+    setFromClass("");
+    setFromSection("");
+    setStudentId("");
+    setStep((s) => (s > 2 ? 2 : s));
+  });
 
   const [fromClass, setFromClass] = useState("");
   const [fromSection, setFromSection] = useState("");
@@ -278,7 +286,8 @@ export default function PromotePage() {
       )}
 
       {step === 2 && (
-        <div className="rounded-2xl border bg-card p-5 shadow-sm">
+        <div className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
+          <DivisionSelect className="max-w-xs" />
           {type === "SCHOOL_WIDE" ? (
             <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 text-sm">
               <School className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />

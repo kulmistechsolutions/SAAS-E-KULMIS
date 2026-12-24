@@ -1,5 +1,6 @@
 "use client";
 
+import { withDivision } from "@/lib/academics/store";
 import { api, getAccessToken } from "@/lib/api";
 import type { ExamStatus, ExamType } from "./types";
 
@@ -538,7 +539,9 @@ export interface ApiExamReportsOverview {
 
 export const apiExamReportsOverview = (academicYearId?: string) =>
   api<ApiExamReportsOverview>(
-    `/examinations/reports/overview${academicYearId ? `?academicYearId=${encodeURIComponent(academicYearId)}` : ""}`,
+    `/examinations/reports/overview?${withDivision(
+      new URLSearchParams(academicYearId ? { academicYearId } : {}),
+    )}`,
   );
 
 export const apiResultsClasses = (academicYearId?: string) =>

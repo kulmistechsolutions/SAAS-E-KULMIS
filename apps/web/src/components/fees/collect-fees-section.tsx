@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -24,6 +26,7 @@ import {
   groupClassNames,
   sectionNamesForClass,
   useAcademicsState,
+  activeDivisionName,
 } from "@/lib/academics/store";
 import { FeeStatusBadge, FreeStudentBadge } from "./fee-status-badge";
 import { ParentContactActions } from "./parent-contact-actions";
@@ -152,6 +155,13 @@ export function CollectFeesSection({
     setPage(1);
   }
 
+  useOnDivisionChange(() => {
+    setKlass("");
+    setSection("");
+    setApplied((a) => ({ ...a, klass: "", section: "" }));
+    setPage(1);
+  });
+
   function onClassChange(next: string) {
     setKlass(next);
     setSection("");
@@ -161,7 +171,7 @@ export function CollectFeesSection({
     printClassCollectionList(rows, {
       academicYear,
       monthLabel: monthLabel(monthKey),
-      className: applied.klass || t("feesCollectFeesSection.allClasses"),
+      className: applied.klass || activeDivisionName() || t("feesCollectFeesSection.allClasses"),
       section: applied.section,
       status: applied.status ? feeStatusLabel(applied.status) : t("feesCollectFeesSection.allStatuses"),
     });
@@ -194,6 +204,7 @@ export function CollectFeesSection({
       </div>
 
       <div className="flex flex-wrap items-end gap-3 border-b bg-secondary/20 px-5 py-4">
+        <DivisionField className="min-w-[140px] flex-1" />
         <div className="min-w-[140px] flex-1">
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("feesCollectFeesSection.class")}

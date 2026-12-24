@@ -1,5 +1,7 @@
 "use client";
 
+import { useOnDivisionChange } from "@/lib/academics/use-division";
+import { DivisionField } from "@/components/academics/division-select";
 import {
   useCallback,
   useEffect,
@@ -197,6 +199,10 @@ export default function IdCardsPage() {
   );
 
   const allStudents = studentsState.students;
+  useOnDivisionChange(() => {
+    setKlass("");
+    setSection("");
+  });
 
   const classFiltered = useMemo(() => {
     return allStudents.filter(
@@ -695,6 +701,7 @@ export default function IdCardsPage() {
 
             {mode === "CLASS" ? (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <DivisionField className="sm:col-span-2" labelClassName="text-sm font-medium" />
                 <div>
                   <Label>{t("idCards.class")}</Label>
                   <Select value={klass} onChange={(e) => { setKlass(e.target.value); setSection(""); }}>

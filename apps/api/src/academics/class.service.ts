@@ -3,10 +3,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { CreateClassInput, UpdateClassInput } from "@ekulmis/shared";
+import type { Prisma } from "@prisma/client";
 import { normalizeAcademicName } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClassStructureService } from "./class-structure.service";
 import { onRecordNotFound, onUniqueViolation } from "./prisma-errors";
+import { divisionForClassName } from "../divisions/division-of-class";
 
 @Injectable()
 export class ClassService {
@@ -30,8 +32,9 @@ export class ClassService {
     await this.structure.assertCanCreateClass(schoolId, dto.academicYearId, name);
 
     return this.prisma
-      .forTenant(schoolId, (tx) =>
-        tx.class.create({
+      .forTenant(schoolId, async (tx) => {
+        const divisionId = await this.divisionFor(tx, name, dto.divisionId);
+        return tx.class.create({
           data: {
             schoolId,
             academicYearId: dto.academicYearId,
@@ -44,9 +47,10 @@ export class ClassService {
             // running its own structure.
             levelId: dto.levelId ?? null,
             stageId: dto.stageId ?? null,
+            divisionId,
           },
-        }),
-      )
+        });
+      })
       .catch(
         onUniqueViolation("A class with this name already exists in this year"),
       );
@@ -94,8 +98,11 @@ export class ClassService {
     }
 
     return this.prisma
-      .forTenant(schoolId, (tx) =>
-        tx.class.update({
+      .forTenant(schoolId, async (tx) => {
+        if (dto.divisionId !== undefined) {
+          await this.divisionFor(tx, name ?? existing.name, dto.divisionId);
+        }
+        return tx.class.update({
           where: { id },
           data: {
             name,
@@ -107,12 +114,35 @@ export class ClassService {
             // class, which is how a school ungroups one.
             levelId: dto.levelId,
             stageId: dto.stageId,
+            divisionId: dto.divisionId,
           },
-        }),
-      )
+        });
+      })
       .catch(
         onUniqueViolation("A class with this name already exists in this year"),
       );
+  }
+
+  /**
+   * The division a class of this name is in. A chosen one is checked and given
+   * to the same name in every other year, so one grade never sits in two parts
+   * of the school; unchosen, the class follows its name.
+   */
+  private async divisionFor(
+    tx: Prisma.TransactionClient,
+    name: string,
+    chosen: string | null | undefined,
+  ): Promise<string | null> {
+    if (chosen === undefined) return divisionForClassName(tx, name);
+    if (chosen !== null) {
+      const known = await tx.schoolDivision.findFirst({
+        where: { id: chosen },
+        select: { id: true },
+      });
+      if (!known) throw new NotFoundException("Division not found");
+    }
+    await tx.class.updateMany({ where: { name }, data: { divisionId: chosen } });
+    return chosen;
   }
 
   async remove(schoolId: string, id: string) {

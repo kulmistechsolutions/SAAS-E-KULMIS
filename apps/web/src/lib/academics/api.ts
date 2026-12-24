@@ -19,6 +19,7 @@ export interface ApiClass {
   hasSections: boolean;
   notes: string | null;
   status: EntityStatus;
+  divisionId?: string | null;
   createdAt: string;
 }
 export interface ApiSection {
@@ -81,6 +82,7 @@ export const apiCreateClass = (body: {
   hasSections?: boolean;
   notes?: string | null;
   status?: EntityStatus;
+  divisionId?: string | null;
 }) => api<ApiClass>("/classes", { method: "POST", body });
 
 export const apiUpdateClass = (
@@ -90,6 +92,7 @@ export const apiUpdateClass = (
     hasSections?: boolean;
     notes?: string | null;
     status?: EntityStatus;
+    divisionId?: string | null;
   },
 ) => api<ApiClass>(`/classes/${id}`, { method: "PATCH", body });
 

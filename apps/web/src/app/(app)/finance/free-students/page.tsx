@@ -1,5 +1,7 @@
 "use client";
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n/provider";
@@ -15,6 +17,8 @@ import {
   activeAcademicYear,
   groupClassesByStructure,
   useAcademicsState,
+  activeDivisionName,
+  inActiveDivision,
 } from "@/lib/academics/store";
 import type { StudentWithParent } from "@/lib/students/types";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -41,7 +45,7 @@ export default function FreeStudentsPage() {
   const [search, setSearch] = useState("");
 
   const yearClasses = useMemo(
-    () => academics.classes.filter((c) => c.academicYear === year),
+    () => inActiveDivision(academics.classes).filter((c) => c.academicYear === year),
     [academics.classes, year],
   );
   const yearClassGroups = useMemo(
@@ -54,6 +58,8 @@ export default function FreeStudentsPage() {
       ),
     [yearClasses, year, academics.structureTrees, t],
   );
+
+  useOnDivisionChange(() => setKlass(""));
 
   const freeStudents = useMemo(() => {
     return withParents(studentsState).filter(
@@ -107,7 +113,7 @@ export default function FreeStudentsPage() {
             onClick={() =>
               printStudentsList(freeStudents, {
                 academicYear: year,
-                className: klass || t("attendanceStudents.allClasses"),
+                className: klass || activeDivisionName() || t("attendanceStudents.allClasses"),
                 section: "",
               })
             }
@@ -155,6 +161,7 @@ export default function FreeStudentsPage() {
             ))}
           </Select>
         </div>
+        <DivisionField className="min-w-[160px]" />
         <div className="min-w-[160px]">
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("attendanceStudents.class")}

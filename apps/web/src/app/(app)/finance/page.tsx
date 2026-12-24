@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -32,7 +34,7 @@ import {
   refreshSchoolPosition,
   useFeesState,
 } from "@/lib/fees/store";
-import { classesForYear, sectionsForClass } from "@/lib/academics/store";
+import { classesForYear, sectionsForClass, activeDivisionName, useAcademicsState } from "@/lib/academics/store";
 import type { FeePayment, StudentFeeRow } from "@/lib/fees/types";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
 import { useStudentsState } from "@/lib/students/store";
@@ -50,6 +52,7 @@ export default function FeeManagementPage() {
   // Outstanding This Month $6,780. Visiting Students first happened to warm
   // the cache, which is why it looked intermittent.
   const studentsState = useStudentsState();
+  const academics = useAcademicsState();
   const [filterMonth, setFilterMonth] = useState("");
   const [filterYear, setFilterYear] = useState("");
   // Narrowing to a class is the server's job, not this page's. Filtering the
@@ -78,7 +81,7 @@ export default function FeeManagementPage() {
   useEffect(() => {
     if (!mounted || !month) return;
     void refreshFinanceDashboard(month);
-  }, [mounted, month]);
+  }, [mounted, month, academics.activeDivisionId]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -86,11 +89,15 @@ export default function FeeManagementPage() {
       classId: filterClass || undefined,
       sectionId: filterSection || undefined,
     });
-  }, [mounted, filterClass, filterSection]);
+  }, [mounted, filterClass, filterSection, academics.activeDivisionId]);
+  useOnDivisionChange(() => {
+    setFilterClass("");
+    setFilterSection("");
+  });
 
   const classes = useMemo(
     () => (mounted ? classesForYear(year) : []),
-    [mounted, year],
+    [mounted, year, academics.classes],
   );
   const sections = useMemo(
     () => (filterClass ? sectionsForClass(filterClass) : []),
@@ -115,7 +122,7 @@ export default function FeeManagementPage() {
   const filterNote = useMemo(() => {
     const cls = classes.find((c) => c.id === filterClass)?.name;
     const sec = sections.find((x) => x.id === filterSection)?.name;
-    if (!cls) return t("finance.allClasses");
+    if (!cls) return activeDivisionName() ?? t("finance.allClasses");
     return sec ? `${cls} - ${sec}` : cls;
   }, [classes, sections, filterClass, filterSection, t]);
 
@@ -175,6 +182,7 @@ export default function FeeManagementPage() {
               ))}
             </Select>
           </div>
+          <DivisionSelect className="h-10" />
           <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-1">
             <Layers className="h-4 w-4 text-muted-foreground" />
             <Select

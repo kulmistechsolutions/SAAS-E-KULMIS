@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import { Search, ShieldBan, ShieldCheck } from "lucide-react";
@@ -13,12 +15,13 @@ import {
   unblockStudent,
   useExaminationsState,
 } from "@/lib/examinations/store";
-import { getState as getStudentsState } from "@/lib/students/store";
+import { getShownState as getShownStudents } from "@/lib/students/store";
 import {
   activeAcademicYear,
   classNamesForYear,
   groupClassNames,
   useAcademicsState,
+  activeDivisionId,
 } from "@/lib/academics/store";
 import { shortDate } from "@/lib/examinations/format";
 import { toast } from "@/lib/toast";
@@ -28,13 +31,18 @@ export default function BlockedStudentsPage() {
   const t = useT();
   const { blockedStudents, exams } = useExaminationsState();
   const academics = useAcademicsState();
-  const students = getStudentsState().students;
+  const students = getShownStudents().students;
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [examId, setExamId] = useState("");
   const [reason, setReason] = useState("Outstanding Fees");
+
+  useOnDivisionChange(() => {
+    setClassFilter("");
+    setStudentId("");
+  });
 
   const year = activeAcademicYear();
   const classOptions = useMemo(() => classNamesForYear(year), [year, academics.classes]);
@@ -61,6 +69,7 @@ export default function BlockedStudentsPage() {
 
   const filtered = blockedStudents.filter((b) => {
     const st = students.find((s) => s.id === b.studentId);
+    if (!st && activeDivisionId()) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -127,6 +136,7 @@ export default function BlockedStudentsPage() {
             {t("examinationsBlocked.blockStudent")}
           </h2>
           <div className="mt-4 space-y-4">
+            <DivisionField selectClassName="mt-1.5" labelClassName="text-sm font-medium" />
             <div>
               <Label>{t("examinationsBlocked.class")}</Label>
               <Select

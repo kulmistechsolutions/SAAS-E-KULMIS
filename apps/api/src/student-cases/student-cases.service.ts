@@ -48,9 +48,12 @@ export class StudentCasesService {
       sectionId?: string;
       dateFrom?: string;
       dateTo?: string;
+      /** The chosen division's classes; null means the whole school. */
+      division?: string[] | null;
     },
   ) {
     const where: Prisma.StudentCaseWhereInput = {};
+    if (opts.division) where.AND = [{ classId: { in: opts.division } }];
     if (opts.classId) where.classId = opts.classId;
     if (opts.sectionId) where.sectionId = opts.sectionId;
     if (opts.dateFrom || opts.dateTo) {
@@ -93,7 +96,8 @@ export class StudentCasesService {
    * different children — and the lists say which class and who, because a
    * name is what somebody acts on.
    */
-  async dashboard(schoolId: string) {
+  async dashboard(schoolId: string, division: string[] | null = null) {
+    const own: Prisma.StudentCaseWhereInput = division ? { classId: { in: division } } : {};
     const now = new Date();
     const monthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
@@ -105,22 +109,25 @@ export class StudentCasesService {
     return this.prisma.forTenant(schoolId, async (tx) => {
       const [total, thisMonth, thisWeek, grouped, byClassRows, recentRows] =
         await Promise.all([
-          tx.studentCase.count(),
-          tx.studentCase.count({ where: { date: { gte: monthStart } } }),
-          tx.studentCase.count({ where: { date: { gte: weekStart } } }),
+          tx.studentCase.count({ where: own }),
+          tx.studentCase.count({ where: { ...own, date: { gte: monthStart } } }),
+          tx.studentCase.count({ where: { ...own, date: { gte: weekStart } } }),
           tx.studentCase.groupBy({
             by: ["studentId"],
+            where: own,
             _count: { studentId: true },
             orderBy: { _count: { studentId: "desc" } },
             take: 10,
           }),
           tx.studentCase.groupBy({
             by: ["classId"],
+            where: own,
             _count: { classId: true },
             orderBy: { _count: { classId: "desc" } },
             take: 12,
           }),
           tx.studentCase.findMany({
+            where: own,
             orderBy: [{ date: "desc" }, { createdAt: "desc" }],
             take: 8,
             include: { student: { select: { code: true, fullName: true } } },
@@ -129,7 +136,7 @@ export class StudentCasesService {
 
       // Distinct children, not distinct cases — one child with nine notes is
       // one child to sit down with, not nine.
-      const distinct = await tx.studentCase.groupBy({ by: ["studentId"] });
+      const distinct = await tx.studentCase.groupBy({ by: ["studentId"], where: own });
 
       const classIds = [
         ...new Set([

@@ -1,6 +1,9 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -20,6 +23,7 @@ import {
   classNamesForYear,
   groupClassNames,
   useAcademicsState,
+  classNameInActiveDivision,
 } from "@/lib/academics/store";
 import { assignmentShiftLabel, sectionLabel, statusLabel } from "@/lib/teachers/format";
 import { useShifts } from "@/lib/teachers/shifts";
@@ -57,11 +61,18 @@ export default function TeacherAssignmentsPage() {
     [classOptions, year, academics.structureTrees, tr],
   );
 
+  const division = useActiveDivision();
+  useOnDivisionChange(() => {
+    setKlass("");
+    setPage(1);
+  });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return assignments.filter((a) => {
       if (year && a.academicYear !== year) return false;
       if (klass && a.className !== klass) return false;
+      if (!classNameInActiveDivision(a.className)) return false;
       const t = teacherMap.get(a.teacherId);
       if (q) {
         const hay = `${t?.fullName ?? ""} ${t?.code ?? ""} ${a.className} ${a.subject}`.toLowerCase();
@@ -69,7 +80,8 @@ export default function TeacherAssignmentsPage() {
       }
       return true;
     });
-  }, [assignments, search, year, klass, teacherMap]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+  }, [assignments, search, year, klass, teacherMap, division]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -116,6 +128,7 @@ export default function TeacherAssignmentsPage() {
             />
           </div>
           <AcademicYearSelect value={year} onChange={setYear} allowAll className="sm:w-36" />
+          <DivisionSelect className="sm:w-40" />
           <Select value={klass} onChange={(e) => setKlass(e.target.value)} className="sm:w-36">
             <option value="">{tr("teachersAssignments.allClasses")}</option>
             {classGroups.map((g) =>

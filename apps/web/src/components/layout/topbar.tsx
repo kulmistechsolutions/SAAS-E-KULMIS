@@ -10,6 +10,7 @@ import { activeAcademicYear, ensureAcademicsLoaded, useAcademicsState } from "@/
 import { toast } from "@/lib/toast";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { NotificationsBell } from "./notifications-bell";
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useT } from "@/lib/i18n/provider";
 
 interface TopbarProps {
@@ -76,6 +77,8 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
       </div>
 
       <div className="ms-auto flex items-center gap-2 sm:gap-3">
+        {!isTeacher && <DivisionSelect className="max-w-[8.5rem] sm:max-w-[14rem]" />}
+
         {/* Academic year */}
         <button
           onClick={() => toast(`Active academic year: ${activeYear}`, "info")}

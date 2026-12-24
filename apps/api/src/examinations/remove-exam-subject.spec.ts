@@ -154,7 +154,7 @@ describe("removing a subject from a class", () => {
     const tx = {
       classSubject: {
         findFirst: jest.fn().mockResolvedValue({ id: "cs1", classId: "c1", subjectId: "phys", subject: { name: "Physics" } }),
-        delete: jest.fn().mockResolvedValue({}),
+        deleteMany: jest.fn().mockResolvedValue({}),
       },
       exam: { findMany: jest.fn().mockResolvedValue(exams.map((e) => ({ id: e.id, _count: { subjects: e.subjects } }))) },
       examSubject: {
@@ -177,7 +177,7 @@ describe("removing a subject from a class", () => {
   it("leaves the class's exams alone by default", async () => {
     const { svc, tx, removedFromExam } = setup([{ id: "e1", subjects: 5 }]);
     await svc.remove("s", "cs1");
-    expect(tx.classSubject.delete).toHaveBeenCalled();
+    expect(tx.classSubject.deleteMany).toHaveBeenCalled();
     expect(removedFromExam).toEqual([]);
   });
 
@@ -194,6 +194,6 @@ describe("removing a subject from a class", () => {
     const r = await svc.remove("s", "cs1", { alsoFromExams: true });
     expect(removedFromExam).toEqual([]);
     expect(r.removedFromExams).toBe(0);
-    expect(tx.classSubject.delete).toHaveBeenCalled(); // the class still lets it go
+    expect(tx.classSubject.deleteMany).toHaveBeenCalled(); // the class still lets it go
   });
 });

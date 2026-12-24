@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -48,6 +50,11 @@ export default function FeeHistoryPage() {
     () => groupClassNames(classOptions, fees.academicYear, t("common.defaultGrades")),
     [classOptions, fees.academicYear, academics.structureTrees, t],
   );
+
+  useOnDivisionChange(() => {
+    setKlass("");
+    setPage(1);
+  });
 
   const filtered = useMemo(() => {
     if (!mounted) return [];
@@ -116,6 +123,7 @@ export default function FeeHistoryPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <DivisionField className="min-w-[140px] flex-1" />
         <div className="min-w-[140px] flex-1">
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("feesCollectFeesSection.class")}

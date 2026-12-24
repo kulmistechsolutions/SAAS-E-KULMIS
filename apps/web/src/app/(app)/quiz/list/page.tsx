@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,6 +31,8 @@ export default function QuizListPage() {
   // to read, and reading all of it is usually why it was opened.
   const [pageSize, setPageSize] = useState(15);
 
+
+  useOnDivisionChange(() => setPage(1));
 
   const rows = useMemo(
     () => (mounted ? listQuizzes({ search, status: status || undefined }) : []),
@@ -77,6 +81,7 @@ export default function QuizListPage() {
 
       <div className="flex flex-wrap gap-3">
         <Input placeholder={t("quizList.searchQuizTeacherSubject")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="h-9 max-w-xs" />
+        <DivisionSelect className="h-9 min-w-[140px]" />
         <Select value={status} onChange={(e) => { setStatus(e.target.value as QuizStatus | ""); setPage(1); }} className="h-9 min-w-[140px]">
           <option value="">{t("quizList.allStatuses")}</option>
           {QUIZ_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}

@@ -8,6 +8,11 @@ import {
   classByName,
   getAcademicsState,
 } from "@/lib/academics/store";
+import {
+  classNameInActiveDivision,
+  divisionIdOfClassName,
+} from "@/lib/academics/store";
+import { shownBy, subscribeShown } from "@/lib/academics/shown";
 import { getState as getStudentsState, refreshStudents } from "@/lib/students/store";
 import { isStudentBlocked } from "@/lib/examinations/store";
 import { outstandingBalance } from "@/lib/fees/store";
@@ -167,8 +172,15 @@ export function getPromotionsState(): PromotionsState {
   return ensure();
 }
 
+const narrowed = shownBy<PromotionsState>((s, names) => ({
+  ...s,
+  history: s.history.filter((r) => names.has(r.fromClass)),
+}));
+
+const subscribeToShown = subscribeShown(subscribe);
+
 export function usePromotionsState(): PromotionsState {
-  return useSyncExternalStore(subscribe, getPromotionsState, () => EMPTY);
+  return useSyncExternalStore(subscribeToShown, () => narrowed(ensure()), () => EMPTY);
 }
 
 export function resetPromotions() {
@@ -207,7 +219,24 @@ export function updateSettings(patch: Partial<PromotionSettings>) {
   logAudit("Promotion Settings Updated", JSON.stringify(patch));
 }
 
+/** The classes on show, lowest first. */
 export function orderedClassNames(year?: string): string[] {
+  return allOrderedClassNames(year).filter(classNameInActiveDivision);
+}
+
+/**
+ * The classes one class is promoted through: those of its own division. A
+ * school's divisions each have a ladder, and running them together would send
+ * the Quran school's first class up into the primary school's.
+ */
+function ladderOf(className: string, year?: string): string[] {
+  const division = divisionIdOfClassName(className);
+  return allOrderedClassNames(year).filter(
+    (name) => divisionIdOfClassName(name) === division,
+  );
+}
+
+function allOrderedClassNames(year?: string): string[] {
   const s = getAcademicsState();
   const y = year ?? activeAcademicYear();
   return s.classes
@@ -222,11 +251,11 @@ export function orderedClassNames(year?: string): string[] {
 }
 
 export function suggestedNextClass(className: string, year?: string): string | null {
-  return nextClassName(className, orderedClassNames(year));
+  return nextClassName(className, ladderOf(className, year));
 }
 
 export function classIsFinal(className: string, year?: string): boolean {
-  return isFinalClass(className, orderedClassNames(year));
+  return isFinalClass(className, ladderOf(className, year));
 }
 
 export function sectionsForClassName(className: string, year?: string): string[] {
@@ -384,7 +413,8 @@ export async function promoteStudents(opts: {
       className: student.className,
       eligible: evaluateStudent(student).eligible,
     })),
-    orderedClasses: orderedClassNames(opts.academicYear),
+    orderedClasses: allOrderedClassNames(opts.academicYear),
+    ladderFor: (className) => ladderOf(className, opts.academicYear),
     toClassName: opts.toClass ?? null,
   });
 
@@ -509,7 +539,10 @@ export async function promoteClass(opts: {
 
 export async function promoteSchoolWide(academicYear: string): Promise<PromotionResult> {
   const students = getStudentsState().students.filter(
-    (s) => s.academicYear === academicYear && s.status === "ACTIVE",
+    (s) =>
+      s.academicYear === academicYear &&
+      s.status === "ACTIVE" &&
+      classNameInActiveDivision(s.className),
   );
   return promoteStudents({
     type: "SCHOOL_WIDE",
@@ -530,15 +563,18 @@ export function rollbackPromotion(_recordId: string): { ok: boolean; error?: str
 export function dashboardSummary(): PromotionDashboardSummary {
   const s = ensure();
   const year = activeAcademicYear();
-  const students = getStudentsState().students;
+  const students = getStudentsState().students.filter((st) =>
+    classNameInActiveDivision(st.className),
+  );
+  const history = s.history.filter((r) => classNameInActiveDivision(r.fromClass));
   const activeThisYear = students.filter((st) => st.academicYear === year && st.status === "ACTIVE");
   const eligible = activeThisYear.filter((st) => evaluateStudent(st).eligible).length;
-  const promotedThisYear = s.history.filter(
+  const promotedThisYear = history.filter(
     (r) => !r.rolledBackAt && !r.graduated && r.fromAcademicYear === year,
   ).length;
   const graduatedTotal = students.filter((st) => st.status === "GRADUATED").length;
   const inactive = students.filter((st) => st.status === "INACTIVE").length;
-  const active = s.history.filter((r) => !r.rolledBackAt);
+  const active = history.filter((r) => !r.rolledBackAt);
   const lastPromotionDate = active.length > 0 ? active[0].promotedAt : null;
 
   return {
@@ -564,7 +600,7 @@ export function promotionHistory(opts?: {
   type?: PromotionType;
   includeRolledBack?: boolean;
 }): PromotionRecord[] {
-  let rows = [...ensure().history];
+  let rows = ensure().history.filter((r) => classNameInActiveDivision(r.fromClass));
   if (!opts?.includeRolledBack) rows = rows.filter((r) => !r.rolledBackAt);
   if (opts?.academicYear) rows = rows.filter((r) => r.fromAcademicYear === opts.academicYear);
   if (opts?.type) rows = rows.filter((r) => r.type === opts.type);
@@ -585,7 +621,7 @@ export function graduatedStudents(opts?: {
   search?: string;
   academicYear?: string;
 }): GraduatedStudentRow[] {
-  let rows = [...graduatedCache];
+  let rows = graduatedCache.filter((r) => classNameInActiveDivision(r.finalClass));
   if (opts?.academicYear) rows = rows.filter((r) => r.graduationYear === opts.academicYear);
   if (opts?.search?.trim()) {
     const q = opts.search.trim().toLowerCase();

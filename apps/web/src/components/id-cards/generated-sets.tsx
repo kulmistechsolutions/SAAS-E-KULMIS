@@ -1,11 +1,13 @@
 "use client";
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, FileDown, FileText, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
-import { activeAcademicYear, classNamesForYear, useAcademicsState } from "@/lib/academics/store";
+import { activeAcademicYear, classNamesForYear, useAcademicsState, activeDivisionId, classNameInActiveDivision } from "@/lib/academics/store";
 import {
   apiCardBatch,
   apiListCardBatches,
@@ -20,7 +22,7 @@ import { printCards, renderCard, type PrintRequest } from "@/lib/id-cards/print"
 import { CARD_CSS } from "@/lib/id-cards/templates";
 import { CARD_TYPES } from "@/lib/id-cards/types";
 import { useT } from "@/lib/i18n/provider";
-import { useStudentsState } from "@/lib/students/store";
+import { useStudentsState, getState as getStudentsState } from "@/lib/students/store";
 import { toast } from "@/lib/toast";
 
 const TYPE_LABEL = new Map(CARD_TYPES.map((c) => [c.id as string, c.label]));
@@ -29,10 +31,21 @@ const rowKey = (r: CardBatchRow) => `${r.batchId}|${r.className ?? ""}|${r.acade
 /** Every set of cards the school has generated: pick a class, open it, take it out again. */
 export function GeneratedSets({ designs }: { designs: Record<string, CardDesign> }) {
   const t = useT();
-  const register = useStudentsState();
+  useStudentsState();
+  // Whole, not the division on show: an old set may hold any student.
+  const register = getStudentsState();
   const academics = useAcademicsState();
   const [klass, setKlass] = useState("");
-  const [rows, setRows] = useState<CardBatchRow[] | null>(null);
+  const [allRows, setRows] = useState<CardBatchRow[] | null>(null);
+  const rows = useMemo(
+    () => allRows && allRows.filter((r) => !activeDivisionId() || classNameInActiveDivision(r.className)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+    [allRows, academics],
+  );
+  useOnDivisionChange(() => {
+    setKlass("");
+    setPage(0);
+  });
   const [seen, setSeen] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<{ row: CardBatchRow; req: PrintRequest } | null>(null);
@@ -60,7 +73,7 @@ export function GeneratedSets({ designs }: { designs: Record<string, CardDesign>
 
   // This year's classes first, then any older class that still has cards.
   const classes = useMemo(
-    () => [...new Set([...classNamesForYear(activeAcademicYear()), ...seen])],
+    () => [...new Set([...classNamesForYear(activeAcademicYear()), ...seen.filter(classNameInActiveDivision)])],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
     [academics.classes, seen],
   );
@@ -110,6 +123,8 @@ export function GeneratedSets({ designs }: { designs: Record<string, CardDesign>
           <h2 className="text-sm font-semibold">{t("idCards.generatedSets")}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("idCards.generatedSetsHint")}</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <DivisionSelect className="w-44" />
         <Select
           aria-label={t("idCards.class")}
           value={klass}
@@ -121,6 +136,7 @@ export function GeneratedSets({ designs }: { designs: Record<string, CardDesign>
             <option key={c} value={c}>{c}</option>
           ))}
         </Select>
+        </div>
       </div>
 
       {rows === null ? (

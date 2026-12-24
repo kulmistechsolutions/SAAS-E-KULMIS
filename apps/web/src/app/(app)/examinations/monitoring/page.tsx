@@ -1,6 +1,9 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -17,6 +20,7 @@ import {
   activeAcademicYear,
   ensureAcademicsLoaded,
   getAcademicsState,
+  classNameInActiveDivision,
 } from "@/lib/academics/store";
 import { ExportMenu } from "@/components/export/export-menu";
 
@@ -25,8 +29,14 @@ export default function ExamMonitoringPage() {
   const [mounted, setMounted] = useState(false);
   const [yearName, setYearName] = useState("");
   const [examId, setExamId] = useState("");
-  const [exams, setExams] = useState<ApiExam[]>([]);
-  const [rows, setRows] = useState<ApiMonitoringClassOverview[]>([]);
+  const [allExams, setExams] = useState<ApiExam[]>([]);
+  const [allRows, setRows] = useState<ApiMonitoringClassOverview[]>([]);
+  const division = useActiveDivision();
+  useOnDivisionChange(() => setExamId(""));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+  const rows = useMemo(() => allRows.filter((r) => classNameInActiveDivision(r.className)), [allRows, division]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+  const exams = useMemo(() => allExams.filter((e) => classNameInActiveDivision(e.class.name)), [allExams, division]);
   const [loading, setLoading] = useState(true);
 
   const yearId = useMemo(() => {
@@ -117,6 +127,7 @@ export default function ExamMonitoringPage() {
           </label>
           <AcademicYearSelect value={yearName} onChange={setYearName} />
         </div>
+        <DivisionField className="min-w-[160px]" />
         <div className="min-w-[220px] flex-1">
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("examinationsMonitoring.examOptional")}

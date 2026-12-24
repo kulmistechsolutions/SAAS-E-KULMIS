@@ -1,5 +1,6 @@
 "use client";
 
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useMemo } from "react";
 import {
   Bar,
@@ -66,13 +67,15 @@ export function FeeCollectionCharts({
 }) {
   const t = useT();
 
+  const division = useActiveDivision();
   const url = useMemo(() => {
     const q = new URLSearchParams();
     if (classId) q.set("classId", classId);
     if (sectionId) q.set("sectionId", sectionId);
+    if (division) q.set("divisionId", division);
     const s = q.toString();
     return `/fees/analytics${s ? `?${s}` : ""}`;
-  }, [classId, sectionId]);
+  }, [classId, sectionId, division]);
 
   // Coming back to this page redraws last visit's charts on the first frame
   // and refreshes behind them. The skeleton below is for a school that has

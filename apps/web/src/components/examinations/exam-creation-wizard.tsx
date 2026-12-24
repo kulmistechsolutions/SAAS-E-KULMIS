@@ -1,6 +1,9 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +34,7 @@ import {
   getAcademicsState,
   groupClassesByStructure,
   useAcademicsState,
+  classNameInActiveDivision,
 } from "@/lib/academics/store";
 import { useAcademicYearSelect } from "@/lib/academics/year-select";
 import {
@@ -126,15 +130,20 @@ export function ExamCreationWizard({
 
   const [step, setStep] = useState<StepId>("info");
 
+  const division = useActiveDivision();
   const classOptions = useMemo(() => {
-    if (!isTeacher || !teacherMe) return classes;
+    if (!isTeacher || !teacherMe) {
+      return classes.filter((c) => classNameInActiveDivision(c.name));
+    }
     const assigned = new Set(
       teacherMe.assignments
         .filter((a) => a.academicYearId === yearId || !yearId)
         .map((a) => a.classId),
     );
     return classes.filter((c) => assigned.has(c.id));
-  }, [classes, isTeacher, teacherMe, yearId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+  }, [classes, isTeacher, teacherMe, yearId, division]);
+  useOnDivisionChange(() => setSelectedClassIds([]));
   const classGroups = useMemo(
     () =>
       groupClassesByStructure(
@@ -587,6 +596,7 @@ export function ExamCreationWizard({
         {step === "classes" && !dataReady && DataLoading}
         {step === "classes" && dataReady && (
           <div className="space-y-5">
+            {!isTeacher && <DivisionSelect className="max-w-xs" />}
             <div>
               <h2 className="text-lg font-semibold">{tr("examinationsExamCreationWizard.classSelection")}</h2>
               <p className="text-sm text-muted-foreground">

@@ -141,7 +141,7 @@ export function AssignmentFormDialog({
   const [saving, setSaving] = useState(false);
 
   const classList = useMemo(
-    () => classNamesForYear(year),
+    () => classNamesForYear(year, { allDivisions: true }),
     [year, academics.classes],
   );
   const classGroups = useMemo(

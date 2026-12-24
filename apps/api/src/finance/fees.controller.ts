@@ -154,12 +154,13 @@ export class FeesController {
     @CurrentUser() me: AuthUser,
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
     // A filter chosen on screen narrows the question; it can never widen it
     // past what this person is allowed to see. So the class asked for is
     // honoured only if it is one of theirs, and a class outside their scope
     // returns their own scope rather than the school.
-    const scoped = await this.narrowToScope(me, classId, sectionId);
+    const scoped = await this.narrowToScope(me, classId, sectionId, divisionId);
     return this.balances.schoolPosition(me.schoolId, scoped);
   }
 
@@ -168,13 +169,17 @@ export class FeesController {
     me: AuthUser,
     classId?: string,
     sectionId?: string,
+    divisionId?: string,
   ) {
-    const mine = await this.scope.visibleClassIds(
-      me.schoolId,
-      me.userId,
-      me.permissionRole,
+    const [mine, division] = await Promise.all([
+      this.scope.visibleClassIds(me.schoolId, me.userId, me.permissionRole),
+      this.scope.divisionClassIds(me.schoolId, divisionId),
+    ]);
+    return narrowFilterToScope(
+      this.scope.bothScopes(mine, division),
+      classId,
+      sectionId,
     );
-    return narrowFilterToScope(mine, classId, sectionId);
   }
 
   /** How collection has moved, by month and by class — the dashboard charts. */
@@ -184,8 +189,9 @@ export class FeesController {
     @CurrentUser() me: AuthUser,
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
-    const within = await this.narrowToScope(me, classId, sectionId);
+    const within = await this.narrowToScope(me, classId, sectionId, divisionId);
     return this.balances.analytics(me.schoolId, within);
   }
 
@@ -204,9 +210,10 @@ export class FeesController {
     @CurrentUser() me: AuthUser,
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
     // Same narrowing the cards get, so a filtered card opens a filtered list.
-    const within = await this.narrowToScope(me, classId, sectionId);
+    const within = await this.narrowToScope(me, classId, sectionId, divisionId);
     const all = await this.balances.allPositions(me.schoolId, within);
     const classIds = await this.scope.visibleClassIds(
       me.schoolId,

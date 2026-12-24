@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import { Eye, Printer } from "lucide-react";
@@ -25,6 +27,8 @@ export default function ReceiptsPage() {
   const [pageSize, setPageSize] = useState(15);
   const [receiptNo, setReceiptNo] = useState<string | null>(null);
 
+  useOnDivisionChange(() => setPage(1));
+
   const students = getStudentsState().students;
   const payments = fees.payments;
   const pageCount = Math.max(1, Math.ceil(payments.length / pageSize));
@@ -40,10 +44,13 @@ export default function ReceiptsPage() {
             {t("financeReceipts.viewPrintAndDownloadPaymentReceipts")}
           </p>
         </div>
-        <ExportMenu
-          disabled={!mounted || payments.length === 0}
-          spec={() => ({ ...paymentsExportSpec(payments), title: "Receipts", fileName: "receipts" })}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <DivisionSelect />
+          <ExportMenu
+            disabled={!mounted || payments.length === 0}
+            spec={() => ({ ...paymentsExportSpec(payments), title: "Receipts", fileName: "receipts" })}
+          />
+        </div>
       </div>
 
       {mounted && (

@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -52,6 +54,7 @@ import {
   groupClassNames,
   sectionNamesForClass,
   useAcademicsState,
+  activeDivisionId,
 } from "@/lib/academics/store";
 import { activeAcademicYear } from "@/lib/academics/store";
 import { toast } from "@/lib/toast";
@@ -269,6 +272,7 @@ export default function SchoolSmsPage() {
         classId: usesClass ? (classId ?? null) : null,
         sectionId: usesSection ? (sectionId ?? null) : null,
         groupId: audience === "CONTACT_GROUP" ? groupId : null,
+        divisionId: activeDivisionId(),
       });
       setRecipients(list);
       setSelected(new Set(list.map((r) => r.recordId)));
@@ -282,7 +286,12 @@ export default function SchoolSmsPage() {
     } finally {
       setPreviewLoading(false);
     }
-  }, [audience, classId, sectionId, groupId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request reads the division itself
+  }, [audience, classId, sectionId, groupId, academics.activeDivisionId]);
+  useOnDivisionChange(() => {
+    setClassName("");
+    setSection("");
+  });
 
   useEffect(() => {
     if (tab !== "send") return;
@@ -330,6 +339,7 @@ export default function SchoolSmsPage() {
         audience,
         classId: classId ?? null,
         sectionId: sectionId ?? null,
+        divisionId: activeDivisionId(),
         scheduledAt: scheduleIso,
         campaignName: `${category} ${new Date().toLocaleDateString()}`,
       };
@@ -373,7 +383,7 @@ export default function SchoolSmsPage() {
   async function handleFeeReminders() {
     setSending(true);
     try {
-      const res = await apiFeeReminders(body || undefined);
+      const res = await apiFeeReminders(body || undefined, activeDivisionId());
       toast(
         `Fee reminders: sent ${res.sent}, failed ${res.failed} (${res.creditsUsed} credits)`,
         "success",
@@ -570,6 +580,7 @@ export default function SchoolSmsPage() {
                   </p>
                 </div>
               </div>
+              <DivisionField selectClassName="mt-1.5" labelClassName="text-sm font-medium" />
               <div>
                 <Label>{tr("sms.sendTo")}</Label>
                 <Select

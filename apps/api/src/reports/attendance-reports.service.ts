@@ -7,6 +7,8 @@ export interface AttendanceReportFilters {
   date?: string;
   month?: string;
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   status?: string;
   /** Teacher-attendance shift enum (MORNING/AFTERNOON) — see teacherDaily/teacherMonthly. */
@@ -140,6 +142,18 @@ export class AttendanceReportsService {
     }
   }
 
+  /** The classes a report covers: the one named, else its division's, else all. */
+  private async classScope(
+    tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
+    classId: string | undefined,
+    divisionId: string | undefined,
+  ): Promise<{ classId?: string | { in: string[] } }> {
+    if (classId) return { classId };
+    if (!divisionId) return {};
+    const rows = await tx.class.findMany({ where: { divisionId }, select: { id: true } });
+    return { classId: { in: rows.map((r) => r.id) } };
+  }
+
   private async resolveClassId(
     tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
     schoolId: string,
@@ -184,7 +198,7 @@ export class AttendanceReportsService {
       const rows = await tx.studentAttendance.findMany({
         where: {
           date,
-          ...(classId ? { classId } : {}),
+          ...(await this.classScope(tx, classId, filters.divisionId)),
           ...(sectionId ? { sectionId } : {}),
           ...(filters.status ? { status: filters.status as never } : {}),
           ...(filters.shiftId ? { shiftId: filters.shiftId } : {}),
@@ -258,7 +272,7 @@ export class AttendanceReportsService {
       const rows = await tx.studentAttendance.findMany({
         where: {
           ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
-          ...(classId ? { classId } : {}),
+          ...(await this.classScope(tx, classId, filters.divisionId)),
           ...(sectionId ? { sectionId } : {}),
         },
         select: { studentId: true, status: true },
@@ -354,7 +368,7 @@ export class AttendanceReportsService {
       const rows = await tx.studentAttendance.findMany({
         where: {
           ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
-          ...(classId ? { classId } : {}),
+          ...(await this.classScope(tx, classId, filters.divisionId)),
         },
         select: { classId: true, sectionId: true, status: true },
       });
@@ -410,7 +424,7 @@ export class AttendanceReportsService {
 
       const rows = await tx.studentAttendance.findMany({
         where: {
-          ...(classId ? { classId } : {}),
+          ...(await this.classScope(tx, classId, filters.divisionId)),
           ...(sectionId ? { sectionId } : {}),
         },
         include: { student: { select: STUDENT_CONTACT } },

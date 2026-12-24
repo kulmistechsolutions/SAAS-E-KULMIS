@@ -33,8 +33,9 @@ describe("the dashboard's money covers the month it names", () => {
   });
 
   it("scopes fee income", () => {
-    expect(service).toContain(
-      "tx.payment.aggregate({ _sum: { amount: true }, where: { paidAt: thisMonth } })",
+    // `ofStudents` may narrow it further, to one division's students.
+    expect(service).toMatch(
+      /tx\.payment\.aggregate\(\{ _sum: \{ amount: true \}, where: \{ paidAt: thisMonth(, \.\.\.ofStudents)? \} \}\)/,
     );
   });
 

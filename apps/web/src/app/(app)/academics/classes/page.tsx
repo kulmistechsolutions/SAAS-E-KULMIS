@@ -1,6 +1,7 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -191,6 +192,7 @@ export default function ClassesPage() {
             />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
+            <DivisionSelect className="lg:w-44" />
             <Select
               value={year}
               onChange={(e) => setYear(e.target.value)}

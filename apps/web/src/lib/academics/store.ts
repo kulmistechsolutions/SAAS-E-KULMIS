@@ -30,6 +30,7 @@ import {
   apiStructureTree,
   type StructureTree,
 } from "./structure-api";
+import { apiListDivisions } from "./divisions-api";
 import type {
   AcademicsDashboardSummary,
   AcademicsState,
@@ -38,6 +39,7 @@ import type {
   ClassInput,
   ClassRow,
   ClassStatistics,
+  Division,
   SchoolClass,
   Section,
   SectionInput,
@@ -62,6 +64,8 @@ const EMPTY: AcademicsState = {
   structureTrees: {},
   hideDefaultGrades: false,
   customStructureEnabled: false,
+  divisions: [],
+  activeDivisionId: null,
 };
 
 let state: AcademicsState | null = null;
@@ -114,7 +118,7 @@ async function doRefreshAcademics(): Promise<void> {
   try {
     const years = await apiListYears();
 
-    const [classes, sections, subjects, classSubjects, structureTreesByYearId, structureSettings] =
+    const [classes, sections, subjects, classSubjects, structureTreesByYearId, structureSettings, divisions] =
       await Promise.all([
         apiListClasses(),
         apiListSections(),
@@ -130,6 +134,9 @@ async function doRefreshAcademics(): Promise<void> {
           ),
         ),
         apiGetStructureSettings().catch(() => null),
+        // A failed load keeps the list already held: dropping it would turn a
+        // screen narrowed to one waax into the whole school without a word.
+        apiListDivisions().catch(() => state?.divisions ?? []),
       ]);
 
     const yearName = new Map(years.map((y) => [y.id, y.name]));
@@ -153,6 +160,7 @@ async function doRefreshAcademics(): Promise<void> {
         hasSections: c.hasSections,
         status: c.status,
         notes: c.notes,
+        divisionId: c.divisionId ?? null,
         createdAt: c.createdAt,
       })),
       sections: sections.map((s) => ({
@@ -187,6 +195,8 @@ async function doRefreshAcademics(): Promise<void> {
       ),
       hideDefaultGrades: structureSettings?.hideDefaultGrades ?? false,
       customStructureEnabled: structureSettings?.customStructureEnabled ?? false,
+      divisions,
+      activeDivisionId: validDivision(readChosenDivision(), divisions),
     };
     fetchedOnce = true;
     setState(mapped);
@@ -216,6 +226,109 @@ export function useAcademicsState(): AcademicsState {
 
 export function resetAcademics() {
   void refreshAcademics();
+}
+
+// ---------- Divisions (waaxyo) ----------
+
+const DIVISION_KEY = "ekulmis_active_division_v1";
+
+function readChosenDivision(): string | null {
+  if (typeof window === "undefined") return null;
+  // A choice an administrator left in this browser must not narrow what a
+  // teacher, parent or student sees in their own portal.
+  if (/^\/[a-z]+-portal(\/|$)/.test(window.location.pathname)) return null;
+  try {
+    return localStorage.getItem(DIVISION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** A division since removed or switched off is no division at all. */
+function validDivision(id: string | null, divisions: Division[]): string | null {
+  return id && divisions.some((d) => d.id === id && d.status === "ACTIVE") ? id : null;
+}
+
+/**
+ * Work in one division, or (null) in the whole school. One choice shared by
+ * every screen, so it does not have to be made again on each page.
+ */
+export function setActiveDivision(id: string | null): void {
+  const s = ensure();
+  const next = validDivision(id, s.divisions);
+  try {
+    if (next) localStorage.setItem(DIVISION_KEY, next);
+    else localStorage.removeItem(DIVISION_KEY);
+  } catch {
+    /* private window: the choice lasts for this tab */
+  }
+  if (next === s.activeDivisionId) return;
+  // A new `classes` array as well as the id: every class picker already
+  // recomputes when the classes change, so they all narrow at once.
+  setState({ ...s, activeDivisionId: next, classes: [...s.classes] });
+}
+
+/** On sign-out: the next person here starts with the whole school. */
+export function forgetActiveDivision(): void {
+  try {
+    localStorage.removeItem(DIVISION_KEY);
+  } catch {
+    /* nothing was kept */
+  }
+  if (state?.activeDivisionId) setState({ ...state, activeDivisionId: null });
+}
+
+/** Read without starting a load: portals share these stores and have no waax. */
+export function activeDivisionId(): string | null {
+  return state?.activeDivisionId ?? null;
+}
+
+export function activeDivisionName(): string | null {
+  const id = activeDivisionId();
+  return id ? (state?.divisions.find((d) => d.id === id)?.name ?? null) : null;
+}
+
+/** The classes on show: one division's, or all of them when none is chosen. */
+export function inActiveDivision(classes: SchoolClass[]): SchoolClass[] {
+  const id = activeDivisionId();
+  return id ? classes.filter((c) => c.divisionId === id) : classes;
+}
+
+let namesFor: { classes: SchoolClass[]; id: string; names: Set<string> } | null = null;
+
+/** The division's class names, or null for the whole school. A name is in the
+ *  same division every year, so records that carry only a name can be sorted. */
+export function activeDivisionClassNames(): Set<string> | null {
+  const id = activeDivisionId();
+  if (!id || !state) return null;
+  if (namesFor?.classes !== state.classes || namesFor.id !== id) {
+    namesFor = {
+      classes: state.classes,
+      id,
+      names: new Set(state.classes.filter((c) => c.divisionId === id).map((c) => c.name)),
+    };
+  }
+  return namesFor.names;
+}
+
+export function classNameInActiveDivision(className: string | null | undefined): boolean {
+  const names = activeDivisionClassNames();
+  return !names || (!!className && names.has(className));
+}
+
+export function divisionIdOfClassName(className: string): string | null {
+  return state?.classes.find((c) => c.name === className)?.divisionId ?? null;
+}
+
+/** `divisionId=…` for a request, or nothing when the whole school is on show. */
+export function withDivision(params: URLSearchParams): URLSearchParams {
+  const id = activeDivisionId();
+  if (id) params.set("divisionId", id);
+  return params;
+}
+
+export function subscribeAcademics(cb: () => void): () => void {
+  return subscribe(cb);
 }
 
 function logAudit(action: string, detail?: string, user = "Admin User", role = "ADMINISTRATOR") {
@@ -300,12 +413,13 @@ export function academicYearNames(): string[] {
 
 export function classesForYear(
   year?: string,
-  opts?: { includeInactive?: boolean },
+  opts?: { includeInactive?: boolean; allDivisions?: boolean },
 ): SchoolClass[] {
   const y = year ?? activeAcademicYear();
   const seen = new Set<string>();
-  return ensure()
-    .classes.filter((c) => {
+  const all = ensure().classes;
+  return (opts?.allDivisions ? all : inActiveDivision(all))
+    .filter((c) => {
       if (y && c.academicYear !== y) return false;
       if (!opts?.includeInactive && c.status !== "ACTIVE") return false;
       const key = c.name.trim().toLowerCase();
@@ -454,7 +568,7 @@ export function groupClassNames(
 
 export function classNamesForYear(
   year?: string,
-  opts?: { includeInactive?: boolean },
+  opts?: { includeInactive?: boolean; allDivisions?: boolean },
 ): string[] {
   return classesForYear(year, opts).map((c) => c.name);
 }
@@ -544,17 +658,28 @@ function teacherCountForClass(className: string, year: string): number {
 export function dashboardSummary(): AcademicsDashboardSummary {
   const s = ensure();
   const year = activeAcademicYear();
-  const yearClasses = s.classes.filter((c) => c.academicYear === year);
-  const yearSections = s.sections.filter((sec) => sec.academicYear === year);
+  const yearClasses = inActiveDivision(s.classes).filter((c) => c.academicYear === year);
+  const shown = new Set(yearClasses.map((c) => c.id));
+  const yearSections = s.sections.filter(
+    (sec) => sec.academicYear === year && shown.has(sec.classId),
+  );
 
   const students = getStudentsState().students.filter(
-    (st) => st.status === "ACTIVE" && st.academicYear === year,
+    (st) =>
+      st.status === "ACTIVE" &&
+      st.academicYear === year &&
+      classNameInActiveDivision(st.className),
   );
 
   const tt = getTeachersState();
   const assignedTeacherIds = new Set(
     tt.assignments
-      .filter((a) => a.status === "ACTIVE" && a.academicYear === year)
+      .filter(
+        (a) =>
+          a.status === "ACTIVE" &&
+          a.academicYear === year &&
+          classNameInActiveDivision(a.className),
+      )
       .map((a) => a.teacherId),
   );
 
@@ -618,7 +743,10 @@ export function sectionRows(opts?: {
 }): SectionRow[] {
   const s = ensure();
   const year = opts?.academicYear ?? activeAcademicYear();
-  let sections = s.sections.filter((sec) => sec.academicYear === year);
+  const shown = new Set(inActiveDivision(s.classes).map((c) => c.id));
+  let sections = s.sections.filter(
+    (sec) => sec.academicYear === year && shown.has(sec.classId),
+  );
   if (opts?.classId) sections = sections.filter((sec) => sec.classId === opts.classId);
   if (opts?.status) sections = sections.filter((sec) => sec.status === opts.status);
 
@@ -858,6 +986,7 @@ export async function createClass(
       hasSections: input.hasSections,
       notes: input.notes ?? null,
       status: input.status ?? "ACTIVE",
+      divisionId: input.divisionId,
     });
     await refreshAcademics();
     logAudit("Class Created", created.name);
@@ -880,6 +1009,7 @@ export async function updateClass(
       hasSections: input.hasSections,
       notes: input.notes ?? null,
       status: input.status,
+      divisionId: input.divisionId,
     });
     await refreshAcademics();
     logAudit("Class Updated", input.name);

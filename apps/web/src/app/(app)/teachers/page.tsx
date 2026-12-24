@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { copyPortalLink } from "@/lib/portal-link";
 import { useEffect, useMemo, useState } from "react";
@@ -40,7 +42,7 @@ import {
   useTeachersState,
 } from "@/lib/teachers/store";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
-import { activeAcademicYear } from "@/lib/academics/store";
+import { activeAcademicYear, classNameInActiveDivision } from "@/lib/academics/store";
 import { money, shiftsLabel, shortDate } from "@/lib/teachers/format";
 import { shiftName, useShifts } from "@/lib/teachers/shifts";
 import { DEFAULT_TEACHER_PASSWORD } from "@/lib/teachers/constants";
@@ -106,7 +108,28 @@ export default function TeachersPage() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>("xlsx");
   const [lastFields, setLastFields] = useState<string[]>(DEFAULT_TEACHER_EXPORT_FIELDS);
 
-  const summary = useMemo(() => summarize(state), [state]);
+  // A teacher is in a division when they teach one of its classes. One with no
+  // classes yet is in none, and is found under all divisions.
+  const division = useActiveDivision();
+  const shownTeachers = useMemo(() => {
+    if (!division) return state.teachers;
+    const teaching = new Set(
+      state.assignments
+        .filter((a) => a.status === "ACTIVE" && classNameInActiveDivision(a.className))
+        .map((a) => a.teacherId),
+    );
+    return state.teachers.filter((t) => teaching.has(t.id));
+  }, [state, division]);
+  const summary = useMemo(
+    () =>
+      summarize({
+        ...state,
+        teachers: shownTeachers,
+        assignments: state.assignments.filter((a) => classNameInActiveDivision(a.className)),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+    [state, shownTeachers, division],
+  );
 
   const assignedThisYear = useMemo(() => {
     const y = year || activeAcademicYear();
@@ -119,7 +142,7 @@ export default function TeachersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const rows = state.teachers.filter((t) => {
+    const rows = shownTeachers.filter((t) => {
       if (shift && !t.shifts.includes(shift as Shift)) return false;
       if (status && t.status !== status) return false;
       if (year && !assignedThisYear.has(t.id)) return false;
@@ -141,13 +164,13 @@ export default function TeachersPage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return rows;
-  }, [state.teachers, search, shift, status, year, assignedThisYear, sortKey, sortDir]);
+  }, [shownTeachers, search, shift, status, year, assignedThisYear, sortKey, sortDir]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  useEffect(() => setPage(1), [search, year, shift, status, sortKey, sortDir]);
+  useEffect(() => setPage(1), [search, year, shift, status, sortKey, sortDir, division]);
 
   const hasFilters = !!(search || year || shift || status);
 
@@ -263,6 +286,7 @@ export default function TeachersPage() {
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex">
             <AcademicYearSelect value={year} onChange={setYear} allowAll className="lg:w-36" />
+            <DivisionSelect className="lg:w-40" />
             <Select value={shift} onChange={(e) => setShift(e.target.value)} className="lg:w-36">
               <option value="">{tr("teachers.allShifts")}</option>
               {shifts.map((s) => (

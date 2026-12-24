@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -35,6 +37,8 @@ export default function ExaminationsDashboardPage() {
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<ExamStatus | "">("");
   const [typeFilter, setTypeFilter] = useState("");
+
+  useOnDivisionChange(() => setClassFilter(""));
 
   const summary = useMemo(() => (mounted ? dashboardSummary() : null), [mounted, exams]);
   const monitoring = useMemo(() => (mounted ? monitoringRows() : []), [mounted, exams]);
@@ -164,6 +168,7 @@ export default function ExaminationsDashboardPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          <DivisionSelect className="h-9 w-auto min-w-[9rem] text-sm" />
           <Select className="h-9 w-auto min-w-[9rem] text-sm" value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
             <option value="">{t("examinations.allClasses")}</option>
             {classOptions.map((c) => (

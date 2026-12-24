@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/provider";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { useStudentsState } from "@/lib/students/store";
+import { useStudentsState, getState as getStudentsState } from "@/lib/students/store";
 import {
   apiCardBatch,
   apiCardReport,
@@ -44,7 +44,8 @@ const CARD_TYPE_LABEL = new Map(CARD_TYPES.map((c) => [c.id as string, c.label])
 
 export default function CardHistoryPage() {
   const t = useT();
-  const studentsState = useStudentsState();
+  useStudentsState();
+  const studentsState = getStudentsState();
   const mounted = useHydrated();
 
   const [rows, setRows] = useState<CardIssueRow[]>([]);

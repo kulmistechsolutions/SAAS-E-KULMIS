@@ -291,10 +291,19 @@ export class DashboardService {
     }, { timeout: 120_000, maxWait: 45_000 });
   }
 
-  async admin(schoolId: string) {
+  /** `division` narrows every figure to those classes; null is the school. */
+  async admin(schoolId: string, division: string[] | null = null) {
+    const inClasses = division ? { classId: { in: division } } : {};
+    const ofStudents = division ? { student: { classId: { in: division } } } : {};
+    const taughtIn = division
+      ? { assignments: { some: { classId: { in: division } } } }
+      : {};
     // The school's money, worked out once by the engine rather than a second
     // time here. Fetched outside the transaction below because it runs its own.
-    const position = await this.balances.schoolPosition(schoolId);
+    const position = await this.balances.schoolPosition(
+      schoolId,
+      division ? { classIds: division } : {},
+    );
     const now = new Date();
     const y = now.getUTCFullYear();
     const mo = now.getUTCMonth();
@@ -316,28 +325,38 @@ export class DashboardService {
       // with 20+ parallel queries causes pool timeouts and 500 errors.
       const [studentsByStatus, newStudents, teachersActive, teachersTotal, parentsTotal] =
         await Promise.all([
-          tx.student.groupBy({ by: ["status"], _count: { _all: true } }),
-          tx.student.count({ where: { registrationDate: { gte: startOfMonth } } }),
-          tx.teacher.count({ where: { status: "ACTIVE" } }),
-          tx.teacher.count(),
-          tx.parent.count(),
+          tx.student.groupBy({ by: ["status"], where: inClasses, _count: { _all: true } }),
+          tx.student.count({ where: { registrationDate: { gte: startOfMonth }, ...inClasses } }),
+          tx.teacher.count({ where: { status: "ACTIVE", ...taughtIn } }),
+          tx.teacher.count({ where: taughtIn }),
+          tx.parent.count({ where: division ? { students: { some: inClasses } } : {} }),
         ]);
 
       const [classesTotal, sectionsTotal, subjectsTotal, attToday, teacherAttToday] =
         await Promise.all([
-          tx.class.count({ where: { academicYear: { isActive: true } } }),
-          tx.section.count({
-            where: { class: { academicYear: { isActive: true } } },
+          tx.class.count({
+            where: {
+              academicYear: { isActive: true },
+              ...(division ? { id: { in: division } } : {}),
+            },
           }),
-          tx.subject.count(),
+          tx.section.count({
+            where: { class: { academicYear: { isActive: true } }, ...inClasses },
+          }),
+          tx.subject.count({
+            where: division ? { classSubjects: { some: inClasses } } : {},
+          }),
           tx.studentAttendance.groupBy({
             by: ["status"],
-            where: { date: startOfToday },
+            where: { date: startOfToday, ...inClasses },
             _count: { _all: true },
           }),
           tx.teacherAttendance.groupBy({
             by: ["status"],
-            where: { date: startOfToday },
+            where: {
+              date: startOfToday,
+              ...(division ? { teacher: taughtIn } : {}),
+            },
             _count: { _all: true },
           }),
         ]);
@@ -360,7 +379,7 @@ export class DashboardService {
         // $1,899" beside "Fee Collection (This Month) $1,872" — the $27 gap
         // was simply a payment taken in an earlier month, and the panel had
         // no way to say so.
-        tx.payment.aggregate({ _sum: { amount: true }, where: { paidAt: thisMonth } }),
+        tx.payment.aggregate({ _sum: { amount: true }, where: { paidAt: thisMonth, ...ofStudents } }),
         // Donations, rent, canteen and the like. Fees alone are not the
         // school's income, and a Net Income that ignored the rest disagreed
         // with the finance page — see FinanceService.dashboard.
@@ -389,6 +408,7 @@ export class DashboardService {
         }),
         tx.academicYear.findFirst({ where: { isActive: true } }),
         tx.payment.findMany({
+          where: ofStudents,
           orderBy: { paidAt: "desc" },
           take: 8,
           include: {
@@ -414,7 +434,11 @@ export class DashboardService {
         await Promise.all([
           tx.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
           tx.exam.findMany({
-            where: { startDate: { gte: new Date() }, status: { not: "DRAFT" } },
+            where: {
+              startDate: { gte: new Date() },
+              status: { not: "DRAFT" },
+              ...inClasses,
+            },
             orderBy: { startDate: "asc" },
             take: 4,
             select: {
@@ -426,11 +450,11 @@ export class DashboardService {
             },
           }),
           tx.student.findMany({
-            where: { registrationDate: { gte: sixMonthsAgo } },
+            where: { registrationDate: { gte: sixMonthsAgo }, ...inClasses },
             select: { registrationDate: true },
           }),
           tx.payment.findMany({
-            where: { paidAt: { gte: sixMonthsAgo } },
+            where: { paidAt: { gte: sixMonthsAgo }, ...ofStudents },
             select: { paidAt: true, amount: true },
           }),
           tx.expense.findMany({

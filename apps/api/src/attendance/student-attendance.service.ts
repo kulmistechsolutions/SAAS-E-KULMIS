@@ -767,7 +767,9 @@ export class StudentAttendanceService {
     from.setUTCDate(from.getUTCDate() - (days - 1));
 
     const scope =
-      opts.classIds && opts.classIds.length > 0
+      // An empty list is "no classes", which must stay empty rather than
+      // read as "no limit" and hand back the whole school.
+      opts.classIds
         ? { classId: { in: opts.classIds } }
         : {};
 
@@ -781,7 +783,7 @@ export class StudentAttendanceService {
         where: {
           status: "ACTIVE",
           ...(year ? { academicYearId: year.id } : {}),
-          ...(opts.classIds && opts.classIds.length > 0
+          ...(opts.classIds
             ? { id: { in: opts.classIds } }
             : {}),
         },

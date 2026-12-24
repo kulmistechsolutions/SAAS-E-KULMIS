@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -41,7 +43,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
-import { activeAcademicYear, classNamesForYear, getAcademicsState, groupClassNames, sectionNamesForClass, useAcademicsState } from "@/lib/academics/store";
+import { activeAcademicYear, classNamesForYear, getAcademicsState, groupClassNames, sectionNamesForClass, useAcademicsState, activeDivisionName, withDivision } from "@/lib/academics/store";
 import { api } from "@/lib/api";
 import { logReportAction } from "@/lib/reports/audit";
 import { fetchReport, fetchReportAsync } from "@/lib/reports/data";
@@ -493,6 +495,16 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
     };
   }, [mounted]);
 
+  const division = academics.activeDivisionId;
+  // What the school spends and its net result belong to all of it; everything
+  // about students is narrowed to the division, class filter or not.
+  const byDivision = !["salary", "expenses", "financial"].includes(categoryId);
+  useOnDivisionChange(() => {
+    setFilters((f) => ({ ...f, className: "", section: "", examId: "" }));
+    // A whole month of registers is not re-read until it is asked for.
+    if (requiresManualLoad) setHasLoaded(false);
+  });
+
   const [exams, setExams] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!mounted || categoryId !== "examinations") return;
@@ -505,7 +517,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
     }
     let cancelled = false;
     void api<{ id: string; name: string }[]>(
-      `/reports/exam-list?academicYearId=${encodeURIComponent(yearId)}`,
+      `/reports/exam-list?${withDivision(new URLSearchParams({ academicYearId: yearId }))}`,
     )
       .then((res) => {
         if (!cancelled) setExams(res);
@@ -516,7 +528,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [mounted, categoryId, academics.academicYears, filters.academicYear, year]);
+  }, [mounted, categoryId, academics.academicYears, filters.academicYear, year, division]);
 
   // Switching to a different report (not just changing its filters) always
   // needs a fresh Load click for manual-load categories.
@@ -555,7 +567,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, categoryId, report.slug, filters, search, refreshKey, needsAsync, requiresManualLoad, hasLoaded]);
+  }, [mounted, categoryId, report.slug, filters, search, refreshKey, needsAsync, requiresManualLoad, hasLoaded, division]);
 
   /**
    * Which columns this report should carry.
@@ -644,6 +656,12 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
               ? "None recorded"
               : String(filters[k as ReportFilterKey]),
         }))
+        // A printed page has to say it holds one division and not the school.
+        .concat(
+          activeDivisionName() && byDivision
+            ? [{ label: t("divisions.division"), value: activeDivisionName()! }]
+            : [],
+        )
         .concat(search.trim() ? [{ label: "Search", value: search.trim() }] : []),
       data: { ...data, columns: visibleColumns, rows: sorted },
     }),
@@ -887,7 +905,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
           </div>
         </div>
 
-        {showFilters && report.filters.length > 0 && (
+        {showFilters && (report.filters.length > 0 || (byDivision && academics.divisions.length > 0)) && (
           <div className="mt-4 grid items-end gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {report.filters.includes("academicYear") && (
               <FilterField label={FILTER_LABELS.academicYear} icon={FILTER_ICONS.academicYear}>
@@ -897,6 +915,11 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
                     <option key={y.id} value={y.name}>{y.name}</option>
                   ))}
                 </Select>
+              </FilterField>
+            )}
+            {byDivision && academics.divisions.length > 0 && (
+              <FilterField label={t("divisions.division")}>
+                <DivisionSelect />
               </FilterField>
             )}
             {report.filters.includes("className") && (

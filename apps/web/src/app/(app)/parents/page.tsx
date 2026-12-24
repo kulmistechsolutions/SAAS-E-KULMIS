@@ -1,6 +1,7 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useT } from "@/lib/i18n/provider";
 import { copyPortalLink } from "@/lib/portal-link";
 import { useEffect, useMemo, useState } from "react";
@@ -204,6 +205,7 @@ export default function ParentsPage() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
+            <DivisionSelect className="w-44" />
             <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-36">
               <option value="">{t("parents.allStatus")}</option>
               <option value="ACTIVE">{t("parents.active")}</option>

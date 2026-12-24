@@ -1,6 +1,7 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export default function PromotionsDashboardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t("promotions.promotionAmpGraduation")}</h1>
+          <DivisionSelect className="mt-2 max-w-xs" />
           <p className="mt-1 text-sm text-muted-foreground">
             {t("promotions.advanceStudentsBetweenClassesAndAcademic")}
           </p>

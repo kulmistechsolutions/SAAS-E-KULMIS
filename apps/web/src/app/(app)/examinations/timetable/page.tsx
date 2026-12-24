@@ -28,7 +28,7 @@ import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
 import { useHydrated } from "@/lib/use-hydrated";
 import { activeAcademicYear, classNamesForYear, useAcademicsState } from "@/lib/academics/store";
-import { useStudentsState } from "@/lib/students/store";
+import { useStudentsState, getState as getStudentsState } from "@/lib/students/store";
 import {
   apiCreateRoom,
   apiCreateTimetable,
@@ -74,7 +74,7 @@ function newId() {
 export default function ExamTimetablePage() {
   const mounted = useHydrated();
   const academics = useAcademicsState();
-  const studentsState = useStudentsState();
+  useStudentsState();
   const [tab, setTab] = useState<Tab>("timetable");
   const [rooms, setRooms] = useState<ExamRoom[]>([]);
   const [timetables, setTimetables] = useState<ExamTimetable[]>([]);
@@ -114,6 +114,12 @@ export default function ExamTimetablePage() {
 
   const year = current?.academicYear || activeAcademicYear();
   const classes = useMemo(() => (mounted ? classNamesForYear(year) : []), [mounted, year, academics.classes]);
+  // Seats are given out across the whole sitting: leaving out a division's
+  // students would hand their desks to someone else.
+  const wholeClasses = useMemo(
+    () => (mounted ? classNamesForYear(year, { allDivisions: true }) : []),
+    [mounted, year, academics.classes],
+  );
   const subjects = useMemo(
     () => [...new Set((academics.subjects ?? []).map((s) => s.name))].sort(),
     [academics.subjects],
@@ -191,8 +197,8 @@ export default function ExamTimetablePage() {
             <SeatingTab
               t={current}
               rooms={rooms}
-              classes={classes}
-              students={studentsState.students
+              classes={wholeClasses}
+              students={getStudentsState().students
                 .filter((s) => s.status === "ACTIVE")
                 .map((s) => ({ id: s.id, code: s.code, fullName: s.fullName, className: s.className }))}
               save={save}

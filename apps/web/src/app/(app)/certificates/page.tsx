@@ -1,5 +1,7 @@
 "use client";
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Award,
@@ -212,6 +214,11 @@ export default function CertificatesPage() {
 
   const classes = useMemo(() => (mounted && year ? classNamesForYear(year) : []), [mounted, year, academics.classes]);
   const sections = useMemo(() => (klass ? sectionNamesForClass(klass, year) : []), [klass, year, academics.sections]);
+
+  useOnDivisionChange(() => {
+    setKlass("");
+    setSection("");
+  });
 
   const all: CertificateStudent[] = useMemo(
     () =>
@@ -494,6 +501,7 @@ export default function CertificatesPage() {
             </div>
           ) : mode === "class" ? (
             <div className="space-y-2">
+              <DivisionSelect />
               <div className="grid grid-cols-2 gap-2">
                 <Select value={klass} onChange={(e) => { setKlass(e.target.value); setSection(""); }}>
                   <option value="">Choose class</option>

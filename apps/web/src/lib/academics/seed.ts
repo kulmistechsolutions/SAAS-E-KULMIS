@@ -39,6 +39,7 @@ export function buildSeed(): AcademicsState {
     hasSections: name !== "Grade 12",
     status: "ACTIVE",
     notes: null,
+    divisionId: null,
     createdAt: "2024-08-01T08:00:00.000Z",
   }));
 
@@ -92,6 +93,8 @@ export function buildSeed(): AcademicsState {
   }
 
   return {
+    divisions: [],
+    activeDivisionId: null,
     academicYears,
     classes,
     sections,

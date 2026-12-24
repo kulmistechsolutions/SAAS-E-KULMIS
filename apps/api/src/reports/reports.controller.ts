@@ -64,10 +64,11 @@ export class ReportsController {
     @CurrentUser() me: AuthUser,
     @Param("slug") slug: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("search") search?: string,
   ) {
-    return this.promotionReports.build(me.schoolId, slug, { className, section, search });
+    return this.promotionReports.build(me.schoolId, slug, { className, divisionId, section, search });
   }
 
   /** Staff salary reports, computed from the database. */
@@ -124,18 +125,23 @@ export class ReportsController {
     @CurrentUser() me: AuthUser,
     @Param("slug") slug: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
   ) {
-    return this.quizReports.build(me.schoolId, slug, { className, section });
+    return this.quizReports.build(me.schoolId, slug, { className, divisionId, section });
   }
 
   /** Exams for the report picker, so it stops depending on a browser store. */
   @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER, UserRole.EXAM_MANAGER, UserRole.ACADEMIC_MANAGER)
   @RequirePermission("examinations.view")
   @Get("exam-list")
-  examList(@CurrentUser() me: AuthUser, @Query("academicYearId") yearId: string) {
+  examList(
+    @CurrentUser() me: AuthUser,
+    @Query("academicYearId") yearId: string,
+    @Query("divisionId") divisionId?: string,
+  ) {
     if (!yearId) return [];
-    return this.examReports.listExams(me.schoolId, yearId);
+    return this.examReports.listExams(me.schoolId, yearId, divisionId);
   }
 
   /** Examination reports: results, rankings, distribution, submission status. */
@@ -147,6 +153,7 @@ export class ReportsController {
     @Param("slug") slug: string,
     @Query("examId") examId?: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("subject") subject?: string,
     @Query("term") term?: string,
@@ -155,6 +162,7 @@ export class ReportsController {
     return this.examReports.build(me.schoolId, slug, {
       examId,
       className,
+      divisionId,
       section,
       subject,
       term,
@@ -172,6 +180,7 @@ export class ReportsController {
     @Query("shift") shift?: string,
     @Query("status") status?: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("subject") subject?: string,
     @Query("search") search?: string,
@@ -180,6 +189,7 @@ export class ReportsController {
       shift,
       status,
       className,
+      divisionId,
       section,
       subject,
       search,
@@ -194,6 +204,7 @@ export class ReportsController {
     @CurrentUser() me: AuthUser,
     @Param("slug") slug: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("gender") gender?: string,
     @Query("status") status?: string,
@@ -205,6 +216,7 @@ export class ReportsController {
   ) {
     return this.studentReports.build(me.schoolId, slug, {
       className,
+      divisionId,
       section,
       gender,
       status,
@@ -227,6 +239,7 @@ export class ReportsController {
     @CurrentUser() me: AuthUser,
     @Param("slug") slug: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("month") month?: string,
     @Query("dateFrom") dateFrom?: string,
@@ -235,6 +248,7 @@ export class ReportsController {
   ) {
     return this.feeReports.build(me.schoolId, slug, {
       className,
+      divisionId,
       section,
       month,
       dateFrom,
@@ -310,6 +324,7 @@ export class ReportsController {
     @Query("date") date?: string,
     @Query("month") month?: string,
     @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
     @Query("section") section?: string,
     @Query("status") status?: string,
     @Query("shift") shift?: string,
@@ -321,6 +336,7 @@ export class ReportsController {
       date,
       month,
       className,
+      divisionId,
       section,
       status,
       shift,

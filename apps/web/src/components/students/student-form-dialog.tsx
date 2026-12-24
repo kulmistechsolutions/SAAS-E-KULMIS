@@ -152,7 +152,7 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
   const registrationFeeTouched = useRef(false);
 
   const classList = useMemo(
-    () => classNamesForYear(form.academicYear, { includeInactive: isEdit }),
+    () => classNamesForYear(form.academicYear, { includeInactive: isEdit, allDivisions: isEdit }),
     [form.academicYear, academics.classes, isEdit],
   );
   const classGroups = useMemo(

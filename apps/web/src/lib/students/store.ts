@@ -9,6 +9,7 @@ import {
   isHiddenCustomClass,
   isHiddenDefaultClass,
 } from "@/lib/academics/store";
+import { shownBy, subscribeShown } from "@/lib/academics/shown";
 import { ensureVillagesLoaded, villageIdByName } from "@/lib/villages/store";
 import { ensureDistrictsLoaded, districtIdByName } from "@/lib/districts/store";
 import {
@@ -30,6 +31,7 @@ import {
 } from "./api";
 import { invalidateStudentPhoto } from "./photo";
 import { isTeacherPortalRoute } from "@/lib/teacher-portal/routes";
+import { studentClassNames } from "./types";
 import type {
   Gender,
   Parent,
@@ -302,6 +304,29 @@ function resolveSectionId(
 export function getState(): StudentsState {
   return ensure();
 }
+
+const narrowed = shownBy<StudentsState>((s, names) => {
+  const students = s.students.filter((st) =>
+    studentClassNames(st).some((n) => names.has(n)),
+  );
+  const parentIds = new Set(students.map((st) => st.parentId));
+  return { ...s, students, parents: s.parents.filter((p) => parentIds.has(p.id)) };
+});
+
+/**
+ * The students on show: one division's when a school is working in one, the
+ * whole school otherwise. For screens. Anything that acts on students (billing
+ * a month, looking one up by id, checking for a duplicate) reads getState(),
+ * so a filter left on can never leave half the school out of it.
+ *
+ * A student with an extra class in the division is in it; so is a parent with
+ * a child there.
+ */
+export function getShownState(): StudentsState {
+  return narrowed(ensure());
+}
+
+const subscribeToShown = subscribeShown(subscribe);
 
 export function withParents(st: StudentsState): StudentWithParent[] {
   const map = new Map(st.parents.map((p) => [p.id, p]));
@@ -1316,7 +1341,7 @@ export function resetStudents() {
 // ---------------------------------------------------------------------------
 
 export function useStudentsState(): StudentsState {
-  return useSyncExternalStore(subscribe, getState, () => EMPTY);
+  return useSyncExternalStore(subscribeToShown, getShownState, () => EMPTY);
 }
 
 export function useStudentsRefresh(): { loading: boolean; failed: boolean } {

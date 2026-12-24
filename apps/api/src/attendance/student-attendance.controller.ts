@@ -14,6 +14,7 @@ import {
 import { StudentAttendanceService } from "./student-attendance.service";
 import { TeachersService } from "../teachers/teachers.service";
 import { AttendanceScopeService } from "./attendance-scope.service";
+import { ScopeService } from "../scope/scope.service";
 import { Roles } from "../auth/roles.decorator";
 import { STAFF_ROLES } from "../auth/role-groups";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -29,6 +30,7 @@ export class StudentAttendanceController {
     private readonly attendance: StudentAttendanceService,
     private readonly teachers: TeachersService,
     private readonly scope: AttendanceScopeService,
+    private readonly divisions: ScopeService,
   ) {}
 
   /**
@@ -225,13 +227,14 @@ export class StudentAttendanceController {
     @CurrentUser() me: AuthUser,
     @Query("date") date: string,
     @Query("days") days?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
     if (!date) throw new BadRequestException("date is required");
-    const visible = await this.scope.visibleClassIds(
-      me.schoolId,
-      me.userId,
-      me.role,
-    );
+    const [mine, division] = await Promise.all([
+      this.scope.visibleClassIds(me.schoolId, me.userId, me.role),
+      this.divisions.divisionClassIds(me.schoolId, divisionId),
+    ]);
+    const visible = this.divisions.bothScopes(mine, division);
     return this.attendance.overview(me.schoolId, date, {
       days: days ? Number(days) : undefined,
       // Null means unrestricted; an empty list means assigned to nothing, and

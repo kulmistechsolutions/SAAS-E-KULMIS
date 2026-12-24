@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { createStudentCaseSchema, UserRole } from "@ekulmis/shared";
 import { StudentCasesService } from "./student-cases.service";
+import { ScopeService } from "../scope/scope.service";
 import { Roles } from "../auth/roles.decorator";
 import { STAFF_ROLES } from "../auth/role-groups";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -22,7 +23,10 @@ import type { AuthUser } from "../auth/auth.types";
 @Roles(...STAFF_ROLES)
 @Controller("student-cases")
 export class StudentCasesController {
-  constructor(private readonly cases: StudentCasesService) {}
+  constructor(
+    private readonly cases: StudentCasesService,
+    private readonly scope: ScopeService,
+  ) {}
 
   @Roles(UserRole.ADMINISTRATOR, UserRole.TEACHER, UserRole.ATTENDANCE_OFFICER)
   @Post()
@@ -33,19 +37,32 @@ export class StudentCasesController {
   }
 
   @Get()
-  list(
+  async list(
     @CurrentUser() me: AuthUser,
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
+    @Query("divisionId") divisionId?: string,
   ) {
-    return this.cases.list(me.schoolId, { classId, sectionId, dateFrom, dateTo });
+    return this.cases.list(me.schoolId, {
+      classId,
+      sectionId,
+      dateFrom,
+      dateTo,
+      division: await this.scope.divisionClassIds(me.schoolId, divisionId),
+    });
   }
 
   @Get("dashboard")
-  dashboard(@CurrentUser() me: AuthUser) {
-    return this.cases.dashboard(me.schoolId);
+  async dashboard(
+    @CurrentUser() me: AuthUser,
+    @Query("divisionId") divisionId?: string,
+  ) {
+    return this.cases.dashboard(
+      me.schoolId,
+      await this.scope.divisionClassIds(me.schoolId, divisionId),
+    );
   }
 
   @Get("student/:studentId")

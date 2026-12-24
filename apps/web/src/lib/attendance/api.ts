@@ -1,5 +1,6 @@
 "use client";
 
+import { withDivision } from "@/lib/academics/store";
 import { api } from "@/lib/api";
 import type { StudentAttendanceStatus, TeacherAttendanceStatus } from "./types";
 
@@ -172,7 +173,9 @@ export async function apiAttendanceOverview(
   days = 14,
 ): Promise<AttendanceOverview> {
   return api<AttendanceOverview>(
-    `/student-attendance/overview?date=${date}&days=${days}`,
+    `/student-attendance/overview?${withDivision(
+      new URLSearchParams({ date, days: String(days) }),
+    )}`,
   );
 }
 

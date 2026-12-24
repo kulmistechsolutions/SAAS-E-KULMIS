@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionField, DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -48,6 +50,7 @@ import {
   groupClassesByStructure,
   sectionsForClass,
   useAcademicsState,
+  inActiveDivision,
 } from "@/lib/academics/store";
 import { genderLabel } from "@/lib/students/format";
 import type { StudentAttendanceStatus, StudentMarkRow } from "@/lib/attendance/types";
@@ -213,7 +216,7 @@ function StudentAttendanceScreen() {
   }, [isTeacher, teacherMe, year]);
 
   const yearClasses = useMemo(() => {
-    const all = academics.classes.filter((c) => c.academicYear === year);
+    const all = inActiveDivision(academics.classes).filter((c) => c.academicYear === year);
     if (!assignedClassNames) return all;
     return all.filter((c) => assignedClassNames.has(c.name));
   }, [academics.classes, year, assignedClassNames]);
@@ -227,6 +230,13 @@ function StudentAttendanceScreen() {
       ),
     [yearClasses, year, academics.structureTrees, t],
   );
+
+  useOnDivisionChange(() => {
+    setKlass("");
+    setSection("");
+    setLoaded(false);
+    setRClass("");
+  });
 
   const selectedMarkClass = useMemo(() => classByName(klass, year), [klass, year]);
 
@@ -502,6 +512,7 @@ function StudentAttendanceScreen() {
                     ))}
                   </Select>
                 </div>
+                <DivisionField />
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">
                     {t("attendanceStudents.class")}
@@ -601,6 +612,7 @@ function StudentAttendanceScreen() {
                   <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setLoaded(false); }}
                     className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary" />
                 </div>
+                <DivisionField />
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("attendanceStudents.class")}</label>
                   <Select value={klass} onChange={(e) => { setKlass(e.target.value); setSection(""); setLoaded(false); }}>
@@ -833,6 +845,7 @@ function StudentAttendanceScreen() {
                 </div>
                 <input type="date" value={rDate} onChange={(e) => setRDate(e.target.value)}
                   className="h-10 rounded-lg border bg-background px-3 text-sm" />
+                <DivisionSelect className="w-40" />
                 <Select value={rClass} onChange={(e) => setRClass(e.target.value)} className="w-32">
                   <option value="">{t("attendanceStudents.allClasses")}</option>
                   {yearClassGroups.map((g) =>

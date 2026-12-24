@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { formatMoney } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { classWhere } from "./class-where";
 import { BalanceEngineService } from "../finance/balance-engine.service";
 import { parseDateFrom, parseDateTo } from "../common/date-range.util";
 
@@ -20,6 +21,8 @@ export interface ReportData {
 export interface FeeReportFilters {
   academicYearId?: string;
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   month?: string;
   dateFrom?: string;
@@ -72,10 +75,19 @@ export class FeeReportsService {
       case "payment-methods":
         return this.paymentMethods(schoolId, filters, money);
       case "reconciliation":
-        return this.reconciliation(schoolId, money);
+        return this.reconciliation(schoolId, filters, money);
       default:
         return this.balances(schoolId, "outstanding", filters, money);
     }
+  }
+
+  /** The engine's own narrowing, so a division's report equals its cards. */
+  private async divisionScope(schoolId: string, divisionId?: string) {
+    if (!divisionId) return {};
+    const rows = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.class.findMany({ where: { divisionId }, select: { id: true } }),
+    );
+    return { classIds: rows.map((r) => r.id) };
   }
 
   /** Students who owe money, have paid partly, or are paid ahead. */
@@ -90,7 +102,10 @@ export class FeeReportsService {
     // the school had withdrawn, and summing every payment against that total
     // ignored which charge each one settled — so the Outstanding report and
     // the dashboard quoted different debts for the same school.
-    const positions = await this.balanceEngine.allPositions(schoolId);
+    const positions = await this.balanceEngine.allPositions(
+      schoolId,
+      await this.divisionScope(schoolId, filters.divisionId),
+    );
     const search = filters.search?.trim().toLowerCase();
     const rows = positions
       .filter((p) => {
@@ -185,10 +200,10 @@ export class FeeReportsService {
                 },
               }
             : {}),
-          ...(filters.className || filters.section
+          ...(filters.className || filters.divisionId || filters.section
             ? {
                 student: {
-                  ...(filters.className ? { class: { name: filters.className } } : {}),
+                  ...classWhere(filters),
                   ...(filters.section ? { section: { name: filters.section } } : {}),
                 },
               }
@@ -290,10 +305,10 @@ export class FeeReportsService {
       tx.feeAdjustment.findMany({
         where: {
           ...(slug === "waivers" ? { type: "WAIVER" } : { type: { in: ["DISCOUNT", "ADJUSTMENT"] } }),
-          ...(filters.className || filters.section || filters.search
+          ...(filters.className || filters.divisionId || filters.section || filters.search
             ? {
                 student: {
-                  ...(filters.className ? { class: { name: filters.className } } : {}),
+                  ...classWhere(filters),
                   ...(filters.section ? { section: { name: filters.section } } : {}),
                   ...(filters.search
                     ? {
@@ -370,6 +385,9 @@ export class FeeReportsService {
         by: ["method"],
         where: {
           status: "ACTIVE",
+          ...(filters.divisionId
+            ? { student: { class: { divisionId: filters.divisionId } } }
+            : {}),
           ...(from || to ? { paidAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
         },
         _sum: { amount: true },
@@ -413,9 +431,13 @@ export class FeeReportsService {
    */
   private async reconciliation(
     schoolId: string,
+    filters: FeeReportFilters,
     money: (n: number) => string,
   ): Promise<ReportData> {
-    const pos = await this.balanceEngine.schoolPosition(schoolId);
+    const pos = await this.balanceEngine.schoolPosition(
+      schoolId,
+      await this.divisionScope(schoolId, filters.divisionId),
+    );
     const rows = [
       { item: "Expected — due to date", amount: money(pos.expected), note: "Every period up to and including the month being collected" },
       { item: "Collected — against what is due", amount: money(pos.collected), note: "Payments matched to due charges" },

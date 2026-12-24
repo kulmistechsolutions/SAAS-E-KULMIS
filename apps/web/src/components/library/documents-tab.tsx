@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -33,6 +35,7 @@ import {
   ensureAcademicsLoaded,
   groupClassesByStructure,
   useAcademicsState,
+  inActiveDivision,
 } from "@/lib/academics/store";
 import { toast } from "@/lib/toast";
 
@@ -50,7 +53,7 @@ export function DocumentsTab() {
   const academics = useAcademicsState();
   const year = activeAcademicYear();
 
-  const [docs, setDocs] = useState<LibraryDocument[]>([]);
+  const [allDocs, setDocs] = useState<LibraryDocument[]>([]);
   const [usage, setUsage] = useState<LibraryStorageUsage | null>(null);
   const [q, setQ] = useState("");
   const [filterClassId, setFilterClassId] = useState("");
@@ -68,7 +71,7 @@ export function DocumentsTab() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const classes = useMemo(
-    () => academics.classes.filter((c) => !year || c.academicYear === year),
+    () => inActiveDivision(academics.classes).filter((c) => !year || c.academicYear === year),
     [academics.classes, year],
   );
   const classGroups = useMemo(
@@ -81,6 +84,17 @@ export function DocumentsTab() {
       ),
     [classes, year, academics.structureTrees, tr],
   );
+
+  // A document for everyone belongs to every division.
+  const docs = useMemo(() => {
+    if (!academics.activeDivisionId) return allDocs;
+    const own = new Set(inActiveDivision(academics.classes).map((c) => c.id));
+    return allDocs.filter((d) => !d.classId || own.has(d.classId));
+  }, [allDocs, academics.classes, academics.activeDivisionId]);
+  useOnDivisionChange(() => {
+    setClassId("");
+    setFilterClassId("");
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -362,6 +376,7 @@ export function DocumentsTab() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
+          <DivisionSelect className="sm:w-44" />
           <Select
             className="sm:w-56"
             value={filterClassId}

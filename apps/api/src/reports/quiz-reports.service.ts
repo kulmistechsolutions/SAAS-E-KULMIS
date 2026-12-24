@@ -1,9 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { classWhere } from "./class-where";
 import type { ReportData } from "./fee-reports.service";
 
 export interface QuizReportFilters {
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
 }
 
@@ -42,7 +45,7 @@ export class QuizReportsService {
       tx.quizAttempt.findMany({
         where: {
           quiz: {
-            ...(filters.className ? { class: { name: filters.className } } : {}),
+            ...classWhere(filters),
             ...(filters.section ? { section: { name: filters.section } } : {}),
           },
         },
@@ -89,7 +92,7 @@ export class QuizReportsService {
     const quizzes = await this.prisma.forTenant(schoolId, (tx) =>
       tx.quiz.findMany({
         where: {
-          ...(filters.className ? { class: { name: filters.className } } : {}),
+          ...classWhere(filters),
           ...(filters.section ? { section: { name: filters.section } } : {}),
         },
         orderBy: { createdAt: "desc" },
@@ -133,7 +136,7 @@ export class QuizReportsService {
         where: {
           percentage: { not: null },
           quiz: {
-            ...(filters.className ? { class: { name: filters.className } } : {}),
+            ...classWhere(filters),
             ...(filters.section ? { section: { name: filters.section } } : {}),
           },
         },
@@ -178,7 +181,7 @@ export class QuizReportsService {
   ): Promise<ReportData> {
     const quizzes = await this.prisma.forTenant(schoolId, (tx) =>
       tx.quiz.findMany({
-        where: filters.className ? { class: { name: filters.className } } : {},
+        where: classWhere(filters),
         select: {
           title: true,
           class: { select: { name: true } },

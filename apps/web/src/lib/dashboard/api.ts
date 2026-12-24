@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
+import { withDivision } from "@/lib/academics/store";
 import { formatMoney } from "@/lib/settings/currency";
 
 export interface AdminDashboardResponse {
@@ -95,7 +96,8 @@ export interface AdminDashboardResponse {
 }
 
 export async function apiAdminDashboard(): Promise<AdminDashboardResponse> {
-  return api<AdminDashboardResponse>("/dashboard/admin");
+  const q = withDivision(new URLSearchParams()).toString();
+  return api<AdminDashboardResponse>(`/dashboard/admin${q ? `?${q}` : ""}`);
 }
 
 export interface TeacherDashboardResponse {

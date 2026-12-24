@@ -1,7 +1,8 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Query } from "@nestjs/common";
 import { UserRole, dashboardVisibilityFromGrants } from "@ekulmis/shared";
 import { PermissionsService } from "../permissions/permissions.service";
 import { DashboardService } from "./dashboard.service";
+import { ScopeService } from "../scope/scope.service";
 import { Roles } from "../auth/roles.decorator";
 import { STAFF_ROLES } from "../auth/role-groups";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -33,6 +34,7 @@ export class DashboardController {
   constructor(
     private readonly dashboard: DashboardService,
     private readonly permissions: PermissionsService,
+    private readonly scope: ScopeService,
   ) {}
 
   /**
@@ -50,13 +52,23 @@ export class DashboardController {
    */
   @Roles(...STAFF_ROLES)
   @Get("admin")
-  async admin(@CurrentUser() me: AuthUser) {
-    const data = await this.dashboard.admin(me.schoolId);
+  async admin(
+    @CurrentUser() me: AuthUser,
+    @Query("divisionId") divisionId?: string,
+  ) {
+    const division = await this.scope.divisionClassIds(me.schoolId, divisionId);
+    const data = await this.dashboard.admin(me.schoolId, division);
     // The school's own effective permissions, not the product default for the
     // role — a school that revokes fees must stop seeing fee figures here too.
-    const visible = dashboardVisibilityFromGrants(
+    const granted = dashboardVisibilityFromGrants(
       await this.permissions.effectiveFor(me.schoolId, me.permissionRole),
     );
+    // Expenses, salaries and the activity log belong to the school, not to one
+    // division of it. Left out for a division rather than shown whole beside
+    // one part's income, which would read as that part running at a loss.
+    const visible = division
+      ? { ...granted, finance: false, activity: false }
+      : granted;
 
     return {
       ...data,

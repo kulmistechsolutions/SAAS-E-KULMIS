@@ -7,6 +7,8 @@ import type { ReportData } from "./fee-reports.service";
 export interface ExamReportFilters {
   examId?: string;
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   subject?: string;
   term?: string;
@@ -35,10 +37,10 @@ export class ExamReportsService {
   ) {}
 
   /** Exams for the picker — the report dropdown must come from the database. */
-  listExams(schoolId: string, academicYearId: string) {
+  listExams(schoolId: string, academicYearId: string, divisionId?: string) {
     return this.prisma.forTenant(schoolId, (tx) =>
       tx.exam.findMany({
-        where: { academicYearId },
+        where: { academicYearId, ...(divisionId ? { class: { divisionId } } : {}) },
         orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
         select: {
           id: true,

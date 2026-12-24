@@ -125,6 +125,34 @@ export class FinanceService {
       };
     });
   }
+  /** Null classes means every class; the sums match the dashboard's. */
+  feeIncome(schoolId: string, month: string | undefined, classIds: string[] | null) {
+    const period = parseMonth(month);
+    const of = classIds ? { student: { classId: { in: classIds } } } : {};
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    return this.prisma.forTenant(schoolId, async (tx) => {
+      const [paid, today] = await Promise.all([
+        tx.payment.aggregate({
+          _sum: { amount: true },
+          where: {
+            ...of,
+            ...(period ? { paidAt: { gte: period.start, lt: period.end } } : {}),
+          },
+        }),
+        tx.payment.aggregate({
+          _sum: { amount: true },
+          where: { ...of, paidAt: { gte: startOfToday } },
+        }),
+      ]);
+      return {
+        month: month ?? null,
+        feeIncome: paid._sum.amount ?? 0,
+        feeCollectedToday: today._sum.amount ?? 0,
+      };
+    });
+  }
+
   /**
    * Month by month, the last `months` calendar months up to this one: what
    * came in (fees, other income), what went out (expenses, salaries, debt

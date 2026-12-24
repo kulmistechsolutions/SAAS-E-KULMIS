@@ -1,6 +1,7 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useT } from "@/lib/i18n/provider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -38,6 +39,9 @@ import {
   ensureAcademicsLoaded,
   groupClassesByStructure,
   useAcademicsState,
+  activeDivisionName,
+  classNameInActiveDivision,
+  inActiveDivision,
 } from "@/lib/academics/store";
 import { formatMoney } from "@/lib/settings/currency";
 import { toast } from "@/lib/toast";
@@ -100,7 +104,7 @@ export default function ExtraFeesPage() {
   const [applying, setApplying] = useState(false);
 
   const classes = useMemo(
-    () => academics.classes.filter((c) => !year || c.academicYear === year),
+    () => inActiveDivision(academics.classes).filter((c) => !year || c.academicYear === year),
     [academics.classes, year],
   );
   const classGroups = useMemo(
@@ -113,6 +117,15 @@ export default function ExtraFeesPage() {
       ),
     [classes, year, academics.structureTrees, tr],
   );
+
+  /** In one division, a fee is on show when any of its classes is charged it. */
+  const shownFees = useMemo(() => {
+    if (!academics.activeDivisionId) return fees;
+    const own = new Set(inActiveDivision(academics.classes).map((c) => c.id));
+    return fees.filter(
+      (f) => f.appliesToAllClasses || f.studentId || f.classAmounts.some((c) => own.has(c.classId)),
+    );
+  }, [fees, academics.classes, academics.activeDivisionId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -173,15 +186,31 @@ export default function ExtraFeesPage() {
       return toast("Set an amount for at least one class", "error");
     }
 
+    // "Every class", said while working in one division, means that division's.
+    // A fee already charged to the whole school stays the whole school's.
+    const wholeSchoolFee = !!fees.find((f) => f.id === form.id)?.appliesToAllClasses;
+    const everyClassOfDivision =
+      form.audience === "ALL" && !!academics.activeDivisionId && !wholeSchoolFee;
+    const divisionAmounts = classes
+      .filter((c) => c.status === "ACTIVE")
+      .map((c) => ({ classId: c.id, amount: Number(form.defaultAmount) }));
+    if (everyClassOfDivision && divisionAmounts.length === 0) {
+      return toast(t("divisions.noClasses"), "error");
+    }
+
     const priced = form.audience === "ALL" || form.audience === "STUDENT";
     const body = {
       name: form.name.trim(),
       description: form.description.trim() || null,
       year: form.year,
       month: form.month,
-      appliesToAllClasses: form.audience === "ALL",
-      defaultAmount: priced ? Number(form.defaultAmount) : null,
-      classAmounts: form.audience === "CLASSES" ? classAmounts : [],
+      appliesToAllClasses: form.audience === "ALL" && !everyClassOfDivision,
+      defaultAmount: priced && !everyClassOfDivision ? Number(form.defaultAmount) : null,
+      classAmounts: everyClassOfDivision
+        ? divisionAmounts
+        : form.audience === "CLASSES"
+          ? classAmounts
+          : [],
       studentId: form.audience === "STUDENT" ? form.studentId : null,
     };
 
@@ -272,7 +301,7 @@ export default function ExtraFeesPage() {
         <div className="flex items-center gap-2 py-16 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {tr("financeExtraFees.loading")}
         </div>
-      ) : fees.length === 0 ? (
+      ) : shownFees.length === 0 ? (
         <div className="rounded-2xl border bg-card py-16 text-center text-muted-foreground">
           <Receipt className="mx-auto mb-2 h-8 w-8 opacity-40" />
           <p>{tr("financeExtraFees.noExtraFeesYet")}</p>
@@ -282,7 +311,7 @@ export default function ExtraFeesPage() {
         </div>
       ) : (
         <div className="grid gap-3">
-          {fees.map((f) => (
+          {shownFees.map((f) => (
             <div key={f.id} className="rounded-2xl border bg-card p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -515,6 +544,12 @@ export default function ExtraFeesPage() {
                     setForm((f) => ({ ...f, defaultAmount: e.target.value }))
                   }
                 />
+                {activeDivisionName() &&
+                  !fees.find((f) => f.id === form.id)?.appliesToAllClasses && (
+                    <p className="mt-1.5 text-xs font-medium text-primary">
+                      {tr("divisions.feeAllInDivision", { name: activeDivisionName()! })}
+                    </p>
+                  )}
               </div>
             ) : (
               <div className="mt-3 space-y-2">
@@ -710,7 +745,7 @@ function StudentPicker({
     const wanted = classNameById.get(form.studentClassId);
     const q = query.trim().toLowerCase();
     return students
-      .filter((s) => (wanted ? s.className === wanted : true))
+      .filter((s) => (wanted ? s.className === wanted : classNameInActiveDivision(s.className)))
       .filter((s) =>
         q
           ? s.fullName.toLowerCase().includes(q) ||

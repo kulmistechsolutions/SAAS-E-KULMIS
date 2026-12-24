@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useActiveDivision } from "@/lib/academics/use-division";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import {
   CalendarCheck,
@@ -98,6 +100,8 @@ export default function AttendanceDashboardPage() {
     (n) => !n.roles || isFullAccessRole(role) || n.roles.includes(role),
   );
 
+  const division = useActiveDivision();
+  const latestLoad = useRef(0);
   const [date, setDate] = useState(today());
   const [days, setDays] = useState(7);
   const [data, setData] = useState<AttendanceOverview | null>(null);
@@ -105,10 +109,14 @@ export default function AttendanceDashboardPage() {
   const [reportOpen, setReportOpen] = useState(false);
 
   const load = useCallback(async () => {
+    const mine = ++latestLoad.current;
     setLoading(true);
     try {
-      setData(await apiAttendanceOverview(date, days));
+      const next = await apiAttendanceOverview(date, days);
+      // Another day or division was asked for while this one was on its way.
+      if (mine === latestLoad.current) setData(next);
     } catch (e) {
+      if (mine !== latestLoad.current) return;
       // The links stay reachable even when the figures will not load.
       toast(
         e instanceof Error ? e.message : "Could not load attendance figures",
@@ -116,9 +124,10 @@ export default function AttendanceDashboardPage() {
       );
       setData(null);
     } finally {
-      setLoading(false);
+      if (mine === latestLoad.current) setLoading(false);
     }
-  }, [date, days]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request reads the division itself
+  }, [date, days, division]);
 
   useEffect(() => {
     if (hydrated) void load();
@@ -286,6 +295,7 @@ export default function AttendanceDashboardPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DivisionSelect className="h-9" />
           <div className="flex items-center gap-2 rounded-lg border bg-background px-3">
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
             <Input

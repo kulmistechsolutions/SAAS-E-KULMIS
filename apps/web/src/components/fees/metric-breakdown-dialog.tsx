@@ -1,5 +1,6 @@
 "use client";
 
+import { useActiveDivision } from "@/lib/academics/use-division";
 import { useMemo } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n/provider";
@@ -112,14 +113,16 @@ export function FeeMetricBreakdownDialog({
   // load before anyone has asked for it. But every card on the dashboard opens
   // the same list, so the second card a school clicks — and the same card
   // clicked twice — has it already, and waits for nothing.
+  const division = useActiveDivision();
   const positionsUrl = useMemo(() => {
     if (!metric || PAYMENT_METRICS.includes(metric)) return null;
     const q = new URLSearchParams();
     if (classId) q.set("classId", classId);
     if (sectionId) q.set("sectionId", sectionId);
+    if (division) q.set("divisionId", division);
     const s = q.toString();
     return `/fees/positions${s ? `?${s}` : ""}`;
-  }, [metric, classId, sectionId]);
+  }, [metric, classId, sectionId, division]);
 
   const { data: positions, failed } = useCachedResource<StudentPosition[]>(
     positionsUrl,

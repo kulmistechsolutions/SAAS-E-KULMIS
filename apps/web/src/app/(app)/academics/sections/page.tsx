@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import { FileDown, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
@@ -43,6 +45,8 @@ export default function SectionsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Section | null>(null);
   const [deleting, setDeleting] = useState<SectionRow | null>(null);
+
+  useOnDivisionChange(() => setClassId(""));
 
   const years = getAcademicsState().academicYears;
   const activeYearName = activeAcademicYear();
@@ -144,6 +148,7 @@ export default function SectionsPage() {
                 <option key={y.id} value={y.name}>{y.name}</option>
               ))}
             </Select>
+            <DivisionSelect className="lg:w-44" />
             <Select value={classId} onChange={(e) => setClassId(e.target.value)} className="lg:w-44">
               <option value="">{t("academicsSections.allClasses")}</option>
               {classGroups.map((g) =>

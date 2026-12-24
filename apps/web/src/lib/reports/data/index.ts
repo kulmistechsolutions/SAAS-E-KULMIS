@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { filterTeacherRecords } from "@/lib/attendance/store";
+import { withDivision } from "@/lib/academics/store";
 import type { ReportData, ReportFilters } from "../types";
 import { yearOf } from "./utils";
 
@@ -125,7 +126,7 @@ async function fetchAttendanceReportAsync(
   filters: ReportFilters,
 ): Promise<ReportData> {
   const year = yearOf(filters);
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   params.set("academicYear", year);
   for (const key of ["date", "month", "className", "section", "status", "shift", "search"] as const) {
     const value = filters[key];
@@ -157,7 +158,7 @@ async function fetchTeacherReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["shift", "status", "className", "section", "subject", "search"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -176,7 +177,7 @@ async function fetchStudentReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["className", "section", "gender", "status", "dateFrom", "dateTo", "search", "village", "district"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -195,7 +196,7 @@ async function fetchFeeReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["className", "section", "month", "dateFrom", "dateTo", "search"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -219,7 +220,7 @@ async function fetchExamReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["examId", "className", "section", "subject", "term", "search"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -240,7 +241,7 @@ async function fetchPromotionReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["className", "section", "search"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -260,7 +261,7 @@ async function fetchSalaryReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["month", "shift", "status"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -280,7 +281,7 @@ async function fetchExpenseReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["dateFrom", "dateTo", "month", "category"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
@@ -300,7 +301,7 @@ async function fetchFinancialReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   if (filters.month) params.set("month", String(filters.month));
   const query = params.toString();
   try {
@@ -317,7 +318,7 @@ async function fetchQuizReportAsync(
   slug: string,
   filters: ReportFilters,
 ): Promise<ReportData> {
-  const params = new URLSearchParams();
+  const params = withDivision(new URLSearchParams());
   for (const key of ["className", "section"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));

@@ -48,6 +48,7 @@ import {
   ensureStudentLoaded,
   addStudentClass,
   removeStudentClass,
+  getState as getStudentsState,
 } from "@/lib/students/store";
 import {
   classNamesForYear,
@@ -129,7 +130,9 @@ export default function StudentProfilePage({
     void ensureStudentLoaded(id).finally(() => setLoading(false));
   }, [mounted, id]);
 
-  const state = useStudentsState();
+  useStudentsState();
+  // Whole: a student opened by link need not be in the division on show.
+  const state = getStudentsState();
   const student = useMemo(
     () => withParents(state).find((s) => s.id === id) ?? null,
     [state, id],
@@ -473,7 +476,7 @@ function ExtraClassesSection({
 
   const classOptions = useMemo(
     () =>
-      classNamesForYear(student.academicYear).filter(
+      classNamesForYear(student.academicYear, { allDivisions: true }).filter(
         (c) =>
           c !== student.className &&
           !(student.extraClasses ?? []).some((e) => e.className === c),

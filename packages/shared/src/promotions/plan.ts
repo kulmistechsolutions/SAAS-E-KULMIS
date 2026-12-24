@@ -60,9 +60,15 @@ export function planPromotions(input: {
   students: PromotionPlanStudent[];
   /** This year's classes, lowest first. */
   orderedClasses: string[];
+  /**
+   * The ladder one class sits on, for a school run as several divisions: the
+   * last class of the Quran school graduates, it does not move up into Grade 1.
+   * Left out, every class shares `orderedClasses`.
+   */
+  ladderFor?: (className: string) => string[];
   toClassName?: string | null;
 }): PromotionPlan {
-  const { students, orderedClasses } = input;
+  const { students } = input;
   const chosen = input.toClassName?.trim() || null;
 
   const actions: PromotionAction[] = [];
@@ -82,6 +88,8 @@ export function planPromotions(input: {
       continue;
     }
 
+    const orderedClasses =
+      input.ladderFor?.(student.className) ?? input.orderedClasses;
     const index = orderedClasses.indexOf(student.className);
     const isFinal = index !== -1 && index === orderedClasses.length - 1;
     if (isFinal) {

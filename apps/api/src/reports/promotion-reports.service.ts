@@ -5,6 +5,8 @@ import type { ReportData } from "./fee-reports.service";
 
 export interface PromotionReportFilters {
   className?: string;
+  /** One division of the school; blank covers them all. */
+  divisionId?: string;
   section?: string;
   search?: string;
 }
@@ -48,7 +50,17 @@ export class PromotionReportsService {
           })
         : null;
 
+      const inDivision = filters.divisionId
+        ? (
+            await tx.class.findMany({
+              where: { divisionId: filters.divisionId },
+              select: { id: true },
+            })
+          ).map((c) => c.id)
+        : null;
+
       const where: Prisma.PromotionRecordWhereInput = {
+        ...(inDivision ? { fromClassId: { in: inDivision } } : {}),
         ...(slug === "individual" ? { type: "INDIVIDUAL" } : {}),
         ...(slug === "class" ? { type: "CLASS" } : {}),
         ...(slug === "school-wide" ? { type: "SCHOOL_WIDE" } : {}),

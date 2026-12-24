@@ -2939,10 +2939,18 @@ export class ExaminationsService {
    * queries and computed in memory — a per-student query loop here would be a
    * few thousand round trips on a real school.
    */
-  async reportsOverview(schoolId: string, academicYearId?: string) {
+  async reportsOverview(
+    schoolId: string,
+    academicYearId?: string,
+    /** The chosen division's classes; null means the whole school. */
+    division: string[] | null = null,
+  ) {
     const cfg = await this.gradingConfig(schoolId);
     return this.prisma.forTenant(schoolId, async (tx) => {
-      const yearWhere = academicYearId ? { academicYearId } : {};
+      const yearWhere = {
+        ...(academicYearId ? { academicYearId } : {}),
+        ...(division ? { classId: { in: division } } : {}),
+      };
 
       const [totalExams, draftExams, publishedExams, examGroups] =
         await Promise.all([

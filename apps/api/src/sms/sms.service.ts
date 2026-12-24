@@ -1837,7 +1837,12 @@ export class SmsService {
     );
   }
 
-  async runFeeReminders(schoolId: string, userId?: string, body?: string) {
+  async runFeeReminders(
+    schoolId: string,
+    userId?: string,
+    body?: string,
+    divisionId?: string | null,
+  ) {
     const message =
       body ??
       "Dear {{Parent Name}}, {{Student Name}} ({{Class}}) has an outstanding balance of {{Outstanding Balance}} at {{School Name}}. Please settle soon.";
@@ -1845,6 +1850,7 @@ export class SmsService {
       category: "FEE_REMINDER",
       body: message,
       audience: "OUTSTANDING",
+      divisionId,
       campaignName: `Fee reminders ${new Date().toISOString().slice(0, 10)}`,
     });
   }
@@ -2070,6 +2076,9 @@ export class SmsService {
             schoolId,
             status: "ACTIVE",
             phone: { not: null },
+            ...(input.divisionId
+              ? { assignments: { some: { class: { divisionId: input.divisionId } } } }
+              : {}),
             ...(input.teacherIds?.length
               ? { id: { in: input.teacherIds } }
               : {}),
@@ -2110,6 +2119,9 @@ export class SmsService {
                   id: { in: [...owing.keys()] },
                   status: "ACTIVE",
                   ...(input.classId ? { classId: input.classId } : {}),
+                  ...(input.divisionId
+                    ? { class: { divisionId: input.divisionId } }
+                    : {}),
                   ...(input.sectionId ? { sectionId: input.sectionId } : {}),
                 },
                 include: { parent: true, class: true, section: true },
@@ -2186,6 +2198,7 @@ export class SmsService {
         where: {
           schoolId,
           status: "ACTIVE",
+          ...(input.divisionId ? { class: { divisionId: input.divisionId } } : {}),
           ...(input.audience === "CLASS" && input.classId
             ? { classId: input.classId }
             : {}),

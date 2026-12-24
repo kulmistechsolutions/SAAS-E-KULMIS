@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useActiveDivision } from "@/lib/academics/use-division";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
@@ -370,20 +371,27 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
+  const division = useActiveDivision();
+  const latestLoad = useRef(0);
   const loadDashboard = useCallback(async (showToastOnError = true) => {
+    const mine = ++latestLoad.current;
     setLoading(true);
     setLoadError(false);
     try {
       const res = await fetchDashboardWithRetry();
+      // Another division was entered while this one was on its way.
+      if (mine !== latestLoad.current) return;
       setData(res);
     } catch {
+      if (mine !== latestLoad.current) return;
       setData(null);
       setLoadError(true);
       if (showToastOnError) toast(t("dashboard.loadFailed"), "error");
     } finally {
-      setLoading(false);
+      if (mine === latestLoad.current) setLoading(false);
     }
-  }, [t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request reads the division itself
+  }, [t, division]);
 
   useEffect(() => {
     if (!user) return;

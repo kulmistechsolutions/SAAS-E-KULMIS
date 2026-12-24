@@ -1,6 +1,8 @@
 "use client";
 
 
+import { DivisionSelect } from "@/components/academics/division-select";
+import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -44,6 +46,7 @@ import {
   groupClassNames,
   sectionNamesForClass,
   useAcademicsState,
+  activeDivisionName,
 } from "@/lib/academics/store";
 import { defaultAcademicYear } from "@/lib/academics/year-select";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
@@ -133,6 +136,14 @@ export default function StudentsPage() {
     () => (klass ? sectionNamesForClass(klass, year || undefined) : []),
     [klass, year, academics.sections],
   );
+
+  useOnDivisionChange(() => {
+    setKlass("");
+    setSection("");
+    // Ticked rows of the division just left would be acted on unseen.
+    setSelected(new Set());
+    setPage(1);
+  });
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<StudentWithParent | null>(null);
@@ -302,7 +313,7 @@ export default function StudentsPage() {
     setLastFields(fields);
     const spec = studentsExportSpec(filtered, fields, {
       academicYear: year || "All",
-      className: klass || "All",
+      className: klass || activeDivisionName() || "All",
       section: section || "All",
     });
     const label = { xlsx: "Excel", docx: "Word", pdf: "PDF", csv: "CSV" }[exportFormat];
@@ -320,7 +331,7 @@ export default function StudentsPage() {
       filtered,
       {
         academicYear: year || "All",
-        className: klass || "All",
+        className: klass || activeDivisionName() || "All",
         section: section || "All",
       },
       fields,
@@ -401,8 +412,8 @@ export default function StudentsPage() {
 
       {/* Toolbar */}
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="relative flex-1 lg:min-w-[14rem]">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={search}
@@ -411,13 +422,14 @@ export default function StudentsPage() {
               className="h-10 w-full rounded-lg border border-input bg-background ps-9 pe-3 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-nowrap">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap">
             <AcademicYearSelect
               value={year}
               onChange={setYear}
               allowAll
               className="lg:w-36"
             />
+            <DivisionSelect className="lg:w-40" />
             <Select
               value={klass}
               onChange={(e) => {

@@ -19,7 +19,17 @@ export interface SchoolClass {
   hasSections: boolean;
   status: EntityStatus;
   notes?: string | null;
+  /** The part of the school it belongs to; null when it is in none. */
+  divisionId: string | null;
   createdAt: string;
+}
+
+/** One named part ("waax") of a school that runs as several. */
+export interface Division {
+  id: string;
+  name: string;
+  orderIndex: number;
+  status: EntityStatus;
 }
 
 export interface Section {
@@ -78,6 +88,10 @@ export interface AcademicsState {
    *  that data must gate on this flag too, or a school that opts back out
    *  keeps seeing its old structure's effects. */
   customStructureEnabled: boolean;
+  /** Empty for the schools that run as one, which then see no waax filter. */
+  divisions: Division[];
+  /** The division being worked in; null is the whole school. */
+  activeDivisionId: string | null;
 }
 
 export interface AcademicsDashboardSummary {
@@ -154,6 +168,8 @@ export interface AcademicYearInput {
 }
 
 export interface ClassInput {
+  /** Undefined leaves it to the class name; null puts it in no division. */
+  divisionId?: string | null;
   name: string;
   academicYear: string;
   hasSections: boolean;

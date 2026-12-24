@@ -1,5 +1,6 @@
 "use client";
 
+import { DivisionSelect } from "@/components/academics/division-select";
 import { useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -65,7 +66,8 @@ export function ClassFeeGrid({ academicYear, monthKey, onSelectClass }: Props) {
         <p className="text-sm text-muted-foreground">
           {t("feesClassFeeSummary.pickAClassToCollect")}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <DivisionSelect />
           <div className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input

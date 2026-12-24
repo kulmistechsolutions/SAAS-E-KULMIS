@@ -211,6 +211,7 @@ model School {
   smsContactGroups   SmsContactGroup[]
   smsSenderRequests  SmsSenderIdRequest[]
   villages           Village[]
+  divisions          SchoolDivision[]
   districts          District[]
 
   @@map("schools")
@@ -392,12 +393,17 @@ model Class {
   /// Its own attendance times; null keeps the school's.
   attendanceTimeRule   AttendanceTimeRule? @relation(fields: [attendanceTimeRuleId], references: [id], onDelete: SetNull)
   attendanceTimeRuleId String?
+  /// Which part of the school it belongs to; null when the school has none.
+  /// Kept the same for every year's class of one name (see DivisionsService).
+  division             SchoolDivision?     @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  divisionId           String?
   /// The attendance shifts this class is registered in (see ClassAttendanceShift).
   attendanceShifts     ClassAttendanceShift[]
 
   @@unique([schoolId, academicYearId, name])
   @@index([schoolId])
   @@index([academicYearId])
+  @@index([divisionId])
   @@map("classes")
   attendanceAssignments AttendanceAssignment[]
 }
@@ -767,6 +773,25 @@ model Village {
   @@unique([schoolId, name])
   @@index([schoolId])
   @@map("villages")
+}
+
+/// One named part ("waax") of a school that runs as several under a single
+/// administration. Only labels classes; not tied to an academic year.
+model SchoolDivision {
+  id         String       @id @default(cuid())
+  schoolId   String
+  name       String
+  orderIndex Int          @default(0)
+  status     EntityStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes Class[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("school_divisions")
 }
 
 /// A school-defined district list, offered on the DETAILED registration form
