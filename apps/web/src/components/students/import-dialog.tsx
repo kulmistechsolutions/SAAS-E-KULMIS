@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useAcademicYearSelect } from "@/lib/academics/year-select";
-import { ensureAcademicsLoaded } from "@/lib/academics/store";
-import { csvToObjects, headersMatch } from "@/lib/csv";
+import { divisionNameOfClass, ensureAcademicsLoaded, useAcademicsState } from "@/lib/academics/store";
+import { csvToObjects, headersMatch, normalizeHeader } from "@/lib/csv";
 import {
   bulkImport,
   previewImport,
@@ -40,19 +40,31 @@ function parseStudentCsv(
   rows: ImportRow[];
   error?: string;
 } {
-  const { headers, rows, headerError } = csvToObjects<ImportRow>(
-    text,
-    tpl.columns,
-  );
-  if (headerError) return { rows: [], error: headerError };
+  const first = csvToObjects<ImportRow>(text, tpl.columns);
+  if (first.headerError) return { rows: [], error: first.headerError };
+  const { headers } = first;
   const has = (h: string) => !headersMatch(headers, [h]);
   const absent = (tpl.optional ?? []).filter((h) => !has(h));
   const mismatch = headersMatch(
     headers,
     tpl.headers.filter((h) => !absent.includes(h)),
   );
-  // Columns are read by position, so an unrelated extra column in an older
-  // file must not be taken for the one it happens to line up with.
+  // With every needed heading there, each column is read under its own name:
+  // a file with an optional column left out, or columns moved, must not shift
+  // the rest along by one.
+  const names = tpl.headers.map(normalizeHeader);
+  const used = new Set<number>();
+  const rows = mismatch
+    ? first.rows
+    : csvToObjects<ImportRow>(
+        text,
+        headers.map((h, i) => {
+          const at = names.indexOf(normalizeHeader(h));
+          if (at < 0 || used.has(at)) return `ignored${i}`;
+          used.add(at);
+          return tpl.columns[at]!;
+        }),
+      ).rows;
   for (const h of absent) {
     const key = tpl.columns[tpl.headers.indexOf(h)]!;
     for (const row of rows) row[key] = "" as never;
@@ -69,6 +81,8 @@ function parseStudentCsv(
 export function ImportDialog({ open, onClose, onDone }: Props) {
   const t = useT();
   const settings = useSettingsState();
+  // The template asks for a division only where the school has them.
+  useAcademicsState();
   // The layout follows the school's active registration form — the admin
   // never picks one, so a downloaded template and an uploaded file can't
   // disagree about which columns are expected.
@@ -83,6 +97,8 @@ export function ImportDialog({ open, onClose, onDone }: Props) {
   const [parseError, setParseError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const hasDivisions = tpl.columns.includes("division");
 
   useEffect(() => {
     if (open) void ensureAcademicsLoaded();
@@ -239,6 +255,7 @@ export function ImportDialog({ open, onClose, onDone }: Props) {
                     <th className="px-3 py-2">{t("studentsImportDialog.row")}</th>
                     <th className="px-3 py-2">{t("studentsImportDialog.name")}</th>
                     <th className="px-3 py-2">{t("studentsImportDialog.class")}</th>
+                    {hasDivisions && <th className="px-3 py-2">{t("divisions.division")}</th>}
                     <th className="px-3 py-2">{t("studentsImportDialog.status")}</th>
                     <th className="px-3 py-2">{t("studentsImportDialog.note")}</th>
                   </tr>
@@ -249,6 +266,11 @@ export function ImportDialog({ open, onClose, onDone }: Props) {
                       <td className="px-3 py-2 font-mono">{p.row}</td>
                       <td className="px-3 py-2">{p.data.fullName}</td>
                       <td className="px-3 py-2">{p.data.className}</td>
+                      {hasDivisions && (
+                        <td className="px-3 py-2">
+                          {p.data.division || divisionNameOfClass(p.data.className ?? "") || "—"}
+                        </td>
+                      )}
                       <td className="px-3 py-2">
                         <StatusBadge status={p.status} />
                       </td>

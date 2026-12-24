@@ -326,6 +326,17 @@ export function divisionNameOfClass(className: string): string {
   return (id && state?.divisions.find((d) => d.id === id)?.name) || "";
 }
 
+/** The divisions in use; empty for a school that runs as one. */
+export function activeDivisions(): Division[] {
+  return state?.divisions.filter((d) => d.status === "ACTIVE") ?? [];
+}
+
+/** Id of the division in use that a class belongs to, or "" when it is in none. */
+export function divisionInUseOfClass(className: string): string {
+  const id = divisionIdOfClassName(className);
+  return activeDivisions().some((d) => d.id === id) ? id! : "";
+}
+
 /** `divisionId=…` for a request, or nothing when the whole school is on show. */
 export function withDivision(params: URLSearchParams): URLSearchParams {
   const id = activeDivisionId();

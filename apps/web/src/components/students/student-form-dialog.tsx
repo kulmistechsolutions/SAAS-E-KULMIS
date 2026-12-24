@@ -13,6 +13,9 @@ import { StudentPhotoUpload } from "@/components/students/student-photo-upload";
 import { DEFAULT_MONTHLY_FEE } from "@/lib/students/constants";
 import {
   activeAcademicYear,
+  activeDivisionId,
+  activeDivisions,
+  divisionInUseOfClass,
   classByName,
   classNamesForYear,
   ensureAcademicsLoaded,
@@ -56,6 +59,8 @@ interface FormState {
   motherName: string;
   parentName: string;
   parentPhone: string;
+  /** The division whose classes are offered; "" for classes in none. */
+  divisionId: string;
   className: string;
   section: string;
   village: string;
@@ -96,6 +101,14 @@ function Field({
   );
 }
 
+/** The year's classes in one division, or every class where there are none. */
+function classesOfDivision(year: string, divisionId: string, includeInactive = false): string[] {
+  const names = classNamesForYear(year, { includeInactive, allDivisions: true });
+  return activeDivisions().length === 0
+    ? names
+    : names.filter((n) => divisionInUseOfClass(n) === divisionId);
+}
+
 const inputClass = "h-9 w-full min-w-0 text-sm";
 
 const empty = (year: string, className: string): FormState => ({
@@ -108,6 +121,7 @@ const empty = (year: string, className: string): FormState => ({
   motherName: "",
   parentName: "",
   parentPhone: "",
+  divisionId: divisionInUseOfClass(className) || activeDivisionId() || "",
   className,
   section: "",
   village: "",
@@ -152,8 +166,16 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
   const registrationFeeTouched = useRef(false);
 
   const classList = useMemo(
-    () => classNamesForYear(form.academicYear, { includeInactive: isEdit, allDivisions: isEdit }),
-    [form.academicYear, academics.classes, isEdit],
+    () => classesOfDivision(form.academicYear, form.divisionId, isEdit),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+    [form.academicYear, form.divisionId, academics.classes, academics.divisions, isEdit],
+  );
+  const divisions = activeDivisions();
+  // Offered only while some class still has no division, or this student's has none.
+  const someUndivided = useMemo(
+    () => classesOfDivision(form.academicYear, "", isEdit).length > 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
+    [form.academicYear, academics.classes, academics.divisions, isEdit],
   );
   const classGroups = useMemo(
     () =>
@@ -196,6 +218,7 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
         motherName: student.motherName ?? "",
         parentName: student.parent.name,
         parentPhone: student.parent.phone,
+        divisionId: divisionInUseOfClass(student.className),
         className: student.className,
         section: student.section ?? "",
         village: student.village ?? "",
@@ -251,6 +274,18 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
     );
   }, [open, isEdit, settings.fees.registrationFeeAmount]);
 
+  // Opened before the classes arrived, a new registration has none to start
+  // from; take the first one once they do.
+  useEffect(() => {
+    if (!open || isEdit) return;
+    const first = classNamesForYear(form.academicYear || activeAcademicYear())[0];
+    if (!first) return;
+    setForm((f) =>
+      f.className || f.divisionId ? f : { ...f, className: first, divisionId: divisionInUseOfClass(first) },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the classes arrive
+  }, [open, isEdit, academics.classes]);
+
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
   }
@@ -277,6 +312,7 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
       return setError("Village is required.");
     if (!isEdit && settings.students.districtRequired && !form.district.trim())
       return setError("District is required.");
+    if (divisions.length > 0 && !form.className) return setError(t("divisions.pickClass"));
     const fee = Number(form.monthlyFee);
     if (Number.isNaN(fee) || fee < 0)
       return setError("Monthly fee must be a valid number.");
@@ -635,6 +671,32 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
             />
           </Field>
 
+          {divisions.length > 0 && (
+            <Field label={t("divisions.division")} required>
+              <Select
+                className={inputClass}
+                value={form.divisionId}
+                // Inside one division the others are out of sight, here too.
+                disabled={!isEdit && !!activeDivisionId()}
+                onChange={(e) => {
+                  const divisionId = e.target.value;
+                  setForm((f) => ({
+                    ...f,
+                    divisionId,
+                    className: classesOfDivision(f.academicYear, divisionId, isEdit)[0] ?? "",
+                    section: "",
+                  }));
+                }}
+              >
+                {(someUndivided || !form.divisionId) && <option value="">{t("divisions.none")}</option>}
+                {divisions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label={t("studentsStudentFormDialog.class")} required>
             <Select
               className={inputClass}
@@ -647,6 +709,7 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
                 }))
               }
             >
+              {divisions.length > 0 && classList.length === 0 && <option value="">—</option>}
               {classGroups.map((g) =>
                 g.label === null ? (
                   g.names.map((c) => (
@@ -711,15 +774,15 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
               value={form.academicYear}
               onChange={(e) => {
                 const nextYear = e.target.value;
-                const classes = classNamesForYear(nextYear);
-                setForm((f) => ({
-                  ...f,
-                  academicYear: nextYear,
-                  className: classes.includes(f.className)
-                    ? f.className
-                    : classes[0] ?? "",
-                  section: "",
-                }));
+                setForm((f) => {
+                  const classes = classesOfDivision(nextYear, f.divisionId);
+                  return {
+                    ...f,
+                    academicYear: nextYear,
+                    className: classes.includes(f.className) ? f.className : classes[0] ?? "",
+                    section: "",
+                  };
+                });
               }}
             >
               {years.map((y) => (

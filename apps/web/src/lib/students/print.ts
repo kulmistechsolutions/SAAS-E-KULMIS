@@ -7,6 +7,7 @@ import { studentClassLabel, studentSectionNames } from "./types";
 import { printStudentDocument } from "@/lib/documents/student-docs";
 import type { DocDesign } from "@/lib/documents/doc-shell";
 import { designFor } from "@/lib/print/design-store";
+import { activeDivisions, divisionNameOfClass } from "@/lib/academics/store";
 
 export interface StudentFieldDef {
   key: string;
@@ -31,6 +32,7 @@ export const STUDENT_EXPORT_FIELDS: StudentFieldDef[] = [
   { key: "parentName", label: "Parent Name", value: (r) => r.parent.name },
   { key: "parentPhone", label: "Parent Phone", value: (r) => r.parent.phone },
   { key: "className", label: "Class", value: (r) => studentClassLabel(r) },
+  { key: "division", label: "Division", value: (r) => divisionNameOfClass(r.className) || "—" },
   {
     key: "section",
     label: "Section",
@@ -50,6 +52,13 @@ export const STUDENT_EXPORT_FIELDS: StudentFieldDef[] = [
   { key: "motherName", label: "Mother's Name", value: (r) => r.motherName ?? "—" },
   { key: "notes", label: "Notes", value: (r) => r.notes ?? "—" },
 ];
+
+/** The columns to offer: Division only where the school has divisions. */
+export function studentExportFields(): StudentFieldDef[] {
+  return activeDivisions().length > 0
+    ? STUDENT_EXPORT_FIELDS
+    : STUDENT_EXPORT_FIELDS.filter((f) => f.key !== "division");
+}
 
 /** Matches what the list print/export used to show unconditionally. */
 export const DEFAULT_STUDENT_EXPORT_FIELDS = [

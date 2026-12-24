@@ -1,5 +1,6 @@
 import type { StudentFormTemplate } from "@/lib/settings/types";
 import type { ImportRow } from "@/lib/students/store";
+import { activeDivisionId, activeDivisions, classNamesForYear, divisionInUseOfClass } from "@/lib/academics/store";
 
 /**
  * One Excel/CSV import layout per registration form template.
@@ -112,13 +113,52 @@ const TRADITIONAL: ImportTemplate = {
 export function importTemplateFor(
   template: StudentFormTemplate,
 ): ImportTemplate {
-  return template === "DETAILED" ? TRADITIONAL : STANDARD;
+  return withDivision(template === "DETAILED" ? TRADITIONAL : STANDARD);
 }
+
+/**
+ * A school that runs as several divisions gets one more column, last, so files
+ * made before still import. A school without divisions never sees it. The two
+ * example rows use its own divisions and classes.
+ */
+function withDivision(base: ImportTemplate): ImportTemplate {
+  const divisions = activeDivisions();
+  if (divisions.length === 0) return base;
+  const current = divisions.find((d) => d.id === activeDivisionId());
+  const examples = current ? [current, current] : [divisions[0]!, divisions[1] ?? divisions[0]!];
+  const classAt = base.columns.indexOf("className");
+  const sectionAt = base.columns.indexOf("section");
+  const classes = classNamesForYear(undefined, { allDivisions: true });
+  const [head, ...rows] = base.sample.split("\n");
+  return {
+    ...base,
+    headers: [...base.headers, "Division"],
+    optional: [...(base.optional ?? []), "Division"],
+    columns: [...base.columns, "division"],
+    sample: [
+      `${head},Division`,
+      ...rows.map((row, i) => {
+        const cells = row.split(",");
+        const d = examples[i % examples.length]!;
+        const own = classes.filter((c) => divisionInUseOfClass(c) === d.id);
+        const cls = own[i] ?? own[0];
+        if (cls) {
+          cells[classAt] = csvCell(cls);
+          cells[sectionAt] = "";
+        }
+        return [...cells, csvCell(d.name)].join(",");
+      }),
+    ].join("\n"),
+  };
+}
+
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /** Triggers a browser download of a template's starter file. */
 export function downloadImportTemplate(template: StudentFormTemplate): void {
   const { sample, filename } = importTemplateFor(template);
-  const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+  // The mark lets Excel read Arabic and accented division or class names.
+  const blob = new Blob(["\uFEFF", sample], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

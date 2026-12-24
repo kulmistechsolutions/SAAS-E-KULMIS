@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { ApiError, getAccessToken } from "@/lib/api";
 import { getCachedAuthUser } from "@/lib/auth";
 import {
+  activeDivisions,
+  divisionInUseOfClass,
   ensureAcademicsLoaded,
   getAcademicsState,
   isHiddenCustomClass,
@@ -874,6 +876,8 @@ export interface ImportRow {
   placeOfBirth?: string;
   district?: string;
   motherName?: string;
+  /** Only in files of a school that has divisions; checked against the class. */
+  division?: string;
   [key: string]: string | undefined;
 }
 
@@ -898,6 +902,26 @@ function importRowKey(row: ImportRow): string {
     norm(row.className ?? ""),
     norm(row.section ?? ""),
   ].join("|");
+}
+
+/**
+ * A student's division is their class's, so the column is a check rather than
+ * a second place to keep it: a row naming the wrong one is refused instead of
+ * the student quietly landing in the other part of the school. Blank is fine.
+ */
+function divisionMismatch(className: string, division?: string): string | undefined {
+  const wanted = division?.trim();
+  const divisions = activeDivisions();
+  if (!wanted || divisions.length === 0) return undefined;
+  const named = divisions.find((d) => norm(d.name) === norm(wanted));
+  if (!named) {
+    return `Division "${wanted}" was not found. This school has: ${divisions.map((d) => d.name).join(", ")}.`;
+  }
+  const actual = divisions.find((d) => d.id === divisionInUseOfClass(className));
+  if (actual?.id === named.id) return undefined;
+  return actual
+    ? `Class "${className}" is in ${actual.name}, not ${named.name}.`
+    : `Class "${className}" is not in any division yet. Put it in ${named.name} under Settings → Divisions first.`;
 }
 
 function validateImportRow(
@@ -962,6 +986,10 @@ function validateImportRow(
   const { classId, error: classErr } = resolveClassId(className, academicYear);
   if (!classId) {
     return { row: line, data: row, status: "invalid", message: classErr };
+  }
+  const divisionErr = divisionMismatch(className, row.division);
+  if (divisionErr) {
+    return { row: line, data: row, status: "invalid", message: divisionErr };
   }
   const sec = resolveSectionId(classId, section);
   if (sec.error) {

@@ -16,9 +16,12 @@ import { SettingsToggle } from "@/components/settings/settings-toggle";
 import { useSettingsSection } from "@/components/settings/use-settings-section";
 import type { StudentFormTemplate } from "@/lib/settings/types";
 import { cn } from "@/lib/utils";
+import { useAcademicsState } from "@/lib/academics/store";
 
 export default function StudentSettingsPage() {
   const t = useT();
+  // The import columns listed here include Division where the school has them.
+  useAcademicsState();
   const { draft, update, dirty, cancel, resetToDefault, save, saving } =
     useSettingsSection("students");
   // Switching the form is a visible change to how every future registration

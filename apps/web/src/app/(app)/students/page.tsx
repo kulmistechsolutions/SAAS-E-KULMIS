@@ -53,7 +53,7 @@ import { AcademicYearSelect } from "@/components/academics/academic-year-select"
 import { genderLabel, money, shortDate } from "@/lib/students/format";
 import {
   DEFAULT_STUDENT_EXPORT_FIELDS,
-  STUDENT_EXPORT_FIELDS,
+  studentExportFields,
   exportStudentsCsv,
   printStudentProfile,
   printStudentsList,
@@ -800,7 +800,7 @@ export default function StudentsPage() {
             ? t("students.selectFieldsToPrintDesc")
             : t("students.selectFieldsToExportDesc")
         }
-        fields={STUDENT_EXPORT_FIELDS}
+        fields={studentExportFields()}
         defaultSelected={lastFields}
         confirmLabel={
           fieldDialogMode === "print" ? t("students.print") : t("students.export")
