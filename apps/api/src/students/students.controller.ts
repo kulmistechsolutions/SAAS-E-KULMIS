@@ -170,6 +170,26 @@ export class StudentsController {
     );
   }
 
+  /** One student's whole attendance history, over any dates. */
+  @RequirePermission("students.view", "attendance.view")
+  @Get(":id/attendance-sheet")
+  async attendanceSheet(
+    @CurrentUser() me: AuthUser,
+    @Param("id") id: string,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+    @Query("shiftId") shiftId?: string,
+    @Query("status") status?: string,
+  ) {
+    const scope = await this.scope.attendanceScope(me);
+    return this.students.attendanceSheet(
+      me.schoolId,
+      id,
+      { dateFrom, dateTo, shiftId, status },
+      this.scope.attendeeWhere(scope),
+    );
+  }
+
   @Roles(UserRole.ADMINISTRATOR)
   @RequirePermission("students.update")
   @Post(":id/photo")

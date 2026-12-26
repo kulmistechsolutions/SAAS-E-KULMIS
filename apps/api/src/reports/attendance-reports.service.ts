@@ -1,6 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ReportData } from "./fee-reports.service";
+import {
+  dateWindow,
+  historyWhere,
+  studentSheets,
+  totalsOf,
+  type HistoryFilters,
+} from "../attendance/student-history";
 
 export interface AttendanceReportFilters {
   academicYear?: string;
@@ -15,7 +22,22 @@ export interface AttendanceReportFilters {
   shift?: string;
   /** Student-attendance shift id (AttendanceShift.id) — schools can define any number of named shifts. */
   shiftId?: string;
+  /** A stretch of days; takes the place of `month` when either is given. */
+  dateFrom?: string;
+  dateTo?: string;
   search?: string;
+  /** What this user may see (ScopeService.studentWhere). Empty = everything. */
+  scopeWhere?: Record<string, unknown>;
+}
+
+/** The most rows one history report carries; past it the report says so. */
+const HISTORY_LIMIT = 20000;
+
+/** The days a report covers: the dates given, else the month, else all. */
+function periodWhere(f: AttendanceReportFilters) {
+  if (f.dateFrom || f.dateTo) return dateWindow(f);
+  const range = monthRange(f.month);
+  return range ? { date: range } : {};
 }
 
 function monthRange(value?: string): { gte: Date; lt: Date } | null {
@@ -142,6 +164,87 @@ export class AttendanceReportsService {
     }
   }
 
+  /**
+   * Every student with how they attended over the period, one line each — the
+   * list a student's own history is opened from.
+   *
+   * Students nobody marked are listed too, with no rate rather than 0%: "not
+   * recorded" and "never came" are different facts about a child.
+   */
+  async studentList(schoolId: string, filters: AttendanceReportFilters) {
+    return this.prisma.forTenant(schoolId, async (tx) => {
+      const classId = await this.resolveClassId(tx, schoolId, filters.className, filters.academicYear);
+      if (filters.className && !classId) return { students: [] };
+      const sectionId = await this.resolveSectionId(tx, schoolId, classId, filters.section);
+      const classes = await this.classScope(tx, classId, filters.divisionId);
+      const scope = filters.scopeWhere ?? {};
+      const inClass = { ...classes, ...(sectionId ? { sectionId } : {}) };
+
+      const counts = await tx.studentAttendance.groupBy({
+        by: ["studentId", "status"],
+        where: {
+          ...historyWhere({ ...filters, status: undefined }),
+          AND: [scope],
+          ...inClass,
+        },
+        _count: { _all: true },
+      });
+      const byStudent = new Map<string, Record<string, number>>();
+      for (const c of counts) {
+        const cur = byStudent.get(c.studentId) ?? {};
+        cur[c.status] = c._count._all;
+        byStudent.set(c.studentId, cur);
+      }
+
+      const students = await tx.student.findMany({
+        where: {
+          OR: [
+            { id: { in: [...byStudent.keys()] } },
+            { status: "ACTIVE", AND: [scope], ...inClass },
+          ],
+        },
+        select: {
+          id: true,
+          ...STUDENT_CONTACT,
+          class: { select: { name: true, orderIndex: true } },
+          section: { select: { name: true } },
+        },
+      });
+      return {
+        students: students
+          .sort(
+            (a, b) =>
+              a.class.orderIndex - b.class.orderIndex ||
+              a.class.name.localeCompare(b.class.name) ||
+              (a.section?.name ?? "").localeCompare(b.section?.name ?? "") ||
+              a.fullName.localeCompare(b.fullName),
+          )
+          .map((s) => ({
+            id: s.id,
+            code: s.code,
+            name: s.fullName,
+            className: s.class.name,
+            section: s.section?.name ?? null,
+            parent: s.parent?.name ?? null,
+            parentPhone: s.parent?.phone || s.phone || null,
+            ...totalsOf(byStudent.get(s.id) ?? {}),
+          })),
+      };
+    });
+  }
+
+  /** The full history of up to 60 students at a time, for printing a class. */
+  sheets(
+    schoolId: string,
+    studentIds: string[],
+    filters: HistoryFilters,
+    scopeWhere: Record<string, unknown> = {},
+  ) {
+    return this.prisma.forTenant(schoolId, (tx) =>
+      studentSheets(tx, { id: { in: studentIds.slice(0, 60) }, AND: [scopeWhere] }, filters),
+    );
+  }
+
   /** The classes a report covers: the one named, else its division's, else all. */
   private async classScope(
     tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
@@ -198,6 +301,7 @@ export class AttendanceReportsService {
       const rows = await tx.studentAttendance.findMany({
         where: {
           date,
+          AND: [filters.scopeWhere ?? {}],
           ...(await this.classScope(tx, classId, filters.divisionId)),
           ...(sectionId ? { sectionId } : {}),
           ...(filters.status ? { status: filters.status as never } : {}),
@@ -243,6 +347,7 @@ export class AttendanceReportsService {
           { key: "status", label: "Status" },
         ],
         rows: filtered.map((r) => ({
+          studentId: r.studentId,
           student: r.student.fullName,
           code: r.student.code,
           className: classById.get(r.classId) ?? "—",
@@ -261,7 +366,7 @@ export class AttendanceReportsService {
   }
 
   private async monthly(schoolId: string, filters: AttendanceReportFilters): Promise<ReportData> {
-    const range = monthRange(filters.month);
+    const period = periodWhere(filters);
     return this.prisma.forTenant(schoolId, async (tx) => {
       const classId = await this.resolveClassId(tx, schoolId, filters.className, filters.academicYear);
       const sectionId = await this.resolveSectionId(tx, schoolId, classId, filters.section);
@@ -271,7 +376,9 @@ export class AttendanceReportsService {
 
       const rows = await tx.studentAttendance.findMany({
         where: {
-          ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
+          ...period,
+          AND: [filters.scopeWhere ?? {}],
+          ...(filters.shiftId ? { shiftId: filters.shiftId } : {}),
           ...(await this.classScope(tx, classId, filters.divisionId)),
           ...(sectionId ? { sectionId } : {}),
         },
@@ -331,6 +438,7 @@ export class AttendanceReportsService {
         rows: entries.map(([id, v]) => {
           const s = studentById.get(id);
           return {
+            studentId: id,
             student: s?.fullName ?? "—",
             code: s?.code ?? "—",
             className: s?.class.name ?? "—",
@@ -358,7 +466,7 @@ export class AttendanceReportsService {
     filters: AttendanceReportFilters,
     mode: "class" | "section",
   ): Promise<ReportData> {
-    const range = monthRange(filters.month);
+    const period = periodWhere(filters);
     return this.prisma.forTenant(schoolId, async (tx) => {
       const classId = await this.resolveClassId(tx, schoolId, filters.className, filters.academicYear);
       if (filters.className && !classId) {
@@ -367,7 +475,9 @@ export class AttendanceReportsService {
 
       const rows = await tx.studentAttendance.findMany({
         where: {
-          ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
+          ...period,
+          AND: [filters.scopeWhere ?? {}],
+          ...(filters.shiftId ? { shiftId: filters.shiftId } : {}),
           ...(await this.classScope(tx, classId, filters.divisionId)),
         },
         select: { classId: true, sectionId: true, status: true },
@@ -422,14 +532,39 @@ export class AttendanceReportsService {
         return { columns: [], rows: [], summary: [{ label: "Records", value: "0" }] };
       }
 
+      // Searched in the database: looking through only the newest rows is how
+      // a student with older marks used to come back as having none.
+      const q = filters.search?.trim();
+      const text = q ? { contains: q, mode: "insensitive" as const } : null;
+      const where = {
+        ...historyWhere({ shiftId: filters.shiftId, status: filters.status }),
+        ...periodWhere(filters),
+        AND: [filters.scopeWhere ?? {}],
+        ...(await this.classScope(tx, classId, filters.divisionId)),
+        ...(sectionId ? { sectionId } : {}),
+        ...(text
+          ? {
+              student: {
+                OR: [
+                  { fullName: text },
+                  { code: text },
+                  { phone: text },
+                  { parent: { OR: [{ name: text }, { phone: text }] } },
+                ],
+              },
+            }
+          : {}),
+      };
+      const counts = await tx.studentAttendance.groupBy({ by: ["status"], where, _count: { _all: true } });
+      const total = totalsOf(Object.fromEntries(counts.map((c) => [c.status, c._count._all])));
       const rows = await tx.studentAttendance.findMany({
-        where: {
-          ...(await this.classScope(tx, classId, filters.divisionId)),
-          ...(sectionId ? { sectionId } : {}),
+        where,
+        include: {
+          student: { select: STUDENT_CONTACT },
+          shift: { select: { name: true } },
         },
-        include: { student: { select: STUDENT_CONTACT } },
-        orderBy: [{ date: "desc" }],
-        take: 2000,
+        orderBy: [{ date: "desc" }, { student: { fullName: "asc" } }],
+        take: HISTORY_LIMIT,
       });
 
       const classIds = [...new Set(rows.map((r) => r.classId))];
@@ -441,16 +576,6 @@ export class AttendanceReportsService {
       const classById = new Map(classes.map((c) => [c.id, c.name]));
       const sectionById = new Map(sections.map((s) => [s.id, s.name]));
 
-      const q = filters.search?.trim().toLowerCase();
-      const filtered = q
-        ? rows.filter(
-            (r) =>
-              r.student.fullName.toLowerCase().includes(q) ||
-              r.student.code.toLowerCase().includes(q) ||
-              contactMatches(r.student, q),
-          )
-        : rows;
-
       return {
         columns: [
           { key: "student", label: "Student" },
@@ -458,21 +583,34 @@ export class AttendanceReportsService {
           { key: "className", label: "Class" },
           { key: "section", label: "Section" },
           ...PARENT_COLUMNS,
+          { key: "shift", label: "Shift" },
           { key: "date", label: "Date" },
           { key: "status", label: "Status" },
         ],
-        rows: filtered.map((r) => ({
+        rows: rows.map((r) => ({
+          studentId: r.studentId,
           student: r.student.fullName,
           code: r.student.code,
           className: classById.get(r.classId) ?? "—",
           section: r.sectionId ? (sectionById.get(r.sectionId) ?? "—") : "—",
           ...parentContact(r.student),
+          shift: r.shift?.name ?? "—",
           date: r.date.toISOString().slice(0, 10),
           status: r.status,
         })),
         summary: [
-          { label: "Records", value: String(filtered.length) },
-          ...statusSummary(filtered.map((r) => r.status)),
+          {
+            label: "Records",
+            value:
+              total.total > rows.length
+                ? `${rows.length} newest of ${total.total}`
+                : String(total.total),
+          },
+          { label: "Present", value: String(total.present) },
+          { label: "Late", value: String(total.late) },
+          { label: "Absent", value: String(total.absent) },
+          { label: "Excused", value: String(total.excused) },
+          { label: "Rate", value: pct(total.present + total.late, total.total) },
         ],
       };
     });

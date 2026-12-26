@@ -15,8 +15,9 @@ describe("attendance reports count every status", () => {
     }
   });
 
-  it("daily and history use the shared counter", () => {
-    expect(src.split("...statusSummary(filtered.map((r) => r.status)),").length - 1).toBe(2);
+  it("daily uses the shared counter; history counts in the database, past the rows it lists", () => {
+    expect(src.split("...statusSummary(filtered.map((r) => r.status)),").length - 1).toBe(1);
+    expect(src).toContain('groupBy({ by: ["status"], where');
   });
 
   it("monthly gives each student a column for every status", () => {

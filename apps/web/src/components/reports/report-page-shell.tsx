@@ -53,6 +53,9 @@ import {
 } from "@/lib/reports/print";
 import { Dialog } from "@/components/ui/dialog";
 import { useShifts } from "@/lib/teachers/shifts";
+import { StudentHistoryDialog, useAttendanceShiftList } from "@/components/attendance/student-history-panel";
+import { presetRange } from "@/lib/attendance/student-history";
+import type { PeriodValue } from "@/components/attendance/period-filter";
 import { ReportBarChart } from "./report-chart";
 import type { ReportDef, ReportFilterKey, ReportFilters } from "@/lib/reports/types";
 import { cn } from "@/lib/utils";
@@ -120,6 +123,7 @@ const FILTER_LABELS: Record<ReportFilterKey, string> = {
   dateFrom: "From Date",
   dateTo: "To Date",
   shift: "Shift",
+  shiftId: "Shift",
   examId: "Exam",
   term: "Term",
   subject: "Subject",
@@ -138,6 +142,7 @@ const FILTER_ICONS: Partial<Record<ReportFilterKey, LucideIcon>> = {
   gender: UserRound,
   status: BadgeCheck,
   shift: Clock,
+  shiftId: Clock,
   examId: BookOpen,
   village: MapPin,
   district: MapPin,
@@ -388,6 +393,7 @@ interface ReportPeriod {
 export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
   const t = useT();
   const shiftOptions = useShifts();
+  const rollCalls = useAttendanceShiftList();
   const mounted = useHydrated();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ReportFilters>({});
@@ -654,7 +660,9 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
           value:
             filters[k as ReportFilterKey] === NONE_RECORDED
               ? "None recorded"
-              : String(filters[k as ReportFilterKey]),
+              : k === "shiftId"
+                ? (rollCalls.find((s) => s.id === filters.shiftId)?.name ?? "—")
+                : String(filters[k as ReportFilterKey]),
         }))
         // A printed page has to say it holds one division and not the school.
         .concat(
@@ -665,7 +673,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
         .concat(search.trim() ? [{ label: "Search", value: search.trim() }] : []),
       data: { ...data, columns: visibleColumns, rows: sorted },
     }),
-    [report.title, filters, year, data, visibleColumns, sorted, search],
+    [report.title, filters, year, data, visibleColumns, sorted, search, rollCalls],
   );
 
   /**
@@ -686,6 +694,24 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
   );
 
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [historyOf, setHistoryOf] = useState<
+    { id: string; name: string; code?: string; className?: string | null } | null
+  >(null);
+  /** A student opened from a report opens on the days that report covers. */
+  const historyPeriod = useMemo<PeriodValue>(() => {
+    if (filters.dateFrom || filters.dateTo) {
+      return { preset: "custom", dateFrom: filters.dateFrom ?? "", dateTo: filters.dateTo ?? "" };
+    }
+    if (filters.month) {
+      const [y, m] = filters.month.split("-").map(Number);
+      return {
+        preset: "custom",
+        dateFrom: `${filters.month}-01`,
+        dateTo: new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10),
+      };
+    }
+    return { preset: "last3Months", ...presetRange("last3Months") };
+  }, [filters.dateFrom, filters.dateTo, filters.month]);
   const previewHtml = useMemo(
     () => (previewOpen ? reportDocumentHtml(documentOptions) : ""),
     [previewOpen, documentOptions],
@@ -1012,6 +1038,19 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
                 </Select>
               </FilterField>
             )}
+            {/* A school that takes one register a day has no shift to choose. */}
+            {report.filters.includes("shiftId") && rollCalls.length > 0 && (
+              <FilterField label={FILTER_LABELS.shiftId} icon={FILTER_ICONS.shiftId}>
+                <Select value={filters.shiftId ?? ""} onChange={(e) => setFilter("shiftId", e.target.value)}>
+                  <option value="">{t("reportsReportPageShell.allShifts")}</option>
+                  {rollCalls.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </FilterField>
+            )}
             {report.filters.includes("examId") && (
               <FilterField label={FILTER_LABELS.examId} icon={FILTER_ICONS.examId}>
                 <Select value={filters.examId ?? ""} onChange={(e) => setFilter("examId", e.target.value)}>
@@ -1173,7 +1212,25 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
                               : "text-start",
                         )}
                       >
-                        <ReportCell value={row[c.key]} column={c} isPerson={c.key === personKey} />
+                        {c.key === personKey && categoryId === "attendance" && row.studentId ? (
+                          <button
+                            type="button"
+                            title={t("attendanceHistory.open")}
+                            onClick={() =>
+                              setHistoryOf({
+                                id: String(row.studentId),
+                                name: String(row[c.key]),
+                                code: row.code === undefined ? undefined : String(row.code),
+                                className: row.className === undefined ? null : String(row.className),
+                              })
+                            }
+                            className="text-start text-primary underline-offset-2 hover:underline"
+                          >
+                            <ReportCell value={row[c.key]} column={c} isPerson />
+                          </button>
+                        ) : (
+                          <ReportCell value={row[c.key]} column={c} isPerson={c.key === personKey} />
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -1200,6 +1257,13 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
       <p className="text-center text-xs text-muted-foreground">
         {t("reportsReportPageShell.readOnlyReport")} {sorted.length} {t("reportsReportPageShell.totalRecordSGenerated")} {new Date().toLocaleString()}
       </p>
+
+      <StudentHistoryDialog
+        student={historyOf}
+        period={historyPeriod}
+        shiftId={filters.shiftId}
+        onClose={() => setHistoryOf(null)}
+      />
 
       {/* ── The document itself, before it is printed ───────────────── */}
       <Dialog

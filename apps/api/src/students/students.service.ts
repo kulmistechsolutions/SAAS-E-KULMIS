@@ -43,6 +43,7 @@ import { studentInClassWhere } from "./student-class.util";
 
 import { nextParentCode, nextStudentCode } from "./code-allocator";
 import { decideParentChange } from "./parent-link";
+import { studentSheets, type HistoryFilters } from "../attendance/student-history";
 
 const DEFAULT_PARENT_PASSWORD = "12345";
 
@@ -946,6 +947,20 @@ export class StudentsService {
    * student is doing now — which is what a school looking back at a finished
    * year actually needs to see.
    */
+  /** Any stretch of one student's attendance, day by day, with its totals. */
+  async attendanceSheet(
+    schoolId: string,
+    studentId: string,
+    filters: HistoryFilters,
+    scopeWhere: Record<string, unknown> = {},
+  ) {
+    const [sheet] = await this.prisma.forTenant(schoolId, (tx) =>
+      studentSheets(tx, { id: studentId, AND: [scopeWhere] }, filters),
+    );
+    if (!sheet) throw new NotFoundException("That student is not in a class you can see.");
+    return sheet;
+  }
+
   async attendanceHistory(
     schoolId: string,
     studentId: string,

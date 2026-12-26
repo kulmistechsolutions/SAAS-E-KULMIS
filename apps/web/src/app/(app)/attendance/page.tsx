@@ -14,6 +14,7 @@ import {
   Eye,
   FileText,
   GraduationCap,
+  History,
   LayoutDashboard,
   Printer,
   RefreshCw,
@@ -48,7 +49,12 @@ import {
   apiAttendanceOverview,
   type AttendanceOverview,
 } from "@/lib/attendance/api";
-import { printAttendanceReport } from "@/lib/attendance/report-print";
+import {
+  attendanceReportHtml,
+  printAttendanceReport,
+  type AttendanceReportOptions,
+} from "@/lib/attendance/report-print";
+import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 
 /**
  * The attendance dashboard.
@@ -79,6 +85,7 @@ const NAV: NavItem[] = [
   { title: "Shift Management", href: "/attendance/shifts", icon: Clock },
   { title: "Time Rules", href: "/attendance/time-rules", icon: AlarmClock, roles: ["ADMINISTRATOR", "SUPER_ADMINISTRATOR"] },
   { title: "Shift Comparison", href: "/attendance/sessions", icon: Columns3 },
+  { title: "Student History", href: "/attendance/history", icon: History },
 ];
 
 const WINDOWS = [7, 14, 30, 90];
@@ -107,6 +114,7 @@ export default function AttendanceDashboardPage() {
   const [data, setData] = useState<AttendanceOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const mine = ++latestLoad.current;
@@ -169,15 +177,17 @@ export default function AttendanceDashboardPage() {
    * four. Every one of them is built from the figures already on screen, so
    * the paper and the page can never disagree.
    */
-  function generate(scope: ReportScope) {
+  function generate(scope: ReportScope, view: boolean) {
     if (!data) return;
+    const out = (opts: AttendanceReportOptions) =>
+      view ? setPreview(attendanceReportHtml(opts)) : printAttendanceReport(opts);
 
     if (scope.kind === "WINDOW") {
       if (data.byClass.length === 0) {
         toast("Nothing was marked in this window.", "error");
         return;
       }
-      printAttendanceReport({
+      out({
         kind: "RANGE",
         scope: [
           { label: "Period", value: `Last ${days} days, to ${date}` },
@@ -226,7 +236,7 @@ export default function AttendanceDashboardPage() {
       rows.reduce((n, r) => n + r[k], 0);
     const markedRows = sum("present") + sum("absent") + sum("late") + sum("excused");
 
-    printAttendanceReport({
+    out({
       kind: "DAILY",
       scope: [
         { label: "Date", value: date },
@@ -664,6 +674,12 @@ export default function AttendanceDashboardPage() {
         </Panel>
       </div>
 
+      <DocumentPreviewDialog
+        open={preview !== null}
+        title="Attendance Report"
+        html={preview}
+        onClose={() => setPreview(null)}
+      />
       {reportOpen && data && (
         <ReportDialog
           date={date}
@@ -708,7 +724,7 @@ function ReportDialog({
   registers: AttendanceOverview["registers"];
   classCount: number;
   onClose: () => void;
-  onGenerate: (scope: ReportScope) => void;
+  onGenerate: (scope: ReportScope, view: boolean) => void;
 }) {
   const classes = useMemo(() => {
     const seen = new Map<string, string>();
@@ -751,6 +767,15 @@ function ReportDialog({
       disabled: classCount === 0,
     },
   ];
+
+  const t = useT();
+  const disabled = choices.find((c) => c.id === kind)?.disabled;
+  const chosen: ReportScope =
+    kind === "CLASS"
+      ? { kind, value: classId }
+      : kind === "SHIFT"
+        ? { kind, value: shift }
+        : { kind };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -825,19 +850,11 @@ function ReportDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() =>
-              onGenerate(
-                kind === "CLASS"
-                  ? { kind: "CLASS", value: classId }
-                  : kind === "SHIFT"
-                    ? { kind: "SHIFT", value: shift }
-                    : { kind },
-              )
-            }
-            disabled={choices.find((c) => c.id === kind)?.disabled}
-          >
-            <Printer className="me-2 h-4 w-4" /> Generate
+          <Button variant="outline" onClick={() => onGenerate(chosen, false)} disabled={disabled}>
+            <Printer className="me-2 h-4 w-4" /> {t("attendanceHistory.print")}
+          </Button>
+          <Button onClick={() => onGenerate(chosen, true)} disabled={disabled}>
+            <Eye className="me-2 h-4 w-4" /> {t("attendanceHistory.view")}
           </Button>
         </div>
       </div>

@@ -19,6 +19,7 @@ import { ExpenseReportsService } from "./expense-reports.service";
 import { FinancialReportsService } from "./financial-reports.service";
 import { QuizReportsService } from "./quiz-reports.service";
 import { AttendanceReportsService } from "./attendance-reports.service";
+import { ScopeService } from "../scope/scope.service";
 import { SchoolPeriodService } from "./school-period.service";
 import { Roles } from "../auth/roles.decorator";
 import { STAFF_ROLES } from "../auth/role-groups";
@@ -41,6 +42,7 @@ export class ReportsController {
     private readonly quizReports: QuizReportsService,
     private readonly attendanceReports: AttendanceReportsService,
     private readonly period: SchoolPeriodService,
+    private readonly scope: ScopeService,
   ) {}
 
   /**
@@ -317,7 +319,7 @@ export class ReportsController {
   @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER, UserRole.EXAM_MANAGER, UserRole.ATTENDANCE_OFFICER, UserRole.ACADEMIC_MANAGER)
   @RequirePermission("attendance.view")
   @Get("attendance-reports/:slug")
-  attendanceReportsBySlug(
+  async attendanceReportsBySlug(
     @CurrentUser() me: AuthUser,
     @Param("slug") slug: string,
     @Query("academicYear") academicYear?: string,
@@ -330,6 +332,8 @@ export class ReportsController {
     @Query("shift") shift?: string,
     @Query("shiftId") shiftId?: string,
     @Query("search") search?: string,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
   ) {
     return this.attendanceReports.build(me.schoolId, slug, {
       academicYear,
@@ -342,7 +346,66 @@ export class ReportsController {
       shift,
       shiftId,
       search,
+      dateFrom,
+      dateTo,
+      scopeWhere: this.scope.studentWhere(await this.attendanceScope(me)),
     });
+  }
+
+  /**
+   * An officer reads the registers of the classes they were given and a
+   * teacher those of the classes they teach, as on every other screen; the
+   * reports used to answer with the whole school.
+   */
+  private attendanceScope(me: AuthUser) {
+    return this.scope.attendanceScope(me);
+  }
+
+  /** Every student with their attendance totals over a period. */
+  @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER, UserRole.EXAM_MANAGER, UserRole.ATTENDANCE_OFFICER, UserRole.ACADEMIC_MANAGER)
+  @RequirePermission("attendance.view")
+  @Get("attendance-students")
+  async attendanceStudents(
+    @CurrentUser() me: AuthUser,
+    @Query("academicYear") academicYear?: string,
+    @Query("className") className?: string,
+    @Query("divisionId") divisionId?: string,
+    @Query("section") section?: string,
+    @Query("shiftId") shiftId?: string,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    return this.attendanceReports.studentList(me.schoolId, {
+      academicYear,
+      className,
+      divisionId,
+      section,
+      shiftId,
+      dateFrom,
+      dateTo,
+      scopeWhere: this.scope.studentWhere(await this.attendanceScope(me)),
+    });
+  }
+
+  /** The day-by-day history of several students, to print a class at once. */
+  @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER, UserRole.EXAM_MANAGER, UserRole.ATTENDANCE_OFFICER, UserRole.ACADEMIC_MANAGER)
+  @RequirePermission("attendance.view")
+  @Get("attendance-students/sheets")
+  async attendanceSheets(
+    @CurrentUser() me: AuthUser,
+    @Query("studentIds") studentIds?: string,
+    @Query("shiftId") shiftId?: string,
+    @Query("status") status?: string,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    const ids = (studentIds ?? "").split(",").filter(Boolean);
+    return this.attendanceReports.sheets(
+      me.schoolId,
+      ids,
+      { shiftId, status, dateFrom, dateTo },
+      this.scope.attendeeWhere(await this.attendanceScope(me)),
+    );
   }
 
   @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER, UserRole.EXAM_MANAGER)

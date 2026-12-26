@@ -12,6 +12,7 @@ import {
   CheckCheck,
   Clock,
   FileDown,
+  Eye,
   Loader2,
   Printer,
   Save,
@@ -43,7 +44,13 @@ import {
 import {
   exportStudentAttendanceCsv, studentAttendanceExportSpec,
 } from "@/lib/attendance/print";
-import { printAttendanceReport } from "@/lib/attendance/report-print";
+import {
+  attendanceReportHtml,
+  printAttendanceReport,
+  type AttendanceReportOptions,
+} from "@/lib/attendance/report-print";
+import { StudentHistoryDialog } from "@/components/attendance/student-history-panel";
+import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 import {
   activeAcademicYear,
   classByName,
@@ -192,6 +199,10 @@ function StudentAttendanceScreen() {
   const [reportRows, setReportRows] = useState<ApiAttendanceReportRow[]>([]);
   const [reportSummary, setReportSummary] = useState<{ label: string; value: string }[]>([]);
   const [reportLoading, setReportLoading] = useState(false);
+  const [reportPreview, setReportPreview] = useState<string | null>(null);
+  const [historyOf, setHistoryOf] = useState<
+    { id: string; name: string; code: string; className: string } | null
+  >(null);
 
   const [dashboard, setDashboard] = useState<
     AttendanceSummary & { totalStudents: number }
@@ -897,12 +908,13 @@ function StudentAttendanceScreen() {
                     )
                   }
                 />
-                <Button variant="outline" onClick={() => {
+                {([true, false] as const).map((view) => (
+                <Button key={String(view)} variant="outline" onClick={() => {
                   if (reportRows.length === 0) return toast("No records to print.", "error");
                   // Whatever the screen is showing, on school paper. The
                   // figures are the ones already computed above, not a second
                   // count that could disagree with the table under it.
-                  printAttendanceReport({
+                  const opts: AttendanceReportOptions = {
                     kind: "DAILY",
                     scope: [
                       { label: "Academic Year", value: year },
@@ -931,8 +943,14 @@ function StudentAttendanceScreen() {
                       date: r.date,
                       status: r.status,
                     })),
-                  });
-                }}><Printer className="me-2 h-4 w-4" /> {t("attendanceStudents.print")}</Button>
+                  };
+                  if (view) setReportPreview(attendanceReportHtml(opts));
+                  else printAttendanceReport(opts);
+                }}>
+                  {view ? <Eye className="me-2 h-4 w-4" /> : <Printer className="me-2 h-4 w-4" />}
+                  {t(view ? "attendanceHistory.view" : "attendanceStudents.print")}
+                </Button>
+                ))}
               </div>
 
               {reportRows.length > 0 && (
@@ -970,7 +988,16 @@ function StudentAttendanceScreen() {
                         reportRows.slice(0, 100).map((r, i) => (
                           <tr key={`${r.code}-${r.date}-${i}`} className="border-t">
                             <td className="px-4 py-2.5">{r.date}</td>
-                            <td className="px-4 py-2.5">{r.student}</td>
+                            <td className="px-4 py-2.5">
+                              <button
+                                type="button"
+                                title={t("attendanceHistory.open")}
+                                onClick={() => setHistoryOf({ id: r.studentId, name: r.student, code: r.code, className: r.className })}
+                                className="text-start font-medium text-primary underline-offset-2 hover:underline"
+                              >
+                                {r.student}
+                              </button>
+                            </td>
                             <td className="px-4 py-2.5">{r.className}</td>
                             <td className="px-4 py-2.5">{r.section}</td>
                             <td className="px-4 py-2.5">{r.shift}</td>
@@ -986,6 +1013,14 @@ function StudentAttendanceScreen() {
           )}
         </div>
       </div>
+
+      <DocumentPreviewDialog
+        open={reportPreview !== null}
+        title={t("attendanceStudents.studentAttendance")}
+        html={reportPreview}
+        onClose={() => setReportPreview(null)}
+      />
+      <StudentHistoryDialog student={historyOf} onClose={() => setHistoryOf(null)} />
     </div>
   );
 }

@@ -74,7 +74,7 @@ import type {
 } from "@/lib/examinations/types";
 import { Dialog } from "@/components/ui/dialog";
 import { ExamResultCard } from "@/components/examinations/exam-result-card";
-import { attendanceHistory, loadAttendanceHistory, type AttendanceSummary } from "@/lib/students/history";
+import { StudentHistoryPanel } from "@/components/attendance/student-history-panel";
 import { studentQuizHistory } from "@/lib/quiz/store";
 import { studentPromotionHistory } from "@/lib/promotions/store";
 import { PromotionTypeBadge } from "@/components/promotions/badges";
@@ -695,67 +695,7 @@ function StatPill({
 }
 
 function AttendanceTab({ student }: { student: StudentWithParent }) {
-  const tr = useT();
-  const [a, setA] = useState<AttendanceSummary>(() => attendanceHistory(student));
-  useEffect(() => {
-    void loadAttendanceHistory(student.id, 60).then(setA);
-  }, [student.id]);
-  const hasShifts = a.rows.some((r) => r.shiftName);
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-        <StatPill label={tr("students.totalMarked")} value={a.totalMarked} tone="bg-violet-500/10" />
-        <StatPill label={tr("students.present")} value={a.present} tone="bg-emerald-500/10" />
-        <StatPill label={tr("students.absent")} value={a.absent} tone="bg-rose-500/10" />
-        <StatPill label={tr("students.late")} value={a.late} tone="bg-amber-500/10" />
-        <StatPill label={tr("students.excused")} value={a.excused} tone="bg-indigo-500/10" />
-        <StatPill label={tr("students.attendance")} value={`${a.percentage}%`} tone="bg-sky-500/10" />
-      </div>
-      <div className="overflow-hidden rounded-xl border">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-secondary text-start text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">{tr("students.date")}</th>
-                {hasShifts && (
-                  <th className="px-4 py-2.5 font-medium">{tr("students.shift")}</th>
-                )}
-                <th className="px-4 py-2.5 font-medium">{tr("students.status")}</th>
-                <th className="px-4 py-2.5 font-medium" />
-              </tr>
-            </thead>
-            <tbody>
-              {a.rows.map((r, i) => (
-                <tr key={i} className="border-t">
-                  <td className="px-4 py-2.5">{shortDate(r.date)}</td>
-                  {hasShifts && (
-                    <td className="px-4 py-2.5 text-muted-foreground">
-                      {r.shiftName ?? "—"}
-                    </td>
-                  )}
-                  <td className="px-4 py-2.5">
-                    <Badge
-                      tone={
-                        r.status === "PRESENT"
-                          ? "success"
-                          : r.status === "LATE"
-                            ? "warning"
-                            : r.status === "EXCUSED"
-                              ? "info"
-                              : "danger"
-                      }
-                    >
-                      {statusLabel(r.status)}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+  return <StudentHistoryPanel studentId={student.id} />;
 }
 
 function CasesTab({ student }: { student: StudentWithParent }) {

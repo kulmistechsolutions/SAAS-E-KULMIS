@@ -258,6 +258,7 @@ export async function apiDeleteAttendanceShift(
 }
 
 export interface ApiAttendanceReportRow {
+  studentId: string;
   student: string;
   code: string;
   className: string;

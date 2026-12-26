@@ -90,6 +90,41 @@ export class ScopeService {
     return this.inherentlyScoped(role) ? [] : null;
   }
 
+  /**
+   * Whose attendance this user may read. As everywhere, except that a teacher
+   * reads the classes they teach: their classes are their teaching
+   * assignments, not the register grants an officer is given.
+   */
+  async attendanceScope(me: {
+    schoolId: string;
+    userId: string;
+    role: string;
+    permissionRole: string;
+  }): Promise<ScopeGrant[] | null> {
+    // A teacher given a custom role is still a teacher.
+    const teacher = me.role === "TEACHER";
+    const scope = await this.visibleScope(
+      me.schoolId,
+      me.userId,
+      teacher ? me.role : me.permissionRole,
+    );
+    if (!teacher || scope === null) return scope;
+    const taught = await this.prisma.forTenant(me.schoolId, (tx) =>
+      tx.teacherAssignment.findMany({
+        where: { teacher: { userId: me.userId } },
+        select: { classId: true, sectionId: true },
+      }),
+    );
+    return [...scope, ...taught];
+  }
+
+  /** A student in the scope by their own class or by an additional one. */
+  attendeeWhere(scope: ScopeGrant[] | null): Record<string, unknown> {
+    if (scope === null) return {};
+    const where = this.studentWhere(scope);
+    return { OR: [where, { extraClasses: { some: where } }] };
+  }
+
   async visibleClassIds(
     schoolId: string,
     userId: string,

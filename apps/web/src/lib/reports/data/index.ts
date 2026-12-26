@@ -128,7 +128,7 @@ async function fetchAttendanceReportAsync(
   const year = yearOf(filters);
   const params = withDivision(new URLSearchParams());
   params.set("academicYear", year);
-  for (const key of ["date", "month", "className", "section", "status", "shift", "search"] as const) {
+  for (const key of ["date", "month", "className", "section", "status", "shift", "shiftId", "dateFrom", "dateTo", "search"] as const) {
     const value = filters[key];
     if (value) params.set(key, String(value));
   }
@@ -136,8 +136,16 @@ async function fetchAttendanceReportAsync(
     return await api<ReportData>(
       `/reports/attendance-reports/${encodeURIComponent(slug)}?${params.toString()}`,
     );
-  } catch {
-    return emptyReport("Could not load attendance data.");
+  } catch (e) {
+    // A row saying "could not load" exported and printed like a record. No
+    // columns is how a report says it has nothing to show, and why.
+    return {
+      columns: [],
+      rows: [],
+      summary: [
+        { label: e instanceof Error ? e.message : "Could not load attendance data.", value: "" },
+      ],
+    };
   }
 }
 

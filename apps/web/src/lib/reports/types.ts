@@ -9,6 +9,8 @@ export type ReportFilterKey =
   | "dateFrom"
   | "dateTo"
   | "shift"
+  /** A student roll call (AttendanceShift), not a teacher's working shift. */
+  | "shiftId"
   | "examId"
   | "term"
   | "subject"
@@ -30,6 +32,7 @@ export interface ReportFilters {
   dateFrom?: string;
   dateTo?: string;
   shift?: string;
+  shiftId?: string;
   examId?: string;
   term?: string;
   subject?: string;

@@ -22,6 +22,8 @@ describe("parent contact on student attendance reports", () => {
   });
 
   it("finds a student by the parent's phone in the search box", () => {
-    expect(src.split("contactMatches(r.student, q)").length - 1).toBe(2);
+    expect(src).toContain("contactMatches(r.student, q)");
+    // The history searches in the database instead, for the same fields.
+    expect(src).toContain("{ parent: { OR: [{ name: text }, { phone: text }] } },");
   });
 });
