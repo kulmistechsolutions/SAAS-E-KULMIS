@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { classNameInDivision } from "@ekulmis/shared";
 import { ApiError, getAccessToken } from "@/lib/api";
 import { getCachedAuthUser } from "@/lib/auth";
 import {
@@ -909,6 +910,32 @@ function importRowKey(row: ImportRow): string {
 }
 
 /**
+ * A file says "Grade 1" and names the division; the school may keep that class
+ * as "Grade 1 (TQ)" (see resolveClassName). Without a division such a name
+ * could be either one, so the row is asked for it rather than guessed at.
+ */
+function classInDivision(row: ImportRow, academicYear: string): { row: ImportRow; error?: string } {
+  const typed = row.className?.trim();
+  const divisions = activeDivisions();
+  if (!typed || divisions.length === 0) return { row };
+  const names = getAcademicsState()
+    .classes.filter((c) => c.academicYear === academicYear)
+    .map((c) => c.name);
+  const own = (division: string) =>
+    names.find((n) => norm(n) === norm(classNameInDivision(typed, division)));
+
+  const wanted = row.division?.trim();
+  if (wanted) {
+    const name = own(wanted);
+    return { row: name ? { ...row, className: name } : row };
+  }
+  const twins = divisions.map((d) => own(d.name)).filter((n) => n && norm(n) !== norm(typed));
+  return names.some((n) => norm(n) === norm(typed)) && twins.length > 0
+    ? { row, error: `More than one division has "${typed}" (${[typed, ...twins].join(", ")}). Fill in the Division column.` }
+    : { row };
+}
+
+/**
  * A student's division is their class's, so the column is a check rather than
  * a second place to keep it: a row naming the wrong one is refused instead of
  * the student quietly landing in the other part of the school. Blank is fine.
@@ -929,11 +956,15 @@ function divisionMismatch(className: string, division?: string): string | undefi
 }
 
 function validateImportRow(
-  row: ImportRow,
+  typed: ImportRow,
   line: number,
   academicYear: string,
   seenInFile: Set<string>,
 ): ImportPreviewRow {
+  const { row, error: whichDivision } = classInDivision(typed, academicYear);
+  if (whichDivision) {
+    return { row: line, data: row, status: "invalid", message: whichDivision };
+  }
   const fullName = row.fullName?.trim();
   const genderRaw = row.gender?.trim().toUpperCase();
   const parentName = row.parentName?.trim();
@@ -1075,9 +1106,9 @@ export async function bulkImport(
   const seenInFile = new Set<string>();
 
   for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!;
     const line = i + 2;
-    const preview = validateImportRow(row, line, academicYear, seenInFile);
+    const preview = validateImportRow(rows[i]!, line, academicYear, seenInFile);
+    const row = preview.data;
 
     if (preview.status === "invalid") {
       result.failed++;

@@ -5,6 +5,7 @@ import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import { apiClassSubjectUsage, type ApiClassSubjectUsage } from "@/lib/academics/api";
 import Link from "next/link";
+import { plainClassName } from "@ekulmis/shared";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -36,6 +37,7 @@ import {
   sectionsForClass,
   subjectsForClass,
   useAcademicsState,
+  divisionNameOfClass,
 } from "@/lib/academics/store";
 import { money, percent } from "@/lib/academics/format";
 import {
@@ -197,7 +199,7 @@ export default function ClassProfilePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-xl font-bold text-primary">
-            {cls.name.replace(/\D/g, "") || cls.name.charAt(0)}
+            {plainClassName(cls.name, divisionNameOfClass(cls.name)).replace(/\D/g, "") || cls.name.charAt(0)}
           </span>
           <div>
             <h1 className="text-2xl font-bold">{cls.name}</h1>

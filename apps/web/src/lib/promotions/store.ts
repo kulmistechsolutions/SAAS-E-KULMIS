@@ -30,6 +30,7 @@ import {
   nextAcademicYear,
   planPromotions,
 } from "@ekulmis/shared";
+import { plainClassName } from "@ekulmis/shared";
 import { isFinalClass, money, nextClassName } from "./format";
 import type {
   EligibilityIssue,
@@ -239,12 +240,20 @@ function ladderOf(className: string, year?: string): string[] {
 function allOrderedClassNames(year?: string): string[] {
   const s = getAcademicsState();
   const y = year ?? activeAcademicYear();
+  // The grade's own number: "Grade 1 (Branch 2)" is a Grade 1, not a 12.
+  const divisions = new Map(s.divisions.map((d) => [d.id, d.name]));
+  const gradeOf = new Map(
+    s.classes.map((c) => [
+      c.name,
+      Number(plainClassName(c.name, divisions.get(c.divisionId ?? "")).replace(/\D/g, "")),
+    ]),
+  );
   return s.classes
     .filter((c) => c.academicYear === y && c.status === "ACTIVE")
     .map((c) => c.name)
     .sort((a, b) => {
-      const na = Number(a.replace(/\D/g, ""));
-      const nb = Number(b.replace(/\D/g, ""));
+      const na = gradeOf.get(a) ?? NaN;
+      const nb = gradeOf.get(b) ?? NaN;
       if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
       return a.localeCompare(b, undefined, { numeric: true });
     });

@@ -4,7 +4,7 @@ import type {
   CreateDivisionInput,
   UpdateDivisionInput,
 } from "@ekulmis/shared";
-import { normalizeAcademicName } from "@ekulmis/shared";
+import { classNameInDivision, normalizeAcademicName, plainClassName } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { onUniqueViolation } from "../academics/prisma-errors";
 
@@ -52,7 +52,8 @@ export class DivisionsService {
   update(schoolId: string, id: string, dto: UpdateDivisionInput) {
     return this.prisma
       .forTenant(schoolId, async (tx) => {
-        await this.mustExist(tx, id);
+        const before = await this.mustExist(tx, id);
+        if (dto.name !== undefined) await this.renameItsClasses(tx, id, before.name, dto.name);
         return tx.schoolDivision.update({
           where: { id },
           data: {
@@ -90,13 +91,35 @@ export class DivisionsService {
     });
   }
 
+  /** "Grade 1 (TQ)" follows its division to its new name. */
+  private async renameItsClasses(
+    tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
+    divisionId: string,
+    from: string,
+    to: string,
+  ) {
+    const classes = await tx.class.findMany({
+      where: { divisionId },
+      select: { id: true, name: true },
+    });
+    for (const c of classes) {
+      const plain = plainClassName(c.name, from);
+      if (plain === c.name) continue;
+      await tx.class.update({
+        where: { id: c.id },
+        data: { name: classNameInDivision(plain, to) },
+      });
+    }
+  }
+
   // Row security already hides another school's division, so its id reads as
   // missing here rather than as something that may be pointed at.
   private async mustExist(
     tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
     id: string,
   ) {
-    const row = await tx.schoolDivision.findFirst({ where: { id }, select: { id: true } });
+    const row = await tx.schoolDivision.findFirst({ where: { id }, select: { id: true, name: true } });
     if (!row) throw new NotFoundException("Division not found");
+    return row;
   }
 }

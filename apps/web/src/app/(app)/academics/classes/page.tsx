@@ -26,6 +26,7 @@ import { ConfirmDialog } from "@/components/students/confirm-dialog";
 import {
   classRows,
   deleteClass,
+  divisionNameOfClass,
   exportClassesCsv,
   getAcademicsState,
   useAcademicsState,
@@ -67,6 +68,8 @@ export default function ClassesPage() {
   const [reportClassId, setReportClassId] = useState<string | null>(null);
 
   const years = getAcademicsState().academicYears;
+  const hasDivisions = state.divisions.some((d) => d.status === "ACTIVE");
+  const divisionShown = state.divisions.find((d) => d.id === state.activeDivisionId)?.name;
 
   const rows = useMemo(() => {
     const list = classRows({
@@ -242,6 +245,9 @@ export default function ClassesPage() {
                   dir={sortDir}
                   onClick={() => toggleSort("name")}
                 />
+                {hasDivisions && (
+                  <th className="px-4 py-3 font-medium">{t("divisions.division")}</th>
+                )}
                 <th className="px-4 py-3 font-medium">{t("academicsClasses.academicYear")}</th>
                 <th className="px-4 py-3 font-medium">{t("academicsClasses.sections")}</th>
                 <SortTh
@@ -265,10 +271,12 @@ export default function ClassesPage() {
               {pageRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={10}
                     className="px-4 py-16 text-center text-muted-foreground"
                   >
-                    {t("academicsClasses.noClassesMatchYourFilters")}
+                    {divisionShown && !hasFilters
+                      ? t("divisions.noOwnClasses").replaceAll("{name}", divisionShown)
+                      : t("academicsClasses.noClassesMatchYourFilters")}
                   </td>
                 </tr>
               ) : (
@@ -285,6 +293,13 @@ export default function ClassesPage() {
                         {r.name}
                       </Link>
                     </td>
+                    {hasDivisions && (
+                      <td className="px-4 py-3">
+                        {divisionNameOfClass(r.name) || (
+                          <span className="text-muted-foreground">{t("divisions.none")}</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-muted-foreground">
                       {r.academicYear}
                     </td>

@@ -4,7 +4,6 @@ import {
 } from "@nestjs/common";
 import type { CreateClassInput, UpdateClassInput } from "@ekulmis/shared";
 import type { Prisma } from "@prisma/client";
-import { normalizeAcademicName } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClassStructureService } from "./class-structure.service";
 import { onRecordNotFound, onUniqueViolation } from "./prisma-errors";
@@ -18,7 +17,6 @@ export class ClassService {
   ) {}
 
   async create(schoolId: string, dto: CreateClassInput) {
-    const name = normalizeAcademicName(dto.name);
     const year = await this.prisma.forTenant(schoolId, (tx) =>
       tx.academicYear.findFirst({
         where: { id: dto.academicYearId },
@@ -29,7 +27,11 @@ export class ClassService {
       throw new NotFoundException("Academic year not found");
     }
 
-    await this.structure.assertCanCreateClass(schoolId, dto.academicYearId, name);
+    const { name, orderIndex } = await this.structure.nameForClass(schoolId, {
+      academicYearId: dto.academicYearId,
+      name: dto.name,
+      divisionId: dto.divisionId ?? null,
+    });
 
     return this.prisma
       .forTenant(schoolId, async (tx) => {
@@ -39,7 +41,7 @@ export class ClassService {
             schoolId,
             academicYearId: dto.academicYearId,
             name,
-            orderIndex: dto.orderIndex ?? 0,
+            orderIndex: dto.orderIndex ?? orderIndex,
             hasSections: dto.hasSections ?? false,
             notes: dto.notes ?? null,
             status: dto.status ?? "ACTIVE",
@@ -86,16 +88,17 @@ export class ClassService {
   async update(schoolId: string, id: string, dto: UpdateClassInput) {
     const existing = await this.findOne(schoolId, id);
     const name =
-      dto.name !== undefined ? normalizeAcademicName(dto.name) : undefined;
-
-    if (name !== undefined) {
-      await this.structure.assertCanRenameClass(
-        schoolId,
-        id,
-        existing.academicYearId,
-        name,
-      );
-    }
+      dto.name === undefined
+        ? undefined
+        : (
+            await this.structure.nameForClass(schoolId, {
+              academicYearId: existing.academicYearId,
+              name: dto.name,
+              divisionId:
+                dto.divisionId === undefined ? existing.divisionId : dto.divisionId,
+              editing: { id, name: existing.name },
+            })
+          ).name;
 
     return this.prisma
       .forTenant(schoolId, async (tx) => {

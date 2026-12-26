@@ -126,7 +126,6 @@ export class PromotionsService {
   ) {
     return this.prisma.forTenant(schoolId, async (tx) => {
       const ladder = await this.loadLadder(tx, dto.academicYearId);
-      const lastClassId = ladder.ordered.at(-1)?.id ?? null;
 
       const students = await tx.student.findMany({
         where: { status: "ACTIVE", class: { academicYearId: dto.academicYearId } },
@@ -139,7 +138,7 @@ export class PromotionsService {
 
       let promoted = 0;
       for (const student of students) {
-        const isLast = student.classId === lastClassId;
+        const isLast = !ladder.nextOf.has(student.classId);
         const graduate = dto.graduate && isLast;
         const toClassId = graduate
           ? null
@@ -196,12 +195,17 @@ export class PromotionsService {
     const ordered = await tx.class.findMany({
       where: { academicYearId },
       orderBy: [{ orderIndex: "asc" }, { name: "asc" }],
-      select: { id: true, orderIndex: true, stageId: true },
+      select: { id: true, orderIndex: true, stageId: true, divisionId: true },
     });
     const nextOf = new Map<string, string>();
-    for (let i = 0; i < ordered.length - 1; i++) {
-      nextOf.set(ordered[i]!.id, ordered[i + 1]!.id);
-    }
+    // Two divisions each have a ladder. Read as one, a child leaving the
+    // primary school's Grade 1 would go into the Quran school's.
+    ordered.forEach((c, i) => {
+      const next = ordered
+        .slice(i + 1)
+        .find((n) => !n.divisionId || !c.divisionId || n.divisionId === c.divisionId);
+      if (next) nextOf.set(c.id, next.id);
+    });
     return { ordered, nextOf };
   }
 

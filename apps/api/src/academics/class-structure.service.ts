@@ -7,7 +7,7 @@ import {
   DEFAULT_GRADE_COUNT,
   DEFAULT_GRADE_NAMES,
   academicNameKey,
-  normalizeAcademicName,
+  resolveClassName,
 } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { divisionForClassName } from "../divisions/division-of-class";
@@ -99,63 +99,44 @@ export class ClassStructureService {
     return results;
   }
 
-  async assertCanCreateClass(
+  /**
+   * The name a class is kept under, and its place in the ladder. Refuses one
+   * that is already there; a name another division has is made this division's
+   * own (see resolveClassName).
+   */
+  async nameForClass(
     schoolId: string,
-    academicYearId: string,
-    name: string,
-  ): Promise<void> {
-    const normalized = normalizeAcademicName(name);
-    const key = academicNameKey(normalized);
-
-    await this.prisma.forTenant(schoolId, async (tx) => {
-      const existing = await tx.class.findMany({
-        where: { academicYearId },
-        select: { id: true, name: true },
+    input: {
+      academicYearId: string;
+      name: string;
+      divisionId: string | null;
+      editing?: { id: string; name: string };
+    },
+  ): Promise<{ name: string; orderIndex: number }> {
+    return this.prisma.forTenant(schoolId, async (tx) => {
+      const division = input.divisionId
+        ? await tx.schoolDivision.findFirst({
+            where: { id: input.divisionId },
+            select: { id: true, name: true },
+          })
+        : null;
+      if (input.divisionId && !division) throw new NotFoundException("Division not found");
+      const classes = await tx.class.findMany({
+        select: { id: true, name: true, academicYearId: true, divisionId: true, orderIndex: true },
       });
-
-      if (
-        existing.some((c) => academicNameKey(c.name) === key)
-      ) {
+      const { name, taken } = resolveClassName({ ...input, division, classes });
+      if (taken) {
         throw new ConflictException(
-          "A class with this name already exists in this academic year.",
+          division
+            ? `${division.name} already has a class with this name in this academic year.`
+            : "A class with this name already exists in this academic year.",
         );
       }
-    });
-  }
-
-  async assertCanRenameClass(
-    schoolId: string,
-    classId: string,
-    academicYearId: string,
-    name: string,
-  ): Promise<void> {
-    const normalized = normalizeAcademicName(name);
-    const key = academicNameKey(normalized);
-
-    await this.prisma.forTenant(schoolId, async (tx) => {
-      const conflict = await tx.class.findFirst({
-        where: {
-          academicYearId,
-          id: { not: classId },
-          name: { equals: normalized, mode: "insensitive" },
-        },
-        select: { id: true },
-      });
-      if (conflict) {
-        throw new ConflictException(
-          "Another class in this year already uses this name.",
-        );
-      }
-
-      const dup = await tx.class.findMany({
-        where: { academicYearId, id: { not: classId } },
-        select: { name: true },
-      });
-      if (dup.some((c) => academicNameKey(c.name) === key)) {
-        throw new ConflictException(
-          "Another class in this year already uses this name.",
-        );
-      }
+      // Its Grade 1 stands where the other division's Grade 1 stands.
+      const twin = division
+        ? classes.find((c) => academicNameKey(c.name) === academicNameKey(input.name))
+        : undefined;
+      return { name, orderIndex: twin?.orderIndex ?? 0 };
     });
   }
 
@@ -401,8 +382,14 @@ export class ClassStructureService {
       orderBy: [{ orderIndex: "asc" }, { name: "asc" }],
     });
 
+    // A new year opens with each division's classes too: "Grade 1 (TQ)" is not
+    // one of the twelve, and its students have to have somewhere to go.
+    const carried =
+      existing.length === 0 ? await this.carryDivisionClasses(tx, schoolId, academicYearId) : [];
+    existing.push(...carried);
+
     const usedOrderIndexes = new Set(existing.map((c) => c.orderIndex));
-    let created = 0;
+    let created = carried.length;
 
     for (let i = 0; i < DEFAULT_GRADE_NAMES.length; i++) {
       const orderIndex = i + 1;
@@ -449,7 +436,35 @@ export class ClassStructureService {
     return { created };
   }
 
-  /** Remove empty duplicate slots beyond the 12-grade ladder when safe. */
+  /** The classes the latest other year has in a division, made again in this one. */
+  private async carryDivisionClasses(tx: Tx, schoolId: string, academicYearId: string) {
+    const latest = await tx.class.findFirst({
+      where: { schoolId, academicYearId: { not: academicYearId }, divisionId: { not: null } },
+      orderBy: { academicYear: { name: "desc" } },
+      select: { academicYearId: true },
+    });
+    if (!latest) return [];
+    const source = await tx.class.findMany({
+      where: {
+        schoolId,
+        academicYearId: latest.academicYearId,
+        divisionId: { not: null },
+        status: "ACTIVE",
+      },
+      orderBy: [{ orderIndex: "asc" }, { name: "asc" }],
+      select: { name: true, orderIndex: true, divisionId: true },
+    });
+    await tx.class.createMany({
+      data: source.map((c) => ({ ...c, schoolId, academicYearId })),
+    });
+    return tx.class.findMany({ where: { schoolId, academicYearId } });
+  }
+
+  /**
+   * Remove empty duplicate slots beyond the 12-grade ladder when safe. A class
+   * in a division was put there by the school, so it is never a spare: a
+   * second division's Grade 1 to 8 are over twelve before they have a student.
+   */
   private async removeExcessClassesInTx(
     tx: Tx,
     schoolId: string,
@@ -475,7 +490,7 @@ export class ClassStructureService {
 
     for (const cls of classes) {
       if (keepIds.has(cls.id)) continue;
-      if (cls._count.students > 0) {
+      if (cls._count.students > 0 || cls.divisionId) {
         keepIds.add(cls.id);
       }
     }

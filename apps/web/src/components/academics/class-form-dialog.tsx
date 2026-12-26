@@ -17,6 +17,7 @@ import {
   getAcademicsState,
   updateClass,
 } from "@/lib/academics/store";
+import { normalizeAcademicName, plainClassName, resolveClassName } from "@ekulmis/shared";
 import type { EntityStatus, SchoolClass } from "@/lib/academics/types";
 
 interface Props {
@@ -28,7 +29,7 @@ interface Props {
 export function ClassFormDialog({ open, onClose, cls }: Props) {
   const t = useT();
   const isEdit = !!cls;
-  const { academicYears: years, divisions } = getAcademicsState();
+  const { academicYears: years, divisions, classes } = getAcademicsState();
   const [name, setName] = useState("");
   const [academicYear, setAcademicYear] = useState<string>(activeAcademicYear());
   const [hasSections, setHasSections] = useState(true);
@@ -41,7 +42,7 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
     if (!open) return;
     setError(null);
     if (cls) {
-      setName(cls.name);
+      setName(plainClassName(cls.name, divisions.find((d) => d.id === cls.divisionId)?.name));
       setAcademicYear(cls.academicYear);
       setHasSections(cls.hasSections);
       setStatus(cls.status);
@@ -57,9 +58,23 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
     }
   }, [open, cls]);
 
+  const division = divisions.find((d) => d.id === divisionId) ?? null;
+  const kept = resolveClassName({
+    name,
+    academicYearId: academicYear,
+    division,
+    // The year's name stands for its id: this list carries only names.
+    classes: classes.map((c) => ({ ...c, academicYearId: c.academicYear })),
+    editing: cls,
+  });
+  const fill = (text: string) =>
+    text.replaceAll("{division}", division?.name ?? "").replaceAll("{class}", kept.name);
+  const takenMessage = division ? fill(t("divisions.classTaken")) : t("divisions.classTakenChoose");
+
   async function submit() {
     setError(null);
     if (!name.trim()) return setError("Class name is required.");
+    if (divisions.length > 0 && kept.taken) return setError(takenMessage);
     const input = {
       name,
       academicYear,
@@ -83,7 +98,9 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
       description={
         isEdit
           ? "Update the display name for this grade. The class record stays the same — no duplicate is created."
-          : "Class names must be unique within an academic year."
+          : divisions.length > 0
+            ? t("divisions.classFormHint")
+            : "Class names must be unique within an academic year."
       }
       footer={
         <>
@@ -102,6 +119,20 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
+        {divisions.length > 0 && (
+          <div className="sm:col-span-2">
+            <Label>{t("divisions.division")}</Label>
+            <Select value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
+              <option value="">{t("divisions.none")}</option>
+              {divisions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+            <p className="mt-1 text-xs text-muted-foreground">{t("divisions.classHint")}</p>
+          </div>
+        )}
         <div>
           <Label required>{t("academicsClassFormDialog.className")}</Label>
           <Input
@@ -109,6 +140,9 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
             onChange={(e) => setName(e.target.value)}
             placeholder={t("academicsClassFormDialog.eGGrade7")}
           />
+          {division && name.trim() && !kept.taken && kept.name !== normalizeAcademicName(name) && (
+            <p className="mt-1 text-xs text-primary">{fill(t("divisions.classKeptAs"))}</p>
+          )}
         </div>
         <div>
           <Label required>{t("academicsClassFormDialog.academicYear")}</Label>
@@ -141,20 +175,6 @@ export function ClassFormDialog({ open, onClose, cls }: Props) {
             <option value="INACTIVE">{t("academicsClassFormDialog.inactive")}</option>
           </Select>
         </div>
-        {divisions.length > 0 && (
-          <div className="sm:col-span-2">
-            <Label>{t("divisions.division")}</Label>
-            <Select value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
-              <option value="">{t("divisions.none")}</option>
-              {divisions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <p className="mt-1 text-xs text-muted-foreground">{t("divisions.classHint")}</p>
-          </div>
-        )}
         <div className="sm:col-span-2">
           <Label>{t("academicsClassFormDialog.notes")}</Label>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
