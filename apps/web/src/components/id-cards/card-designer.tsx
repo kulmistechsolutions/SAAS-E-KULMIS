@@ -33,6 +33,7 @@ import {
   borderHtml,
   clampElement,
   elementLabel,
+  fieldText,
   newElementId,
   renderDesign,
   type CardDesign,
@@ -399,6 +400,14 @@ export function CardDesigner({
               </div>
             )}
 
+            {selected.type === "field" && (
+              <FieldLook
+                el={selected}
+                ctx={ctx}
+                onUpdate={(patch) => update(selected.id, patch)}
+              />
+            )}
+
             {(selected.type === "text" || selected.type === "signature") && (
               <div>
                 <Label>{selected.type === "signature" ? "Officer name" : "Text"}</Label>
@@ -629,6 +638,84 @@ async function downscaleImage(file: File, maxPx = 512): Promise<string> {
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   // PNG keeps transparency, which most school logos rely on.
   return canvas.toDataURL("image/png");
+}
+
+/**
+ * How a field's value is written: "Grade 8", "8", "(8)" or "Grade: (8)". Each
+ * choice is shown as it will print; the two boxes below take anything else.
+ */
+function FieldLook({
+  el,
+  ctx,
+  onUpdate,
+}: {
+  el: CardElement;
+  ctx: CardContext;
+  onUpdate: (patch: Partial<CardElement>) => void;
+}) {
+  type Look = Pick<CardElement, "short" | "before" | "after">;
+  const brackets: Look = { before: "(", after: ")" };
+  const looks: Look[] =
+    el.field === "className"
+      ? [
+          {},
+          { short: true },
+          { short: true, ...brackets },
+          brackets,
+          { short: true, before: "Grade: ", after: "" },
+          { short: true, before: "Grade: (", after: ")" },
+        ]
+      : el.field === "section"
+        ? [{}, brackets, { before: "Section: ", after: "" }, { before: "Section: (", after: ")" }]
+        : [{}, brackets];
+  const same = (l: Look) =>
+    !!l.short === !!el.short &&
+    (l.before ?? "") === (el.before ?? "") &&
+    (l.after ?? "") === (el.after ?? "");
+
+  return (
+    <div className="space-y-2">
+      <div>
+        <Label>Look</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {looks.map((l) => (
+            <button
+              key={`${l.short ? 1 : 0}|${l.before ?? ""}|${l.after ?? ""}`}
+              type="button"
+              aria-pressed={same(l)}
+              onClick={() => onUpdate({ short: l.short, before: l.before, after: l.after })}
+              className={cn(
+                "max-w-full truncate rounded border bg-background px-2 py-1 text-xs hover:bg-secondary",
+                same(l) && "border-primary bg-primary/10 font-medium text-primary",
+              )}
+            >
+              {fieldText({ ...el, short: undefined, before: undefined, after: undefined, ...l }, ctx) || "—"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label>Text before</Label>
+          <Input
+            value={el.before ?? ""}
+            maxLength={40}
+            placeholder="Grade: ("
+            onChange={(e) => onUpdate({ before: e.target.value })}
+          />
+        </div>
+        <div>
+          <Label>Text after</Label>
+          <Input
+            value={el.after ?? ""}
+            maxLength={40}
+            placeholder=")"
+            onChange={(e) => onUpdate({ after: e.target.value })}
+          />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /**

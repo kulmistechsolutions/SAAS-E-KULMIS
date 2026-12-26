@@ -1,5 +1,6 @@
 "use client";
 
+import { plainClassName } from "@ekulmis/shared";
 import type { CardContext } from "./types";
 import { darken } from "./templates";
 
@@ -73,6 +74,15 @@ export interface CardElement {
   /** Literal text for `text`; ignored for `field`. */
   text?: string;
   field?: FieldKey;
+  /** `className` only: "8" instead of "Grade 8". */
+  short?: boolean;
+  /**
+   * Written against a field's value on either side, so "Grade: (8)" is one
+   * item that moves together. Kept when the value is empty: "Grade: ( )" is
+   * then filled in by hand.
+   */
+  before?: string;
+  after?: string;
   fontSize?: number;
   bold?: boolean;
   italic?: boolean;
@@ -158,6 +168,21 @@ export const DEFAULT_BORDER: CardBorder = {
 function fieldValue(c: CardContext, key: FieldKey): string {
   const v = (c as unknown as Record<string, unknown>)[key];
   return v === undefined || v === null ? "" : String(v);
+}
+
+/** "Grade 8" → "8", "Grade KG" → "KG": the class without the word before it. */
+export function shortClassName(name: string, division = ""): string {
+  const plain = plainClassName(name.trim(), division);
+  return plain.replace(/^\S+\s+(?=\S)/, "");
+}
+
+/** What a field element prints: its value, in the look the school chose. */
+export function fieldText(el: CardElement, c: CardContext): string {
+  const key = el.field ?? "studentName";
+  let value = fieldValue(c, key);
+  if (el.short && key === "className") value = shortClassName(value, c.divisionName);
+  if (!value && (el.before || el.after)) value = "\u00a0\u00a0\u00a0";
+  return `${el.before ?? ""}${value}${el.after ?? ""}`;
 }
 
 function color(token: ColorToken | undefined, accent: string, fallback: string): string {
@@ -296,9 +321,9 @@ function renderOne(el: CardElement, c: CardContext, accent: string): string {
     }
 
     case "field":
-      return `<div style="${base};${textStyle(el, accent)}">${esc(
-        fieldValue(c, el.field ?? "studentName"),
-      )}</div>`;
+      return `<div style="${base};${textStyle(el, accent)}${
+        el.before || el.after ? ";white-space:pre-wrap" : ""
+      }">${esc(fieldText(el, c))}</div>`;
 
     case "text":
     default:
