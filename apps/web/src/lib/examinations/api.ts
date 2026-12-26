@@ -335,6 +335,22 @@ export const apiPublicResults = (body: { code: string; academicYear?: string }) 
     auth: false,
   });
 
+export interface ApiVerifiedStudent {
+  studentCode: string;
+  fullName: string;
+  status: "ACTIVE" | "INACTIVE" | "GRADUATED";
+  className: string;
+  section: string | null;
+  academicYear: string;
+}
+
+export const apiVerifyStudent = (code: string) =>
+  api<ApiVerifiedStudent>("/examinations/public-verify", {
+    method: "POST",
+    body: { code },
+    auth: false,
+  });
+
 export interface MarksImportSummary {
   total: number;
   imported: number;

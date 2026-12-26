@@ -76,6 +76,7 @@ interface ExamToggles {
   studentResultPortal: boolean;
   parentResultPortal: boolean;
   publicResultPortal: boolean;
+  publicStudentVerification: boolean;
   blockResultFeature: boolean;
 }
 
@@ -130,6 +131,7 @@ export class ExaminationsService {
       studentResultPortal: stored?.studentResultPortal ?? true,
       parentResultPortal: stored?.parentResultPortal ?? true,
       publicResultPortal: stored?.publicResultPortal ?? true,
+      publicStudentVerification: stored?.publicStudentVerification ?? true,
       blockResultFeature: stored?.blockResultFeature ?? true,
     };
   }
@@ -2844,6 +2846,42 @@ export class ExaminationsService {
         finalAverage: Math.round(finalAverage * 10) / 10,
         finalGrade: gradeFromBands(finalAverage, cfg.bands),
         passed: finalAverage >= cfg.passingPercentage,
+      };
+    });
+  }
+
+  /**
+   * What anyone holding a student's ID may learn: that the school issued it,
+   * to whom, and whether they are studying or have graduated. Nothing that
+   * reaches the family or the child — no phone, parent, birth date or address.
+   */
+  async publicVerifyStudent(schoolId: string, code: string) {
+    await this.assertToggle(
+      schoolId,
+      "publicStudentVerification",
+      "This school has switched off ID verification.",
+    );
+    return this.prisma.forTenant(schoolId, async (tx) => {
+      const same = { equals: code, mode: "insensitive" as const };
+      const select = {
+        code: true,
+        fullName: true,
+        status: true,
+        section: { select: { name: true } },
+        class: { select: { name: true, academicYear: { select: { name: true } } } },
+      } as const;
+      // The school's own ID wins over another student's second number.
+      const student =
+        (await tx.student.findFirst({ where: { code: same }, select })) ??
+        (await tx.student.findFirst({ where: { altCode: same }, select }));
+      if (!student) throw new NotFoundException("Student not found");
+      return {
+        studentCode: student.code,
+        fullName: student.fullName,
+        status: student.status,
+        className: student.class.name,
+        section: student.section?.name ?? null,
+        academicYear: student.class.academicYear.name,
       };
     });
   }

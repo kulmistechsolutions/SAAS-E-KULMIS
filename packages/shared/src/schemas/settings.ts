@@ -101,6 +101,7 @@ export const examSettingsSchema = z.object({
   studentResultPortal: z.boolean(),
   parentResultPortal: z.boolean(),
   publicResultPortal: z.boolean(),
+  publicStudentVerification: z.boolean().optional(),
   blockResultFeature: z.boolean(),
 });
 

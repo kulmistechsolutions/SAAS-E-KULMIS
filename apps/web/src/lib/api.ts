@@ -133,7 +133,7 @@ function isUnder(path: string, route: string): boolean {
  * the QR code on a result card has no account to sign in with, and the
  * school handed them that link precisely so they wouldn't need one.
  */
-const PUBLIC_ROUTES = ["/", "/results", "/quiz-take", "/offline"];
+const PUBLIC_ROUTES = ["/", "/results", "/verify", "/quiz-take", "/offline"];
 
 /** Each portal's own sign-in page. A portal user bounced to the staff
  *  login can only be confused by it — those credentials aren't theirs. */

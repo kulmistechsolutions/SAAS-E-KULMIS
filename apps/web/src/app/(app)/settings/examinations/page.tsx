@@ -68,6 +68,7 @@ export default function ExaminationSettingsPage() {
         <SettingsToggle label={t("settingsExaminations.studentResultPortal")} checked={draft.studentResultPortal} onChange={(v) => update({ studentResultPortal: v })} />
         <SettingsToggle label={t("settingsExaminations.parentResultPortal")} checked={draft.parentResultPortal} onChange={(v) => update({ parentResultPortal: v })} />
         <SettingsToggle label={t("settingsExaminations.publicResultPortal")} checked={draft.publicResultPortal} onChange={(v) => update({ publicResultPortal: v })} />
+        <SettingsToggle label={t("verify.setting")} checked={draft.publicStudentVerification ?? true} onChange={(v) => update({ publicStudentVerification: v })} />
         <SettingsToggle label={t("settingsExaminations.blockResultFeature")} checked={draft.blockResultFeature} onChange={(v) => update({ blockResultFeature: v })} />
       </div>
 

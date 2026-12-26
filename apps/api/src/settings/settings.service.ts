@@ -225,7 +225,10 @@ export class SettingsService {
     if (!school) {
       throw new NotFoundException("School not found");
     }
-    const exams = school.examSettings as { publicResultPortal?: boolean } | null;
+    const exams = school.examSettings as {
+      publicResultPortal?: boolean;
+      publicStudentVerification?: boolean;
+    } | null;
     const { examSettings: _examSettings, ...rest } = school;
     return {
       // `attachLogoUrl` is async — spreading it unawaited yields an empty
@@ -236,6 +239,7 @@ export class SettingsService {
         student: school.studentPortalEnabled,
         // Defaults to on, matching ExaminationsService.toggles().
         publicResults: exams?.publicResultPortal ?? true,
+        verifyId: exams?.publicStudentVerification ?? true,
       },
     };
   }

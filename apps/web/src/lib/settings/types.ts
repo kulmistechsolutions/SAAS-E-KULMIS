@@ -121,6 +121,7 @@ export interface ExaminationSettings {
   studentResultPortal: boolean;
   parentResultPortal: boolean;
   publicResultPortal: boolean;
+  publicStudentVerification: boolean;
   blockResultFeature: boolean;
 }
 

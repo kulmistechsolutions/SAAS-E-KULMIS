@@ -393,7 +393,8 @@ export function summarize(students: Student[]): StudentSummary {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const out: StudentSummary = {
-    total: students.length,
+    // Graduates have left: they are counted on their own and nowhere else.
+    total: students.filter((s) => s.status !== "GRADUATED").length,
     active: 0,
     inactive: 0,
     graduated: 0,
@@ -404,7 +405,10 @@ export function summarize(students: Student[]): StudentSummary {
   for (const s of students) {
     if (s.status === "ACTIVE") out.active++;
     else if (s.status === "INACTIVE") out.inactive++;
-    else if (s.status === "GRADUATED") out.graduated++;
+    else if (s.status === "GRADUATED") {
+      out.graduated++;
+      continue;
+    }
     if (s.gender === "MALE") out.male++;
     else out.female++;
     if (new Date(s.registrationDate).getTime() >= monthStart)

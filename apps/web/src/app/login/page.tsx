@@ -87,6 +87,7 @@ export default function LoginPage() {
   const [portals, setPortals] = useState<{
     student: boolean;
     publicResults: boolean;
+    verifyId?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -259,6 +260,11 @@ export default function LoginPage() {
               {portals?.publicResults !== false && (
                 <Link href="/results" className="font-medium text-primary hover:underline">
                   {t("auth.checkResultsLink")}
+                </Link>
+              )}
+              {portals?.verifyId !== false && (
+                <Link href="/verify" className="font-medium text-primary hover:underline">
+                  {t("auth.verifyIdLink")}
                 </Link>
               )}
             </div>

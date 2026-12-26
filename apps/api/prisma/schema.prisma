@@ -662,6 +662,9 @@ model Student {
   motherName           String?
   photoKey             String?
   portalPasswordHash   String?
+  /// A second number the same student is known by (an exam roll number);
+  /// ID verification accepts either.
+  altCode              String?
   parentId             String
   classId              String
   sectionId            String?

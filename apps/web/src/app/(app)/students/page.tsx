@@ -4,7 +4,7 @@
 import { DivisionSelect } from "@/components/academics/division-select";
 import { useOnDivisionChange } from "@/lib/academics/use-division";
 import { useT } from "@/lib/i18n/provider";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDownUp,
@@ -98,6 +98,7 @@ export default function StudentsPage() {
 
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("");
+  const yearSet = useRef(false);
   const [klass, setKlass] = useState("");
   const [section, setSection] = useState("");
   const [gender, setGender] = useState("");
@@ -119,10 +120,16 @@ export default function StudentsPage() {
   }, [mounted]);
 
   useEffect(() => {
-    if (!mounted || year || academics.academicYears.length === 0) return;
+    // Once only: afterwards an empty year is the "All years" the user picked.
+    if (!mounted || yearSet.current || academics.academicYears.length === 0) return;
     const active = defaultAcademicYear(academics);
-    if (active) setYear(active);
-  }, [mounted, year, academics.academicYears]);
+    if (active) {
+      yearSet.current = true;
+      setYear(active);
+    }
+  }, [mounted, academics.academicYears]);
+  // The current roll, as opposed to a past year opened on purpose.
+  const onCurrentRoll = !year || year === defaultAcademicYear(academics);
 
   const classOptions = useMemo(
     () => classNamesForYear(year || undefined),
@@ -165,17 +172,24 @@ export default function StudentsPage() {
     () =>
       summarize(
         year
-          ? state.students.filter((s) => s.academicYear === year)
+          ? state.students.filter(
+              (s) => s.academicYear === year || (onCurrentRoll && s.status === "GRADUATED"),
+            )
           : state.students,
       ),
-    [state.students, year],
+    [state.students, year, onCurrentRoll],
   );
   const all = useMemo(() => withParents(state), [state]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const rows = all.filter((s) => {
-      if (year && s.academicYear !== year) return false;
+      const graduate = s.status === "GRADUATED";
+      // Graduates belong to the year they left in, so on the current roll
+      // they stay out until asked for, by status or by name — from any year.
+      if (onCurrentRoll && graduate) {
+        if (!status && !q) return false;
+      } else if (year && s.academicYear !== year) return false;
       // A student can sit in more than one class, so filtering by a class
       // must match any of them — they still appear once in the unfiltered
       // list, as a single record.
@@ -217,7 +231,7 @@ export default function StudentsPage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return rows;
-  }, [all, search, year, klass, section, gender, status, sortKey, sortDir]);
+  }, [all, search, year, onCurrentRoll, klass, section, gender, status, sortKey, sortDir]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -234,7 +248,7 @@ export default function StudentsPage() {
 
   function clearFilters() {
     setSearch("");
-    setYear("");
+    setYear(defaultAcademicYear(academics) ?? "");
     setKlass("");
     setSection("");
     setGender("");

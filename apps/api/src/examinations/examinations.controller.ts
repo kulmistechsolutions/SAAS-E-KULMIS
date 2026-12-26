@@ -20,6 +20,7 @@ import {
   examCreationBulkSchema,
   examSubmissionReminderSchema,
   publicResultLookupSchema,
+  publicStudentVerifySchema,
   studentPortalPublishSchema,
   teacherLockSchema,
   updateExamStatusSchema,
@@ -469,6 +470,16 @@ export class ExaminationsController {
       parsed.data.code,
       parsed.data.academicYear,
     );
+  }
+
+  /** Is this ID one of the school's, and whose? Same limit as the results lookup. */
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Post("public-verify")
+  publicVerify(@CurrentTenant() tenant: TenantContext, @Body() body: unknown) {
+    const parsed = publicStudentVerifySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.exams.publicVerifyStudent(tenant.schoolId, parsed.data.code);
   }
 
   @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_MANAGER, UserRole.TEACHER)

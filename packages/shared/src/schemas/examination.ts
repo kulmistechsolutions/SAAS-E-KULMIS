@@ -117,6 +117,11 @@ export const blockStudentSchema = z.object({
 
 export type BlockStudentInput = z.infer<typeof blockStudentSchema>;
 
+export const publicStudentVerifySchema = z.object({
+  // Letters, digits and the separators IDs use; nothing a pattern match reads.
+  code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9\-/. ]+$/),
+});
+
 export const publicResultLookupSchema = z.object({
   code: z.string().min(1),
   academicYear: z.string().optional(),

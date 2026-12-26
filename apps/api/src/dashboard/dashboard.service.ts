@@ -326,10 +326,15 @@ export class DashboardService {
       const [studentsByStatus, newStudents, teachersActive, teachersTotal, parentsTotal] =
         await Promise.all([
           tx.student.groupBy({ by: ["status"], where: inClasses, _count: { _all: true } }),
-          tx.student.count({ where: { registrationDate: { gte: startOfMonth }, ...inClasses } }),
+          tx.student.count({
+            where: { status: { not: "GRADUATED" }, registrationDate: { gte: startOfMonth }, ...inClasses },
+          }),
           tx.teacher.count({ where: { status: "ACTIVE", ...taughtIn } }),
           tx.teacher.count({ where: taughtIn }),
-          tx.parent.count({ where: division ? { students: { some: inClasses } } : {} }),
+          // A family whose children have all graduated has left with them.
+          tx.parent.count({
+            where: { students: { some: { status: { not: "GRADUATED" }, ...inClasses } } },
+          }),
         ]);
 
       const [classesTotal, sectionsTotal, subjectsTotal, attToday, teacherAttToday] =
@@ -535,7 +540,7 @@ export class DashboardService {
 
       return {
         students: {
-          total: sum(studentsByStatus, (r) => r._count._all),
+          total: sum(studentsByStatus, (r) => (r.status === "GRADUATED" ? 0 : r._count._all)),
           active: byStatus(studentsByStatus, "ACTIVE"),
           inactive: byStatus(studentsByStatus, "INACTIVE"),
           graduated: byStatus(studentsByStatus, "GRADUATED"),

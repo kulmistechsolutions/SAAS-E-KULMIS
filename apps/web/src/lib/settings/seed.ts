@@ -98,6 +98,7 @@ export function buildSettingsSeed(): SettingsState {
       studentResultPortal: true,
       parentResultPortal: true,
       publicResultPortal: true,
+      publicStudentVerification: true,
       blockResultFeature: true,
     },
     grades: [

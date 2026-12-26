@@ -174,6 +174,12 @@ export type PlatformAdminActor = { adminId: string; username: string };
  * no subscription assigned, or an expired one, is treated as over-limit for
  * both gated actions until the Super Admin assigns/renews a plan.
  */
+/** The students a plan is measured and priced on: graduates have left. */
+const onRoll = (schoolId: string) => ({
+  schoolId,
+  status: { not: "GRADUATED" as const },
+});
+
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
@@ -297,6 +303,7 @@ export class SubscriptionsService {
       }),
       this.prisma.student.groupBy({
         by: ["schoolId"],
+        where: { status: { not: "GRADUATED" } },
         _count: { _all: true },
       }),
     ]);
@@ -380,6 +387,7 @@ export class SubscriptionsService {
     const byId = new Map(subs.map((s) => [s.schoolId, s]));
     const studentCounts = await this.prisma.student.groupBy({
       by: ["schoolId"],
+      where: { status: { not: "GRADUATED" } },
       _count: { _all: true },
     });
     const countBySchool = new Map(
@@ -437,7 +445,7 @@ export class SubscriptionsService {
       where: { schoolId },
       include: { plan: true },
     });
-    const studentCount = await this.prisma.student.count({ where: { schoolId } });
+    const studentCount = await this.prisma.student.count({ where: onRoll(schoolId) });
     const teacherCount = await this.prisma.teacher.count({ where: { schoolId } });
 
     if (!sub) {
@@ -938,7 +946,7 @@ export class SubscriptionsService {
     }
     if (sub.plan.maxStudents == null) return;
     const limit = sub.plan.maxStudents + sub.extraStudents;
-    const count = await this.prisma.student.count({ where: { schoolId } });
+    const count = await this.prisma.student.count({ where: onRoll(schoolId) });
     if (count >= limit) {
       throw new ForbiddenException(MSG_STUDENT_LIMIT);
     }
@@ -1109,7 +1117,7 @@ export class SubscriptionsService {
         startDate: null,
         endDate: access.trialEndsAt,
         daysRemaining: onTrial ? left : null,
-        studentCount: await this.prisma.student.count({ where: { schoolId } }),
+        studentCount: await this.prisma.student.count({ where: onRoll(schoolId) }),
         studentLimit: null,
         studentsRemaining: null,
         teacherCount: await this.prisma.teacher.count({ where: { schoolId } }),
@@ -1125,7 +1133,7 @@ export class SubscriptionsService {
     }
 
     const studentCount = await this.prisma.student.count({
-      where: { schoolId },
+      where: onRoll(schoolId),
     });
     const teacherCount = await this.prisma.teacher.count({
       where: { schoolId },
@@ -1252,7 +1260,7 @@ export class SubscriptionsService {
         where: { isActive: true },
         orderBy: { priceUsd: "asc" },
       }),
-      this.prisma.student.count({ where: { schoolId } }),
+      this.prisma.student.count({ where: onRoll(schoolId) }),
     ]);
     return plans.map((p) => withPricePreview(p, studentCount));
   }
@@ -1370,7 +1378,7 @@ export class SubscriptionsService {
     }
 
     const billingCycle = input.billingCycle ?? "MONTHLY";
-    const studentCount = await this.prisma.student.count({ where: { schoolId } });
+    const studentCount = await this.prisma.student.count({ where: onRoll(schoolId) });
     const amount = planAmountForCycle(plan, billingCycle, studentCount);
     if (amount == null) {
       throw new BadRequestException(

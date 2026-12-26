@@ -16,7 +16,7 @@ export class PlatformService {
       subscriptions,
     ] = await Promise.all([
       this.prisma.school.groupBy({ by: ["status"], _count: { _all: true } }),
-      this.prisma.student.count(),
+      this.prisma.student.count({ where: { status: { not: "GRADUATED" } } }),
       this.prisma.teacher.count(),
       this.prisma.parent.count(),
       // Who is on a plan, and until when. The console's first question about

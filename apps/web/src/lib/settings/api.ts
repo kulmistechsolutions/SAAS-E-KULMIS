@@ -145,7 +145,7 @@ export interface ApiBranding {
   accentColor: string | null;
   /** Which self-service entrances this school opened — the staff login page
    *  uses it to point parents and students somewhere that will let them in. */
-  portals?: { student: boolean; publicResults: boolean };
+  portals?: { student: boolean; publicResults: boolean; verifyId?: boolean };
 }
 
 /** Merge API school record into the UI settings shape (non-persisted sections keep seed defaults). */
