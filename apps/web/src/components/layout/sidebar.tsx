@@ -42,6 +42,7 @@ import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { useAuth } from "@/lib/auth";
 import { usePermissions } from "@/lib/permissions/store";
 import { isFullAccessRole, isRouteAllowedForRole } from "@/lib/rbac/routes";
+import { useHasSpecialGroups } from "@/lib/attendance/special-groups";
 import { cn } from "@/lib/utils";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 
@@ -303,6 +304,7 @@ export function Sidebar({
   // An officer's own registers come first — it is the page they open every
   // morning, and reaching it through the module hub is two clicks for a job
   // that is the whole of their role.
+  const hasGroups = useHasSpecialGroups(role === "ATTENDANCE_OFFICER");
   const NAV = isTeacher
     ? TEACHER_NAV
     : role === "ATTENDANCE_OFFICER"
@@ -312,6 +314,15 @@ export function Sidebar({
             icon: CalendarCheck,
             href: "/attendance/my-classes",
           },
+          ...(hasGroups
+            ? [
+                {
+                  label: "specialGroups.nav" as TranslationKey,
+                  icon: UsersRound,
+                  href: "/attendance/groups",
+                },
+              ]
+            : []),
           ...scopedAdminNav,
         ]
       : scopedAdminNav;

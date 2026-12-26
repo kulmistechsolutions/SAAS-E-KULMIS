@@ -8,6 +8,7 @@ export const TEACHER_PORTAL_NAV = [
   { href: "/teacher-portal/assignments", label: "My Assignments" },
   { href: "/teacher-portal/students", label: "My Students", requiresStudents: true },
   { href: "/teacher-portal/attendance", label: "Attendance" },
+  { href: "/teacher-portal/groups", label: "Special Attendance", requiresGroups: true },
   { href: "/teacher-portal/exams", label: "Official Exams" },
   { href: "/teacher-portal/quizzes", label: "My Quizzes" },
   { href: "/teacher-portal/question-bank", label: "Question Bank" },

@@ -133,6 +133,8 @@ export class SchoolsService {
       await tx.feeCharge.deleteMany({ where: { schoolId: id } });
       await tx.studentAttendance.deleteMany({ where: { schoolId: id } });
       await tx.teacherAttendance.deleteMany({ where: { schoolId: id } });
+      await tx.specialAttendance.deleteMany({ where: { schoolId: id } });
+      await tx.specialGroup.deleteMany({ where: { schoolId: id } });
       await tx.teacherAssignment.deleteMany({ where: { schoolId: id } });
       await tx.student.deleteMany({ where: { schoolId: id } });
       await tx.salary.deleteMany({ where: { schoolId: id } });

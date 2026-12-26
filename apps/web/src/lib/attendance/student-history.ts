@@ -61,6 +61,23 @@ export interface HistoryQuery {
   status?: string;
 }
 
+/** What a sheet calls itself; a special group's differs from the class register's. */
+export interface SheetLabels {
+  title: string;
+  /** The column naming where a mark was taken. */
+  place: string;
+  /** The column naming which roll call of the day it was. */
+  time: string;
+  signature: string;
+}
+
+export const CLASS_LABELS: SheetLabels = {
+  title: "Student Attendance History",
+  place: "Class",
+  time: "Shift",
+  signature: "Class Teacher",
+};
+
 function query(values: object): URLSearchParams {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(values)) if (v) p.set(k, String(v));
@@ -150,10 +167,14 @@ export function historyFileName(s: AttendanceStudent): string {
 }
 
 /** One student's days as a table, for Excel, Word, PDF and CSV. */
-export function studentSheetSpec(sheet: StudentSheet, period: string): ExportSpec {
+export function studentSheetSpec(
+  sheet: StudentSheet,
+  period: string,
+  labels: SheetLabels = CLASS_LABELS,
+): ExportSpec {
   const { student: s, totals: t } = sheet;
   return {
-    title: "Student Attendance History",
+    title: labels.title,
     fileName: historyFileName(s),
     subtitle: [
       `${s.name} · ID ${s.code}`,
@@ -164,8 +185,8 @@ export function studentSheetSpec(sheet: StudentSheet, period: string): ExportSpe
     ],
     columns: [
       { key: "date", label: "Date" },
-      { key: "className", label: "Class" },
-      ...(sheet.rows.some((r) => r.shift) ? [{ key: "shift", label: "Shift" }] : []),
+      { key: "className", label: labels.place },
+      ...(sheet.rows.some((r) => r.shift) ? [{ key: "shift", label: labels.time }] : []),
       { key: "status", label: "Status" },
     ],
     rows: sheet.rows.map((r) => ({
@@ -174,7 +195,7 @@ export function studentSheetSpec(sheet: StudentSheet, period: string): ExportSpe
       shift: r.shift ?? "—",
       status: studentStatusLabel(r.status),
     })),
-    signatures: ["Class Teacher", "Principal"],
+    signatures: [labels.signature, "Principal"],
   };
 }
 
@@ -213,7 +234,7 @@ const SHEET_CSS = `
   .foot-band{margin-top:24px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;break-inside:avoid}
 `;
 
-function sheetHtml(sheet: StudentSheet, period: string): string {
+function sheetHtml(sheet: StudentSheet, period: string, labels: SheetLabels): string {
   const { student: s, totals: t, rows } = sheet;
   const lines = monthLines(rows);
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -236,7 +257,7 @@ function sheetHtml(sheet: StudentSheet, period: string): string {
 
   return `<div class="doc sheet" style="--ek-accent:${accentColour()}">
   ${watermarkHtml()}
-  ${letterheadHtml({ title: "Student Attendance History", subtitle: period })}
+  ${letterheadHtml({ title: labels.title, subtitle: period })}
   <table class="who">
     <tr><td class="k">Student</td><td class="v">${esc(s.name)}</td><td class="k">Student ID</td><td class="v">${esc(s.code)}</td></tr>
     <tr><td class="k">Class</td><td class="v">${esc([s.className ?? "—", s.section].filter(Boolean).join(" — "))}</td><td class="k">Period</td><td class="v">${esc(period)}</td></tr>
@@ -262,7 +283,7 @@ function sheetHtml(sheet: StudentSheet, period: string): string {
   ${
     away.length
       ? `<h3>Absent, late and excused days (${away.length})</h3>
-  <table class="list"><thead><tr><th>#</th><th>Date</th><th>Class</th>${hasShift ? "<th>Shift</th>" : ""}<th>Status</th></tr></thead><tbody>${away
+  <table class="list"><thead><tr><th>#</th><th>Date</th><th>${esc(labels.place)}</th>${hasShift ? `<th>${esc(labels.time)}</th>` : ""}<th>Status</th></tr></thead><tbody>${away
     .map(
       (r, i) =>
         `<tr><td>${i + 1}</td><td>${esc(dayLabel(r.date))}</td><td>${esc(r.className)}</td>${hasShift ? `<td>${esc(r.shift)}</td>` : ""}<td>${esc(studentStatusLabel(r.status))}</td></tr>`,
@@ -272,7 +293,7 @@ function sheetHtml(sheet: StudentSheet, period: string): string {
   }`
   }
   <div class="foot-band">
-    ${signatureHtml("Class Teacher")}
+    ${signatureHtml(labels.signature)}
     ${stampHtml(schoolBranding().name.trim().slice(0, 18), "OFFICIAL")}
     ${signatureHtml("Principal")}
   </div>
@@ -281,9 +302,13 @@ function sheetHtml(sheet: StudentSheet, period: string): string {
 }
 
 /** One page or more per student, each on the school's letterhead. */
-export function studentSheetsHtml(sheets: StudentSheet[], period: string): string {
+export function studentSheetsHtml(
+  sheets: StudentSheet[],
+  period: string,
+  labels: SheetLabels = CLASS_LABELS,
+): string {
   const design = designFor("ATTENDANCE_REPORT");
-  const title = sheets.length === 1 ? historyFileName(sheets[0]!.student) : "Student Attendance History";
+  const title = sheets.length === 1 ? historyFileName(sheets[0]!.student) : labels.title;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"/><title>${escapeHtml(title)}</title>
 <style>
@@ -293,7 +318,7 @@ export function studentSheetsHtml(sheets: StudentSheet[], period: string): strin
   ${paperCss(design.paper ?? "A4")}
   ${LETTERHEAD_CSS}
   ${SHEET_CSS}
-</style></head><body>${sheets.map((s) => sheetHtml(s, period)).join("")}</body></html>`;
+</style></head><body>${sheets.map((s) => sheetHtml(s, period, labels)).join("")}</body></html>`;
 }
 
 /** Open the print dialog on a finished document. */

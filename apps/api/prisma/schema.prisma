@@ -515,6 +515,7 @@ model User {
   @@index([schoolId])
   @@map("users")
   attendanceAssignments AttendanceAssignment[]
+  specialGroups         SpecialGroupStaff[]
 }
 
 /// Hashed refresh tokens for JWT session rotation. System-level (no RLS):
@@ -717,6 +718,8 @@ model Student {
   cases        StudentCase[]
   extraClasses StudentClassEnrollment[]
   cardIssues   CardIssue[]
+  specialGroups     SpecialGroupMember[]
+  specialAttendance SpecialAttendance[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -3663,4 +3666,104 @@ model PlatformPromptResponse {
   @@unique([promptId, userId])
   @@index([schoolId])
   @@map("platform_prompt_responses")
+}
+
+/// A group of students from any classes with its own times, people and
+/// register. Entirely apart from the class registers.
+model SpecialGroup {
+  id              String       @id @default(cuid())
+  schoolId        String
+  name            String
+  description     String?
+  status          EntityStatus @default(ACTIVE)
+  createdByUserId String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  sessions SpecialGroupSession[]
+  members  SpecialGroupMember[]
+  staff    SpecialGroupStaff[]
+  records  SpecialAttendance[]
+
+  @@unique([schoolId, name])
+  @@map("special_groups")
+}
+
+/// One meeting of a group. A group that meets twice a day has two.
+model SpecialGroupSession {
+  id         String       @id @default(cuid())
+  schoolId   String
+  groupId    String
+  name       String
+  /// 0 = Sunday … 6 = Saturday
+  days       Int[]        @default([])
+  startTime  String?
+  endTime    String?
+  orderIndex Int          @default(0)
+  status     EntityStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  group   SpecialGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  records SpecialAttendance[]
+
+  @@index([schoolId])
+  @@index([groupId])
+  @@map("special_group_sessions")
+}
+
+model SpecialGroupMember {
+  id        String   @id @default(cuid())
+  schoolId  String
+  groupId   String
+  studentId String
+  createdAt DateTime @default(now())
+
+  group   SpecialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId])
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("special_group_members")
+}
+
+/// Who takes the group's register. They see their own groups only.
+model SpecialGroupStaff {
+  id        String   @id @default(cuid())
+  schoolId  String
+  groupId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  group SpecialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([schoolId])
+  @@index([userId])
+  @@map("special_group_staff")
+}
+
+model SpecialAttendance {
+  id             String           @id @default(cuid())
+  schoolId       String
+  groupId        String
+  sessionId      String
+  studentId      String
+  date           DateTime         @db.Date
+  status         AttendanceStatus
+  markedByUserId String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  group   SpecialGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  session SpecialGroupSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  student Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId, date])
+  @@index([schoolId, date])
+  @@index([groupId, date])
+  @@index([studentId])
+  @@map("special_attendance")
 }

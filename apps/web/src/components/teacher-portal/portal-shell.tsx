@@ -19,6 +19,7 @@ import {
   Menu,
   UserCircle,
   Users,
+  UsersRound,
   X,
   Library,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { shiftsLabel } from "@/lib/teachers/format";
 import { useShifts } from "@/lib/teachers/shifts";
 import { logoutTeacher } from "@/lib/teacher-portal/store";
+import { useHasSpecialGroups } from "@/lib/attendance/special-groups";
 import { TEACHER_PORTAL_NAV } from "@/lib/teacher-portal/routes";
 import { useTeacherPortal } from "./portal-context";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
@@ -36,6 +38,7 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "My Profile": UserCircle,
   "My Assignments": CalendarDays,
   "My Students": Users,
+  "Special Attendance": UsersRound,
   Attendance: CalendarCheck,
   Examinations: FileText,
   "Online Quiz": ClipboardList,
@@ -69,9 +72,11 @@ export function TeacherPortalShell({
     };
   }, [menuOpen]);
 
+  const hasGroups = useHasSpecialGroups(true);
   const nav = TEACHER_PORTAL_NAV.filter(
     (item) =>
-      !("requiresStudents" in item && item.requiresStudents) || canViewStudents,
+      (!("requiresStudents" in item && item.requiresStudents) || canViewStudents) &&
+      (!("requiresGroups" in item && item.requiresGroups) || hasGroups),
   );
 
   function handleLogout() {

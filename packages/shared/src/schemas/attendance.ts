@@ -106,3 +106,53 @@ export const attendanceAssignmentsSchema = z.object({
     .max(500),
 });
 export type AttendanceAssignmentsInput = z.infer<typeof attendanceAssignmentsSchema>;
+
+const clock = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:MM")
+  .nullable()
+  .optional();
+
+/** One meeting of a special group: its days and its hours. */
+const specialSessionSchema = z
+  .object({
+    /** Present when an existing meeting is being changed. */
+    id: z.string().min(1).optional(),
+    name: z.string().trim().min(1).max(60),
+    /** 0 = Sunday … 6 = Saturday */
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    startTime: clock,
+    endTime: clock,
+  })
+  .refine((s) => !s.startTime || !s.endTime || s.startTime < s.endTime, {
+    message: "The end time must be after the start time",
+  });
+
+/**
+ * A special attendance group. Everything on the form is sent each time, except
+ * its students, which are added and removed by name so that a stale screen
+ * cannot drop somebody.
+ */
+export const saveSpecialGroupSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(500).nullable().optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
+  sessions: z.array(specialSessionSchema).min(1).max(12),
+  staffUserIds: z.array(z.string().min(1)).max(50).default([]),
+});
+export type SaveSpecialGroupInput = z.infer<typeof saveSpecialGroupSchema>;
+
+export const specialGroupMembersSchema = z.object({
+  add: z.array(z.string().min(1)).max(3000).default([]),
+  remove: z.array(z.string().min(1)).max(3000).default([]),
+});
+
+export const markSpecialAttendanceSchema = z.object({
+  sessionId: z.string().min(1),
+  date: dateStr,
+  records: z
+    .array(z.object({ studentId: z.string().min(1), status: attendanceStatusSchema }))
+    .min(1)
+    .max(3000),
+});
+export type MarkSpecialAttendanceInput = z.infer<typeof markSpecialAttendanceSchema>;

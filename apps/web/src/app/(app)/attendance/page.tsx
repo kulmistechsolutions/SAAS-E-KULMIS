@@ -24,6 +24,7 @@ import {
   UserCheck,
   UserMinus,
   Users,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -85,6 +86,7 @@ const NAV: NavItem[] = [
   { title: "Shift Management", href: "/attendance/shifts", icon: Clock },
   { title: "Time Rules", href: "/attendance/time-rules", icon: AlarmClock, roles: ["ADMINISTRATOR", "SUPER_ADMINISTRATOR"] },
   { title: "Shift Comparison", href: "/attendance/sessions", icon: Columns3 },
+  { title: "Special Attendance", href: "/attendance/groups", icon: UsersRound },
   { title: "Student History", href: "/attendance/history", icon: History },
 ];
 

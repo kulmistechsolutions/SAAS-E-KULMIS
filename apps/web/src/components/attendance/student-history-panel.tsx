@@ -15,6 +15,7 @@ import { listAttendanceShifts } from "@/lib/attendance/store";
 import type { ApiShift } from "@/lib/attendance/api";
 import type { StudentAttendanceStatus } from "@/lib/attendance/types";
 import {
+  CLASS_LABELS,
   STATUS_LETTER,
   apiStudentSheet,
   dayLabel,
@@ -26,6 +27,8 @@ import {
   studentSheetSpec,
   studentSheetsHtml,
   type AttendanceTotals,
+  type HistoryQuery,
+  type SheetLabels,
   type StudentSheet,
 } from "@/lib/attendance/student-history";
 import { useT } from "@/lib/i18n/provider";
@@ -76,6 +79,17 @@ export function AttendanceTotalsRow({ totals }: { totals: AttendanceTotals }) {
   );
 }
 
+/** Where a history comes from, when it is not the class register. */
+export interface HistorySource {
+  load: (studentId: string, q: HistoryQuery) => Promise<StudentSheet>;
+  times: { id: string; name: string }[];
+  labels: SheetLabels;
+  /** On screen, in the reader's language. */
+  placeLabel: string;
+  timeLabel: string;
+  allTimesLabel: string;
+}
+
 /**
  * One student's attendance: any period, any shift, any status; read on
  * screen, previewed as the sheet that will print, or downloaded.
@@ -84,15 +98,19 @@ export function StudentHistoryPanel({
   studentId,
   period: startPeriod,
   shiftId: startShift = "",
+  source,
   onPreviewChange,
 }: {
   studentId: string;
   period?: PeriodValue;
   shiftId?: string;
+  source?: HistorySource;
   onPreviewChange?: (open: boolean) => void;
 }) {
   const t = useT();
-  const shifts = useAttendanceShiftList();
+  const schoolShifts = useAttendanceShiftList();
+  const shifts: { id: string; name: string }[] = source?.times ?? schoolShifts;
+  const labels = source?.labels ?? CLASS_LABELS;
   const [period, setPeriod] = useState<PeriodValue>(startPeriod ?? initialPeriod("last3Months"));
   const [shiftId, setShiftId] = useState(startShift);
   const [status, setStatus] = useState("");
@@ -109,7 +127,7 @@ export function StudentHistoryPanel({
     let live = true;
     setLoading(true);
     setFailed(null);
-    apiStudentSheet(studentId, { dateFrom, dateTo, shiftId, status })
+    (source?.load ?? apiStudentSheet)(studentId, { dateFrom, dateTo, shiftId, status })
       .then((s) => {
         if (!live) return;
         setSheet(s);
@@ -141,7 +159,7 @@ export function StudentHistoryPanel({
   const ready = !!sheet && !loading;
 
   function show(open: boolean) {
-    setPreview(open && sheet ? studentSheetsHtml([sheet], text) : null);
+    setPreview(open && sheet ? studentSheetsHtml([sheet], text, labels) : null);
     onPreviewChange?.(open);
   }
 
@@ -165,10 +183,10 @@ export function StudentHistoryPanel({
         {shifts.length > 0 && (
           <div className="min-w-0">
             <Label className="mb-1.5 block text-xs font-semibold text-foreground/80">
-              {t("attendanceHistory.shift")}
+              {source?.timeLabel ?? t("attendanceHistory.shift")}
             </Label>
             <Select value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              <option value="">{t("attendanceHistory.allShifts")}</option>
+              <option value="">{source?.allTimesLabel ?? t("attendanceHistory.allShifts")}</option>
               {shifts.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -185,14 +203,14 @@ export function StudentHistoryPanel({
         </Button>
         <Button
           variant="outline"
-          onClick={() => sheet && printHtml(studentSheetsHtml([sheet], text))}
+          onClick={() => sheet && printHtml(studentSheetsHtml([sheet], text, labels))}
           disabled={!ready}
         >
           <Printer className="me-2 h-4 w-4" /> {t("attendanceHistory.print")}
         </Button>
         <ExportMenu
           disabled={!ready || sheet.rows.length === 0}
-          spec={() => studentSheetSpec(sheet!, text)}
+          spec={() => studentSheetSpec(sheet!, text, labels)}
         />
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
@@ -273,9 +291,9 @@ export function StudentHistoryPanel({
                       <thead className="bg-muted/60 text-xs text-muted-foreground">
                         <tr>
                           <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.date")}</th>
-                          <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.class")}</th>
+                          <th className="px-4 py-2.5 text-start font-semibold">{source?.placeLabel ?? t("attendanceHistory.class")}</th>
                           {hasShift && (
-                            <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.shift")}</th>
+                            <th className="px-4 py-2.5 text-start font-semibold">{source?.timeLabel ?? t("attendanceHistory.shift")}</th>
                           )}
                           <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.status")}</th>
                         </tr>
@@ -326,7 +344,7 @@ export function StudentHistoryPanel({
         createPortal(
           <DocumentPreviewDialog
             open
-            title={t("attendanceHistory.title")}
+            title={source ? labels.title : t("attendanceHistory.title")}
             description={sheet?.student.name}
             html={preview}
             onClose={() => show(false)}
@@ -355,11 +373,13 @@ export function StudentHistoryDialog({
   student,
   period,
   shiftId,
+  source,
   onClose,
 }: {
   student: { id: string; name: string; code?: string; className?: string | null } | null;
   period?: PeriodValue;
   shiftId?: string;
+  source?: HistorySource;
   onClose: () => void;
 }) {
   const [previewing, setPreviewing] = useState(false);
@@ -380,6 +400,7 @@ export function StudentHistoryDialog({
         studentId={student.id}
         period={period}
         shiftId={shiftId}
+        source={source}
         onPreviewChange={setPreviewing}
       />
     </Dialog>

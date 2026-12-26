@@ -9,6 +9,8 @@ import { AttendanceShiftsController } from "./attendance-shifts.controller";
 import { AttendanceShiftsService } from "./attendance-shifts.service";
 import { AttendanceTimeRulesController } from "./attendance-time-rules.controller";
 import { AttendanceTimeRulesService } from "./attendance-time-rules.service";
+import { SpecialGroupsController } from "./special-groups.controller";
+import { SpecialGroupsService } from "./special-groups.service";
 import { TeachersModule } from "../teachers/teachers.module";
 import { SmsModule } from "../sms/sms.module";
 
@@ -21,6 +23,7 @@ import { SmsModule } from "../sms/sms.module";
     AttendanceShiftsController,
     AttendanceOfficersController,
     AttendanceTimeRulesController,
+    SpecialGroupsController,
   ],
   providers: [
     AttendanceScopeService,
@@ -28,6 +31,7 @@ import { SmsModule } from "../sms/sms.module";
     TeacherAttendanceService,
     AttendanceShiftsService,
     AttendanceTimeRulesService,
+    SpecialGroupsService,
   ],
   exports: [
     AttendanceScopeService,
