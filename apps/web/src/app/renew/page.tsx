@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { api, getAccessToken, setAccessToken } from "@/lib/api";
+import { followPayment, isWaiting } from "@/lib/payments";
 
 interface Plan {
   id: string;
@@ -41,6 +42,16 @@ interface Mine {
 }
 
 type Cycle = "MONTHLY" | "YEARLY";
+
+interface Order {
+  id: string;
+  status: string;
+  hppUrl?: string | null;
+  failureReason?: string | null;
+}
+
+const NOT_HEARD =
+  "WaafiPay has not confirmed this payment yet. If the money has left your wallet, do not pay again: your payment is on record and will be checked. You can press “check now” at any time.";
 
 /** Decimals cross the wire as strings; both have to render as one price. */
 function money(n: number | string | null | undefined): string {
@@ -112,11 +123,7 @@ export default function RenewPage() {
       // `payerAccount` is what the server asks for, and what Waafi pushes the
       // approval to. The receipt comes straight back: an API purchase is
       // approved on the phone, a hosted one sends the payer to Waafi's page.
-      const res = await api<{
-        id: string;
-        status: string;
-        hppUrl?: string | null;
-      }>("/subscriptions/purchase", {
+      const res = await api<Order>("/subscriptions/purchase", {
         method: "POST",
         body: {
           planId: chosen.id,
@@ -125,13 +132,11 @@ export default function RenewPage() {
         },
       });
       setOrderId(res.id);
-      if (res.status === "SUCCESS") {
-        // Some wallets settle immediately; there is nothing to wait for.
-        setAccessToken(null);
-        setDone(true);
+      if (res.hppUrl && isWaiting(res.status)) {
+        window.location.href = res.hppUrl;
         return;
       }
-      if (res.hppUrl) window.location.href = res.hppUrl;
+      await settle(res);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the payment.");
     } finally {
@@ -139,16 +144,39 @@ export default function RenewPage() {
     }
   }
 
+  /** Wait for the phone to be answered, then say how it ended. */
+  async function settle(order: Order) {
+    const end = await followPayment(order, () =>
+      api<Order>(`/subscriptions/payments/${order.id}`),
+    );
+    if (end.status === "SUCCESS") {
+      // The school is open again. The renewal token has done its one job, so
+      // it goes rather than sitting in the browser until it expires.
+      setAccessToken(null);
+      setDone(true);
+      return;
+    }
+    if (isWaiting(end.status) || end.status === "EXPIRED") {
+      setError(NOT_HEARD);
+      return;
+    }
+    // Refused: the button goes back to "Pay" so another attempt is possible.
+    setOrderId(null);
+    setError(end.failureReason || "The payment was not approved. Please try again.");
+  }
+
   async function check() {
     if (!orderId) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/subscriptions/payments/${orderId}/verify`, { method: "POST" });
-      // The school is open again. The renewal token has done its one job, so
-      // it goes rather than sitting in the browser until it expires.
-      setAccessToken(null);
-      setDone(true);
+      const now = await api<Order>(`/subscriptions/payments/${orderId}`);
+      const unheard = now.status === "EXPIRED" || (isWaiting(now.status) && !!now.failureReason);
+      await settle(
+        unheard
+          ? await api<Order>(`/subscriptions/payments/${orderId}/verify`, { method: "POST" })
+          : now,
+      );
     } catch (e) {
       setError(
         e instanceof Error
@@ -301,10 +329,11 @@ export default function RenewPage() {
           )}
         </div>
 
-        {orderId && !error && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Approve the payment on your phone, then press “check now”. The
-            school opens the moment the payment is confirmed.
+        {busy && !error && (
+          <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm" role="status">
+            Approve the payment on your phone. Keep this page open: the school
+            opens by itself the moment WaafiPay confirms it. This can take a few
+            minutes — please do not pay twice.
           </p>
         )}
 

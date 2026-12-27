@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
@@ -26,7 +27,18 @@ import {
   waafiHppPurchase,
   waafiTestConnection,
   type WaafiCredentials,
+  type WaafiPurchaseResult,
 } from "./waafi.client";
+import {
+  ALREADY_WAITING,
+  ANSWER_NOW_MS,
+  NO_ANSWER,
+  NOT_KNOWN_YET,
+  STILL_ON_PHONE_MS,
+  answerWithin,
+  isUnanswered,
+  keepTrying,
+} from "./waafi-wait";
 
 const ORDER_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -35,6 +47,8 @@ const CUSTOM_PACKAGE_NAME = "Custom amount";
 
 @Injectable()
 export class SmsPaymentService {
+  private readonly logger = new Logger(SmsPaymentService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   // ── Waafi config (platform) ──────────────────────────────────────────────
@@ -411,6 +425,19 @@ export class SmsPaymentService {
     // Expire stale pending orders for this school+package
     await this.expireStaleOrders(schoolId);
 
+    if (channel === "API_PURCHASE") {
+      const ringing = await this.prisma.smsPaymentOrder.findFirst({
+        where: {
+          schoolId,
+          channel: "API_PURCHASE",
+          status: { in: ["PENDING", "PROCESSING"] },
+          createdAt: { gt: new Date(Date.now() - STILL_ON_PHONE_MS) },
+        },
+        select: { id: true },
+      });
+      if (ringing) throw new ConflictException(ALREADY_WAITING);
+    }
+
     const referenceId = this.makeReferenceId();
     const invoiceId = referenceId;
     const amount = Number(amountDec);
@@ -485,6 +512,11 @@ export class SmsPaymentService {
     const description = `SMS package: ${pkg.name} (${pkg.credits} credits)`;
 
     if (channel === "HPP_PURCHASE") {
+      if (!cfg.storeId || !cfg.hppKey) {
+        const reason = "The hosted payment page is not set up. Pay with a mobile wallet number instead.";
+        await this.failOrder(order.id, schoolId, reason);
+        throw new BadRequestException(reason);
+      }
       const callbackBase =
         cfg.callbackBaseUrl?.replace(/\/+$/, "") ||
         process.env.WAAFI_CALLBACK_BASE_URL?.replace(/\/+$/, "");
@@ -539,54 +571,76 @@ export class SmsPaymentService {
       return this.getOrderReceipt(schoolId, order.id);
     }
 
-    // Direct API_PURCHASE
-    const result = await waafiApiPurchase(creds, {
-      accountNo: payerAccount!,
-      referenceId,
-      invoiceId,
-      amount,
-      currency: order.currency,
-      description,
-      paymentMethod,
-    });
-
+    // Direct API_PURCHASE: on the payer's phone from here on (see waafi-wait).
     await this.prisma.smsPaymentOrder.update({
       where: { id: order.id },
-      data: {
-        status: result.ok ? "PROCESSING" : "FAILED",
-        waafiRequestId: result.requestId,
-        waafiTransactionId: result.transactionId ?? null,
-        waafiIssuerTxnId: result.issuerTransactionId ?? null,
-        requestPayload: result.requestBody as Prisma.InputJsonValue,
-        responsePayload: result.raw as Prisma.InputJsonValue,
-        failureReason: result.ok ? null : result.responseMsg,
-      },
+      data: { status: "PROCESSING" },
     });
-
-    await this.audit(
+    const work = this.settlePurchase(
       order.id,
+      schoolId,
+      waafiApiPurchase(creds, {
+        accountNo: payerAccount!,
+        referenceId,
+        invoiceId,
+        amount,
+        currency: order.currency,
+        description,
+        paymentMethod,
+      }),
+    );
+    const answer = await answerWithin(work, ANSWER_NOW_MS);
+    if (!answer) {
+      work.catch((e) =>
+        this.logger.error(`Payment ${referenceId} could not be settled: ${e instanceof Error ? e.message : e}`),
+      );
+    } else if (answer.value) {
+      throw new BadRequestException(answer.value);
+    }
+    return this.getOrderReceipt(schoolId, order.id);
+  }
+
+  /** Record what WaafiPay said; returns the reason to show if it refused. */
+  private async settlePurchase(
+    orderId: string,
+    schoolId: string,
+    call: Promise<WaafiPurchaseResult>,
+  ): Promise<string | null> {
+    const result = await call;
+    const unanswered = isUnanswered(result);
+    await keepTrying(() =>
+      this.prisma.smsPaymentOrder.update({
+        where: { id: orderId },
+        data: {
+          status: result.ok || unanswered ? "PROCESSING" : "FAILED",
+          waafiRequestId: result.requestId,
+          waafiTransactionId: result.transactionId ?? null,
+          waafiIssuerTxnId: result.issuerTransactionId ?? null,
+          requestPayload: result.requestBody as Prisma.InputJsonValue,
+          responsePayload: result.raw as Prisma.InputJsonValue,
+          failureReason: result.ok ? null : unanswered ? NO_ANSWER : result.responseMsg,
+        },
+      }),
+    );
+    await this.audit(
+      orderId,
       schoolId,
       "WAAFI_RESPONSE",
       result.ok,
-      result.ok ? "Waafi purchase approved" : result.responseMsg,
-      {
-        responseCode: result.responseCode,
-        transactionId: result.transactionId,
-        state: result.state,
-      },
-      userId,
+      result.ok ? "Waafi purchase approved" : unanswered ? NO_ANSWER : result.responseMsg,
+      { responseCode: result.responseCode, transactionId: result.transactionId, state: result.state },
     );
+    if (unanswered) return null;
+    if (!result.ok) return waafiFriendlyFailureMessage(result);
 
-    if (!result.ok) {
-      throw new BadRequestException(waafiFriendlyFailureMessage(result));
-    }
-
-    // Auto-activate on successful API purchase
-    return this.activateOrder(order.id, {
-      transactionId: result.transactionId,
-      issuerTransactionId: result.issuerTransactionId,
-      responsePayload: result.raw,
-    });
+    await keepTrying(() =>
+      this.activateOrder(orderId, {
+        transactionId: result.transactionId,
+        issuerTransactionId: result.issuerTransactionId,
+        responsePayload: result.raw,
+      }),
+    );
+    return null;
   }
 
   // ── Callbacks / verify ───────────────────────────────────────────────────
@@ -681,6 +735,11 @@ export class SmsPaymentService {
     }
 
     const cfg = await this.ensureWaafiConfig();
+    if (!cfg.storeId || !cfg.hppKey) {
+      throw new BadRequestException(
+        order.status === "FAILED" && order.failureReason ? order.failureReason : NOT_KNOWN_YET,
+      );
+    }
     const info = await waafiGetTranInfo(this.toCreds(cfg), order.referenceId);
 
     await this.prisma.smsPaymentOrder.update({
@@ -750,12 +809,9 @@ export class SmsPaymentService {
         return { order, purchase: order.purchase, already: true };
       }
 
-      if (
-        order.status === "FAILED" ||
-        order.status === "EXPIRED" ||
-        order.status === "REFUNDED" ||
-        order.status === "CANCELLED"
-      ) {
+      // Only reached once WaafiPay says the money arrived, so an order we had
+      // given up on is still honoured.
+      if (order.status === "REFUNDED" || order.status === "CANCELLED") {
         throw new ConflictException(
           `Cannot activate payment in status ${order.status}.`,
         );
@@ -870,7 +926,7 @@ export class SmsPaymentService {
       await this.failOrder(
         o.id,
         o.schoolId,
-        "Payment order timed out.",
+        o.channel === "API_PURCHASE" ? NO_ANSWER : "Payment order timed out.",
         "EXPIRED",
       );
     }
@@ -1019,10 +1075,15 @@ export class SmsPaymentService {
   }
 
   private async nextReceipt(tx: Prisma.TransactionClient): Promise<string> {
-    const count = await tx.smsPaymentOrder.count({
-      where: { receiptNumber: { not: null } },
+    // One at a time: two payments in the same moment used to want one number.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('SMSRCP'))`;
+    const last = await tx.smsPaymentOrder.findFirst({
+      where: { receiptNumber: { startsWith: "SMSRCP" } },
+      orderBy: { receiptNumber: "desc" },
+      select: { receiptNumber: true },
     });
-    return `SMSRCP${String(count + 1).padStart(6, "0")}`;
+    const n = Number(last?.receiptNumber?.slice(6) ?? 0);
+    return `SMSRCP${String(n + 1).padStart(6, "0")}`;
   }
 
   private async audit(

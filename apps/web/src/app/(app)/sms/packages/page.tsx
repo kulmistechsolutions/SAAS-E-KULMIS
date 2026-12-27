@@ -33,6 +33,7 @@ import {
   type CustomSmsRate,
 } from "@/lib/sms/api";
 import { toast } from "@/lib/toast";
+import { followPayment, isWaiting } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 
 function money(n: string | number, currency = "USD") {
@@ -122,6 +123,21 @@ export default function SchoolSmsPackagesPage() {
       ? Math.ceil(customQtyNumber * customRate.pricePerSms * 100) / 100
       : null;
 
+  /** Stay with a payment until the phone is answered, and say if it was not. */
+  async function heard(first: SmsPaymentReceipt): Promise<SmsPaymentReceipt> {
+    setReceipt(first);
+    if (first.hppUrl || !isWaiting(first.status)) return first;
+    toast(t("settingsSubscription.approveOnPhone"), "info");
+    const end = await followPayment(first, () => apiSmsPaymentReceipt(first.id));
+    setReceipt(end);
+    if (isWaiting(end.status) || end.status === "EXPIRED") {
+      toast(t("settingsSubscription.notConfirmedYet"), "info");
+    } else if (end.status !== "SUCCESS") {
+      toast(end.failureReason || "Payment failed", "error");
+    }
+    return end;
+  }
+
   async function buyCustom() {
     if (!customValid) return;
     if (channel === "API_PURCHASE" && !payerAccount.trim()) {
@@ -135,8 +151,8 @@ export default function SchoolSmsPackagesPage() {
         payerAccount: payerAccount.trim() || undefined,
         channel,
       });
-      setReceipt(res);
-      if (res.status === "SUCCESS") {
+      const end = await heard(res);
+      if (end.status === "SUCCESS") {
         toast(`${customQtyNumber} SMS added.`, "success");
         setCustomQty("");
       }
@@ -165,10 +181,10 @@ export default function SchoolSmsPackagesPage() {
         payerAccount: payerAccount.trim() || undefined,
         channel,
       });
-      setReceipt(res);
-      if (res.status === "SUCCESS") {
+      const end = await heard(res);
+      if (end.status === "SUCCESS") {
         toast(
-          `Payment successful — ${res.credits} SMS credits activated`,
+          `Payment successful — ${end.credits} SMS credits activated`,
           "success",
         );
         setTab("receipt");
@@ -177,7 +193,6 @@ export default function SchoolSmsPackagesPage() {
         window.open(res.hppUrl, "_blank", "noopener,noreferrer");
         setTab("receipt");
       } else {
-        toast(`Payment status: ${res.status}`, "info");
         setTab("receipt");
       }
       await load();

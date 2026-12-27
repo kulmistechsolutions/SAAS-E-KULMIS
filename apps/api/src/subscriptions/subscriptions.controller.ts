@@ -50,6 +50,28 @@ export class PlatformSubscriptionsController {
     return this.subscriptions.getDashboard();
   }
 
+  @Get("payments/unanswered")
+  unansweredPayments() {
+    return this.subscriptions.listUnansweredPayments();
+  }
+
+  @RequirePlatformRoles("SUPER_ADMIN")
+  @Post("payments/:id/settle")
+  settlePayment(
+    @CurrentPlatformAdmin() admin: PlatformAdminCtx,
+    @Param("id") id: string,
+    @Body() body: { outcome?: unknown },
+  ) {
+    const outcome = body?.outcome;
+    if (outcome !== "OPEN" && outcome !== "RECORD_ONLY" && outcome !== "NOT_RECEIVED") {
+      throw new BadRequestException("Unknown outcome.");
+    }
+    return this.subscriptions.settleUnansweredPayment(id, outcome, {
+      adminId: admin.adminId,
+      username: admin.username,
+    });
+  }
+
   @Get("alerts")
   alerts() {
     return this.subscriptions.listExpiringAlerts();

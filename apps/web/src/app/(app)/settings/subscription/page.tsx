@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/students/format";
 import { useIsSchoolSuperAdmin } from "@/lib/users/super-admin";
 import { toast } from "@/lib/toast";
+import { followPayment, isWaiting } from "@/lib/payments";
 import type {
   SchoolSubscriptionMe,
   SubscriptionExtendResource,
@@ -32,6 +33,7 @@ import {
   apiPurchaseSubscriptionExtend,
   apiPurchaseSubscriptionPlan,
   apiSubscriptionExtensionOrders,
+  apiSubscriptionExtensionReceipt,
   apiSubscriptionPaymentOrders,
   apiSubscriptionPaymentReceipt,
   apiSubscriptionPlans,
@@ -266,16 +268,22 @@ export default function SubscriptionSettingsPage() {
         payerAccount: extendPayerAccount.trim() || undefined,
         channel: extendChannel,
       });
-      if (res.status === "SUCCESS") {
-        toast(`Extended — +${extendQty} ${extendResource.toLowerCase()}`, "success");
-        setExtendResource(null);
-        setExtendPreview(null);
-        setExtendPayerAccount("");
-      } else if (res.hppUrl) {
+      if (res.hppUrl && isWaiting(res.status)) {
         toast("Redirecting to WaafiPay…", "info");
         window.open(res.hppUrl, "_blank", "noopener,noreferrer");
       } else {
-        toast(`Payment status: ${res.status}`, "info");
+        if (isWaiting(res.status)) toast(t("settingsSubscription.approveOnPhone"), "info");
+        const end = await followPayment(res, () => apiSubscriptionExtensionReceipt(res.id));
+        if (end.status === "SUCCESS") {
+          toast(`Extended — +${extendQty} ${extendResource.toLowerCase()}`, "success");
+          setExtendResource(null);
+          setExtendPreview(null);
+          setExtendPayerAccount("");
+        } else if (isWaiting(end.status) || end.status === "EXPIRED") {
+          toast(t("settingsSubscription.notConfirmedYet"), "info");
+        } else {
+          toast(end.failureReason || "Payment failed", "error");
+        }
       }
       await Promise.all([loadCurrent(), loadExtensions()]);
     } catch (e) {
@@ -314,13 +322,20 @@ export default function SubscriptionSettingsPage() {
         billingCycle,
       });
       setReceipt(res);
-      if (res.status === "SUCCESS") {
-        toast(`Subscription activated — plan "${res.plan.name}"`, "success");
-      } else if (res.hppUrl) {
+      if (res.hppUrl && isWaiting(res.status)) {
         toast("Redirecting to WaafiPay…", "info");
         window.open(res.hppUrl, "_blank", "noopener,noreferrer");
       } else {
-        toast(`Payment status: ${res.status}`, "info");
+        if (isWaiting(res.status)) toast(t("settingsSubscription.approveOnPhone"), "info");
+        const end = await followPayment(res, () => apiSubscriptionPaymentReceipt(res.id));
+        setReceipt(end);
+        if (end.status === "SUCCESS") {
+          toast(`Subscription activated — plan "${end.plan.name}"`, "success");
+        } else if (isWaiting(end.status) || end.status === "EXPIRED") {
+          toast(t("settingsSubscription.notConfirmedYet"), "info");
+        } else {
+          toast(end.failureReason || "Payment failed", "error");
+        }
       }
       setTab("receipt");
       await Promise.all([loadCurrent(), loadPlans()]);

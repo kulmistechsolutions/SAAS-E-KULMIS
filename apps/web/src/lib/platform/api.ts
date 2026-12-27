@@ -1474,3 +1474,28 @@ export const updatePlatformPrompt = (id: string, body: PlatformPromptInput) =>
   platformFetch<PlatformPromptRow>(`/platform/prompts/${id}`, { method: "PUT", body });
 export const setPlatformPromptStatus = (id: string, status: PromptStatus) =>
   platformFetch<PlatformPromptRow>(`/platform/prompts/${id}/status`, { method: "PATCH", body: { status } });
+
+export type PaymentOutcome = "OPEN" | "RECORD_ONLY" | "NOT_RECEIVED";
+
+export interface PlatformUnansweredPayment {
+  id: string;
+  referenceId: string;
+  amount: string | number;
+  currency: string;
+  payerAccount: string | null;
+  billingCycle: "MONTHLY" | "YEARLY";
+  createdAt: string;
+  planName: string;
+  school: { id: string; name: string; subdomain: string };
+  subscription: { status: "ACTIVE" | "EXPIRED" | "CANCELLED"; endDate: string } | null;
+  openedAfter: { at: string; paid: boolean; by: string | null } | null;
+}
+
+export const fetchPlatformUnansweredPayments = () =>
+  platformFetch<PlatformUnansweredPayment[]>("/platform/subscriptions/payments/unanswered");
+
+export const settlePlatformPayment = (id: string, outcome: PaymentOutcome) =>
+  platformFetch<{ ok: true }>(`/platform/subscriptions/payments/${id}/settle`, {
+    method: "POST",
+    body: { outcome },
+  });

@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from "crypto";
+import { NOT_KNOWN_YET } from "./waafi-wait";
 
 export type WaafiCredentials = {
   baseUrl: string;
@@ -73,10 +74,27 @@ function normalizeBaseUrl(url: string): string {
   return `${trimmed}/asm`;
 }
 
+/**
+ * A purchase waits for a person to type a PIN, so it is given the full five
+ * minutes such a prompt can stay open. (Node drops a silent call at 300 s.)
+ */
+const PURCHASE_TIMEOUT_MS = 290_000;
+
+/** The call never reached WaafiPay, so nothing can have been charged. */
+const NEVER_SENT = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
 async function postAsm(
   creds: WaafiCredentials,
   serviceName: string,
   serviceParams: Record<string, unknown>,
+  timeoutMs = 45_000,
 ): Promise<{
   requestId: string;
   requestBody: Record<string, unknown>;
@@ -94,7 +112,7 @@ async function postAsm(
 
   const base = normalizeBaseUrl(creds.baseUrl);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(base, {
@@ -115,7 +133,8 @@ async function postAsm(
         schemaVersion: "1.0",
         timestamp: timestamp(),
         responseCode: String(res.status),
-        errorCode: "PARSE_ERROR",
+        // A gateway that fell over mid-payment has not said no.
+        errorCode: res.status >= 500 || res.ok ? "NO_ANSWER" : "PARSE_ERROR",
         responseMsg: `Non-JSON response from WaafiPay (HTTP ${res.status})`,
         params: {},
       };
@@ -123,6 +142,7 @@ async function postAsm(
 
     return { requestId, requestBody, raw };
   } catch (err) {
+    const cause = (err as { cause?: { code?: string } } | null)?.cause?.code ?? "";
     const message =
       err instanceof Error
         ? err.name === "AbortError"
@@ -136,7 +156,7 @@ async function postAsm(
         schemaVersion: "1.0",
         timestamp: timestamp(),
         responseCode: "0",
-        errorCode: "NETWORK",
+        errorCode: NEVER_SENT.has(cause) ? "NETWORK" : "NO_ANSWER",
         responseMsg: message,
         params: {},
       },
@@ -226,7 +246,7 @@ export async function waafiApiPurchase(
       currency: input.currency,
       description: input.description,
     },
-  });
+  }, PURCHASE_TIMEOUT_MS);
   return mapPurchase(requestId, requestBody, raw);
 }
 
@@ -377,6 +397,7 @@ export async function waafiTestConnection(creds: WaafiCredentials): Promise<{
       const info = await waafiGetTranInfo(creds, `CONNTEST-${Date.now()}`);
       const authOk =
         info.raw.errorCode !== "NETWORK" &&
+        info.raw.errorCode !== "NO_ANSWER" &&
         info.raw.errorCode !== "PARSE_ERROR" &&
         String(info.raw.responseCode ?? "") !== "0";
       // Missing transaction is fine — means auth reached Waafi
@@ -410,6 +431,7 @@ export async function waafiTestConnection(creds: WaafiCredentials): Promise<{
       });
       const authOk =
         result.errorCode !== "NETWORK" &&
+        result.errorCode !== "NO_ANSWER" &&
         result.errorCode !== "PARSE_ERROR" &&
         result.responseCode !== "0";
       steps.push({
@@ -473,9 +495,13 @@ export function waafiFriendlyFailureMessage(result: {
   if (code === "5310" || msg === "RCS_USER_REJECTED") {
     return "Payment was declined on your phone. Please try again and approve the USSD/PIN prompt when it arrives, and make sure your mobile wallet has enough balance.";
   }
-  if (code === "NETWORK" || msg.includes("TIMED OUT") || msg.includes("TIMEOUT")) {
-    return "Could not reach WaafiPay in time. Please check your connection and try again in a moment.";
+  if (code === "NETWORK") {
+    return "WaafiPay could not be reached, so nothing was charged. Please try again in a moment.";
   }
+  if (code === "NO_ANSWER") return NOT_KNOWN_YET;
+  // Asking after a payment needs the hosted-page key; without it there is only
+  // "not known yet", which is what the payer needs to hear.
+  if (msg.includes("HPPKEY") || msg.includes("STOREID")) return NOT_KNOWN_YET;
   if (msg.includes("INSUFFICIENT")) {
     return "Your mobile wallet doesn't have enough balance for this payment. Please top up and try again.";
   }

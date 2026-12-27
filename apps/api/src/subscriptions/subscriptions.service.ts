@@ -28,7 +28,20 @@ import {
   waafiGetTranInfo,
   waafiHppPurchase,
   type WaafiCredentials,
+  type WaafiPurchaseResult,
 } from "../sms/waafi.client";
+import {
+  ALREADY_WAITING,
+  ANSWER_NOW_MS,
+  NO_ANSWER,
+  NO_ANSWER_BEFORE,
+  NOT_KNOWN_YET,
+  STILL_ON_PHONE_MS,
+  answerWithin,
+  isUnanswered,
+  keepTrying,
+} from "../sms/waafi-wait";
+import { termStartsFrom } from "./renewal-term";
 
 const ORDER_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -1319,10 +1332,16 @@ export class SubscriptionsService {
   private async nextSubscriptionReceipt(
     tx: Prisma.TransactionClient,
   ): Promise<string> {
-    const count = await tx.subscriptionPaymentOrder.count({
-      where: { receiptNumber: { not: null } },
+    // Two schools paying in the same moment counted the same number of receipts,
+    // and the second one's activation failed after its money was taken.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('SUBRCP'))`;
+    const last = await tx.subscriptionPaymentOrder.findFirst({
+      where: { receiptNumber: { startsWith: "SUBRCP" } },
+      orderBy: { receiptNumber: "desc" },
+      select: { receiptNumber: true },
     });
-    return `SUBRCP${String(count + 1).padStart(6, "0")}`;
+    const n = Number(last?.receiptNumber?.slice(6) ?? 0);
+    return `SUBRCP${String(n + 1).padStart(6, "0")}`;
   }
 
   private async auditPayment(
@@ -1407,6 +1426,19 @@ export class SubscriptionsService {
 
     await this.expireStaleSubscriptionOrders(schoolId);
 
+    if (channel === "API_PURCHASE") {
+      const ringing = await this.prisma.subscriptionPaymentOrder.findFirst({
+        where: {
+          schoolId,
+          channel: "API_PURCHASE",
+          status: { in: ["PENDING", "PROCESSING"] },
+          createdAt: { gt: new Date(Date.now() - STILL_ON_PHONE_MS) },
+        },
+        select: { id: true },
+      });
+      if (ringing) throw new ConflictException(ALREADY_WAITING);
+    }
+
     const referenceId = this.makeSubscriptionReferenceId();
     const expiresAt = new Date(Date.now() + ORDER_TTL_MS);
 
@@ -1473,6 +1505,11 @@ export class SubscriptionsService {
     const description = `Subscription plan: ${plan.name}`;
 
     if (channel === "HPP_PURCHASE") {
+      if (!cfg.storeId || !cfg.hppKey) {
+        const reason = "The hosted payment page is not set up. Pay with a mobile wallet number instead.";
+        await this.failSubscriptionOrder(order.id, schoolId, reason);
+        throw new BadRequestException(reason);
+      }
       const callbackBase =
         cfg.callbackBaseUrl?.replace(/\/+$/, "") ||
         process.env.WAAFI_CALLBACK_BASE_URL?.replace(/\/+$/, "");
@@ -1527,49 +1564,90 @@ export class SubscriptionsService {
       return this.getSubscriptionOrderReceipt(schoolId, order.id);
     }
 
-    // Direct API_PURCHASE
-    const result = await waafiApiPurchase(creds, {
-      accountNo: payerAccount!,
-      referenceId,
-      invoiceId: referenceId,
-      amount,
-      currency: order.currency,
-      description,
-      paymentMethod,
-    });
-
+    // Direct API_PURCHASE: the request is on the payer's phone from here on, so
+    // the order says so before the call and a restart cannot lose track of it.
     await this.prisma.subscriptionPaymentOrder.update({
       where: { id: order.id },
-      data: {
-        status: result.ok ? "PROCESSING" : "FAILED",
-        waafiRequestId: result.requestId,
-        waafiTransactionId: result.transactionId ?? null,
-        waafiIssuerTxnId: result.issuerTransactionId ?? null,
-        requestPayload: result.requestBody as Prisma.InputJsonValue,
-        responsePayload: result.raw as Prisma.InputJsonValue,
-        failureReason: result.ok ? null : result.responseMsg,
-      },
+      data: { status: "PROCESSING" },
     });
-
-    await this.auditPayment(
+    const work = this.settleSubscriptionPurchase(
       order.id,
       schoolId,
-      "WAAFI_RESPONSE",
-      result.ok,
-      result.ok ? "Waafi purchase approved" : result.responseMsg,
-      { responseCode: result.responseCode, transactionId: result.transactionId },
-      userId,
+      waafiApiPurchase(creds, {
+        accountNo: payerAccount!,
+        referenceId,
+        invoiceId: referenceId,
+        amount,
+        currency: order.currency,
+        description,
+        paymentMethod,
+      }),
     );
-
-    if (!result.ok) {
-      throw new BadRequestException(waafiFriendlyFailureMessage(result));
+    const answer = await answerWithin(work, ANSWER_NOW_MS);
+    if (!answer) {
+      // Still ringing. The work goes on without this request.
+      work
+        .then(() => this.tellSchoolIfPaid(order.id, schoolId))
+        .catch((e) =>
+          this.logger.error(`Payment ${referenceId} could not be settled: ${e instanceof Error ? e.message : e}`),
+        );
+    } else if (answer.value) {
+      throw new BadRequestException(answer.value);
     }
+    return this.getSubscriptionOrderReceipt(schoolId, order.id);
+  }
 
-    return this.activateSubscriptionOrder(order.id, {
-      transactionId: result.transactionId,
-      issuerTransactionId: result.issuerTransactionId,
-      responsePayload: result.raw,
+  /** The browser may be long gone by the time a slow approval arrives. */
+  private async tellSchoolIfPaid(orderId: string, schoolId: string) {
+    const order = await this.prisma.subscriptionPaymentOrder.findUnique({
+      where: { id: orderId },
+      select: { status: true, receiptNumber: true },
     });
+    if (order?.status !== "SUCCESS") return;
+    await this.notifications.create(schoolId, {
+      title: "Payment received",
+      body: `Your subscription payment went through (receipt ${order.receiptNumber}). Your school is open.`,
+      type: "SUBSCRIPTION_PAID",
+    });
+  }
+
+  /**
+   * Hear WaafiPay out and record what it said. Returns the reason to show when
+   * the payment was refused, nothing when it went through or is still unknown.
+   */
+  private async settleSubscriptionPurchase(
+    orderId: string,
+    schoolId: string,
+    call: Promise<WaafiPurchaseResult>,
+  ): Promise<string | null> {
+    const result = await call;
+    const unanswered = isUnanswered(result);
+    await keepTrying(() =>
+      this.prisma.subscriptionPaymentOrder.update({
+        where: { id: orderId },
+        data: {
+          status: result.ok || unanswered ? "PROCESSING" : "FAILED",
+          waafiRequestId: result.requestId,
+          waafiTransactionId: result.transactionId ?? null,
+          waafiIssuerTxnId: result.issuerTransactionId ?? null,
+          requestPayload: result.requestBody as Prisma.InputJsonValue,
+          responsePayload: result.raw as Prisma.InputJsonValue,
+          failureReason: result.ok ? null : unanswered ? NO_ANSWER : result.responseMsg,
+        },
+      }),
+    );
+    await this.auditPayment(orderId, schoolId, "WAAFI_RESPONSE", result.ok, result.ok ? "Waafi purchase approved" : unanswered ? NO_ANSWER : (result.responseMsg || "Waafi purchase failed"), { responseCode: result.responseCode, transactionId: result.transactionId });
+    if (unanswered) return null;
+    if (!result.ok) return waafiFriendlyFailureMessage(result);
+
+    await keepTrying(() =>
+      this.activateSubscriptionOrder(orderId, {
+        transactionId: result.transactionId,
+        issuerTransactionId: result.issuerTransactionId,
+        responsePayload: result.raw,
+      }),
+    );
+    return null;
   }
 
   async handleSubscriptionCallback(
@@ -1639,6 +1717,10 @@ export class SubscriptionsService {
     }
 
     const cfg = await this.ensureWaafiConfig();
+    // WaafiPay answers "was this paid?" only to a merchant with a hosted-page key.
+    if (!cfg.storeId || !cfg.hppKey) {
+      throw new BadRequestException(order.failureReason === NO_ANSWER || order.status !== "FAILED" ? NOT_KNOWN_YET : (order.failureReason ?? NOT_KNOWN_YET));
+    }
     const info = await waafiGetTranInfo(this.toWaafiCreds(cfg), order.referenceId);
 
     await this.prisma.subscriptionPaymentOrder.update({
@@ -1704,9 +1786,17 @@ export class SubscriptionsService {
       if (order.status === "SUCCESS") {
         return { order, alreadyActive: true };
       }
-      if (order.status === "FAILED" || order.status === "EXPIRED" || order.status === "CANCELLED") {
+      // Only reached once WaafiPay (or the platform owner) says the money
+      // arrived, so an order we had given up on is still honoured.
+      if (order.status === "CANCELLED") {
         throw new ConflictException(`Cannot activate payment in status ${order.status}.`);
       }
+      // One of two callers at the same moment gets the row; the other sees SUCCESS.
+      const claimed = await tx.subscriptionPaymentOrder.updateMany({
+        where: { id: order.id, status: { not: "SUCCESS" } },
+        data: { status: "SUCCESS" },
+      });
+      if (claimed.count === 0) return { order, alreadyActive: true };
 
       const receiptNumber = order.receiptNumber ?? (await this.nextSubscriptionReceipt(tx));
 
@@ -1733,7 +1823,14 @@ export class SubscriptionsService {
       // not the plan's own durationDays — that field is only consulted for
       // admin manual assignment, which has its own custom-duration override.
       const startDate = new Date();
-      const endDate = addMonths(startDate, order.billingCycle === "YEARLY" ? 12 : 1);
+      const current = await tx.schoolSubscription.findUnique({
+        where: { schoolId: order.schoolId },
+        select: { planId: true, status: true, endDate: true },
+      });
+      const endDate = addMonths(
+        termStartsFrom(startDate, current, order.planId),
+        order.billingCycle === "YEARLY" ? 12 : 1,
+      );
       await tx.schoolSubscription.upsert({
         where: { schoolId: order.schoolId },
         create: {
@@ -1758,6 +1855,7 @@ export class SubscriptionsService {
           aiGradingResetAt: startDate,
           assignedByAdminId: null,
           assignedByUsername: null,
+          lastExpiryNoticeDays: null,
         },
       });
 
@@ -1819,9 +1917,93 @@ export class SubscriptionsService {
     };
     const stale = await this.prisma.subscriptionPaymentOrder.findMany({ where, take: 100 });
     for (const o of stale) {
-      await this.failSubscriptionOrder(o.id, o.schoolId, "Payment order timed out.", "EXPIRED");
+      await this.failSubscriptionOrder(o.id, o.schoolId, o.channel === "API_PURCHASE" ? NO_ANSWER : "Payment order timed out.", "EXPIRED");
     }
     return { expired: stale.length };
+  }
+
+  /**
+   * Payments nobody can vouch for: the request went out and WaafiPay never said
+   * how it ended. Only the owner, looking at the merchant account, can tell.
+   */
+  async listUnansweredPayments() {
+    await this.expireStaleSubscriptionOrders();
+    const orders = await this.prisma.subscriptionPaymentOrder.findMany({
+      where: {
+        status: { in: ["PROCESSING", "FAILED", "EXPIRED"] },
+        failureReason: { in: [NO_ANSWER, ...NO_ANSWER_BEFORE] },
+        createdAt: { gt: addDays(new Date(), -90) },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true, schoolId: true, referenceId: true, amount: true, currency: true,
+        payerAccount: true, billingCycle: true, createdAt: true, plan: { select: { name: true } },
+      },
+    });
+    const schoolIds = [...new Set(orders.map((o) => o.schoolId))];
+    const [schools, subs, later] = await Promise.all([
+      this.prisma.school.findMany({ where: { id: { in: schoolIds } }, select: { id: true, name: true, subdomain: true } }),
+      this.prisma.schoolSubscription.findMany({ where: { schoolId: { in: schoolIds } }, select: { schoolId: true, status: true, endDate: true } }),
+      this.prisma.subscriptionHistory.findMany({
+        where: { schoolId: { in: schoolIds }, action: { in: ["SELF_PURCHASE", "RENEW", "ASSIGN"] } },
+        orderBy: { createdAt: "asc" },
+        select: { schoolId: true, action: true, createdAt: true, assignedByUsername: true },
+      }),
+    ]);
+    return orders.map((o) => {
+      const next = later.find((h) => h.schoolId === o.schoolId && h.createdAt > o.createdAt);
+      const sub = subs.find((s) => s.schoolId === o.schoolId);
+      return {
+        id: o.id,
+        referenceId: o.referenceId,
+        amount: o.amount,
+        currency: o.currency,
+        payerAccount: o.payerAccount,
+        billingCycle: o.billingCycle,
+        createdAt: o.createdAt,
+        planName: o.plan.name,
+        school: schools.find((s) => s.id === o.schoolId) ?? { id: o.schoolId, name: "—", subdomain: "—" },
+        subscription: sub ? { status: this.effectiveStatus(sub), endDate: sub.endDate } : null,
+        /** What opened the school afterwards, so the same money is not counted twice. */
+        openedAfter: next
+          ? { at: next.createdAt, paid: next.action === "SELF_PURCHASE", by: next.assignedByUsername }
+          : null,
+      };
+    });
+  }
+
+  /** The owner has looked at the merchant account and says how a payment ended. */
+  async settleUnansweredPayment(
+    orderId: string,
+    outcome: "OPEN" | "RECORD_ONLY" | "NOT_RECEIVED",
+    admin: PlatformAdminActor,
+  ) {
+    const order = await this.prisma.subscriptionPaymentOrder.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException("Payment order not found.");
+    if (order.status === "SUCCESS" || order.status === "CANCELLED") {
+      throw new ConflictException("This payment has already been settled.");
+    }
+    if (![NO_ANSWER, ...NO_ANSWER_BEFORE].includes(order.failureReason ?? "")) {
+      throw new ConflictException("WaafiPay answered this payment; there is nothing to settle.");
+    }
+
+    if (outcome === "OPEN") {
+      await this.activateSubscriptionOrder(order.id);
+    } else if (outcome === "RECORD_ONLY") {
+      await this.prisma.$transaction(async (tx) => {
+        const receiptNumber = await this.nextSubscriptionReceipt(tx);
+        await tx.subscriptionPaymentOrder.updateMany({
+          where: { id: order.id, status: { not: "SUCCESS" } },
+          data: { status: "SUCCESS", receiptNumber, paidAt: order.createdAt, failureReason: null },
+        });
+      });
+    } else {
+      await this.failSubscriptionOrder(order.id, order.schoolId, "Checked: the money did not arrive.", "CANCELLED");
+    }
+    await this.auditPayment(order.id, order.schoolId, "SETTLED", outcome !== "NOT_RECEIVED", `Settled by ${admin.username}: ${outcome}`);
+    await this.audit(admin, `PAYMENT_${outcome}`, { orderId: order.id, status: order.status }, { referenceId: order.referenceId, amount: order.amount }, order.schoolId);
+    return { ok: true };
   }
 
   async listSchoolSubscriptionOrders(schoolId: string) {
@@ -1895,10 +2077,14 @@ export class SubscriptionsService {
   }
 
   private async nextExtensionReceipt(tx: Prisma.TransactionClient): Promise<string> {
-    const count = await tx.subscriptionExtensionOrder.count({
-      where: { receiptNumber: { not: null } },
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('EXTRCP'))`;
+    const last = await tx.subscriptionExtensionOrder.findFirst({
+      where: { receiptNumber: { startsWith: "EXTRCP" } },
+      orderBy: { receiptNumber: "desc" },
+      select: { receiptNumber: true },
     });
-    return `EXTRCP${String(count + 1).padStart(6, "0")}`;
+    const n = Number(last?.receiptNumber?.slice(6) ?? 0);
+    return `EXTRCP${String(n + 1).padStart(6, "0")}`;
   }
 
   /** Loads the school's active subscription + computes the extend quote. Throws if not extendable. */
@@ -1978,6 +2164,19 @@ export class SubscriptionsService {
 
     await this.expireStaleExtensionOrders(schoolId);
 
+    if (channel === "API_PURCHASE") {
+      const ringing = await this.prisma.subscriptionExtensionOrder.findFirst({
+        where: {
+          schoolId,
+          channel: "API_PURCHASE",
+          status: { in: ["PENDING", "PROCESSING"] },
+          createdAt: { gt: new Date(Date.now() - STILL_ON_PHONE_MS) },
+        },
+        select: { id: true },
+      });
+      if (ringing) throw new ConflictException(ALREADY_WAITING);
+    }
+
     const referenceId = this.makeExtensionReferenceId();
     const expiresAt = new Date(Date.now() + ORDER_TTL_MS);
 
@@ -2031,6 +2230,11 @@ export class SubscriptionsService {
     const description = `Subscription extend: +${input.quantity} ${input.resource.toLowerCase()}`;
 
     if (channel === "HPP_PURCHASE") {
+      if (!cfg.storeId || !cfg.hppKey) {
+        const reason = "The hosted payment page is not set up. Pay with a mobile wallet number instead.";
+        await this.failExtensionOrder(order.id, schoolId, reason);
+        throw new BadRequestException(reason);
+      }
       const callbackBase =
         cfg.callbackBaseUrl?.replace(/\/+$/, "") ||
         process.env.WAAFI_CALLBACK_BASE_URL?.replace(/\/+$/, "");
@@ -2077,41 +2281,74 @@ export class SubscriptionsService {
       return this.getExtensionOrderReceipt(schoolId, order.id);
     }
 
-    // Direct API_PURCHASE
-    const result = await waafiApiPurchase(creds, {
-      accountNo: payerAccount!,
-      referenceId,
-      invoiceId: referenceId,
-      amount: quote.amount,
-      currency: order.currency,
-      description,
-      paymentMethod,
-    });
-
+    // Direct API_PURCHASE: the request is on the payer's phone from here on, so
+    // the order says so before the call and a restart cannot lose track of it.
     await this.prisma.subscriptionExtensionOrder.update({
       where: { id: order.id },
-      data: {
-        status: result.ok ? "PROCESSING" : "FAILED",
-        waafiRequestId: result.requestId,
-        waafiTransactionId: result.transactionId ?? null,
-        waafiIssuerTxnId: result.issuerTransactionId ?? null,
-        requestPayload: result.requestBody as Prisma.InputJsonValue,
-        responsePayload: result.raw as Prisma.InputJsonValue,
-        failureReason: result.ok ? null : result.responseMsg,
-      },
+      data: { status: "PROCESSING" },
     });
-
-    this.auditExtension(order.id, schoolId, "WAAFI_RESPONSE", result.ok, result.ok ? "Waafi purchase approved" : (result.responseMsg ?? "Waafi purchase failed"));
-
-    if (!result.ok) {
-      throw new BadRequestException(waafiFriendlyFailureMessage(result));
+    const work = this.settleExtensionPurchase(
+      order.id,
+      schoolId,
+      waafiApiPurchase(creds, {
+        accountNo: payerAccount!,
+        referenceId,
+        invoiceId: referenceId,
+        amount: quote.amount,
+        currency: order.currency,
+        description,
+        paymentMethod,
+      }),
+    );
+    const answer = await answerWithin(work, ANSWER_NOW_MS);
+    if (!answer) {
+      // Still ringing. The work goes on without this request.
+      work.catch((e) =>
+        this.logger.error(`Payment ${referenceId} could not be settled: ${e instanceof Error ? e.message : e}`),
+      );
+    } else if (answer.value) {
+      throw new BadRequestException(answer.value);
     }
+    return this.getExtensionOrderReceipt(schoolId, order.id);
+  }
 
-    return this.activateExtensionOrder(order.id, {
-      transactionId: result.transactionId,
-      issuerTransactionId: result.issuerTransactionId,
-      responsePayload: result.raw,
-    });
+  /**
+   * Hear WaafiPay out and record what it said. Returns the reason to show when
+   * the payment was refused, nothing when it went through or is still unknown.
+   */
+  private async settleExtensionPurchase(
+    orderId: string,
+    schoolId: string,
+    call: Promise<WaafiPurchaseResult>,
+  ): Promise<string | null> {
+    const result = await call;
+    const unanswered = isUnanswered(result);
+    await keepTrying(() =>
+      this.prisma.subscriptionExtensionOrder.update({
+        where: { id: orderId },
+        data: {
+          status: result.ok || unanswered ? "PROCESSING" : "FAILED",
+          waafiRequestId: result.requestId,
+          waafiTransactionId: result.transactionId ?? null,
+          waafiIssuerTxnId: result.issuerTransactionId ?? null,
+          requestPayload: result.requestBody as Prisma.InputJsonValue,
+          responsePayload: result.raw as Prisma.InputJsonValue,
+          failureReason: result.ok ? null : unanswered ? NO_ANSWER : result.responseMsg,
+        },
+      }),
+    );
+    this.auditExtension(orderId, schoolId, "WAAFI_RESPONSE", result.ok, result.ok ? "Waafi purchase approved" : unanswered ? NO_ANSWER : (result.responseMsg || "Waafi purchase failed"));
+    if (unanswered) return null;
+    if (!result.ok) return waafiFriendlyFailureMessage(result);
+
+    await keepTrying(() =>
+      this.activateExtensionOrder(orderId, {
+        transactionId: result.transactionId,
+        issuerTransactionId: result.issuerTransactionId,
+        responsePayload: result.raw,
+      }),
+    );
+    return null;
   }
 
   async handleExtensionCallback(kind: "success" | "failure", payload: Record<string, unknown>) {
@@ -2170,6 +2407,10 @@ export class SubscriptionsService {
     }
 
     const cfg = await this.ensureWaafiConfig();
+    // WaafiPay answers "was this paid?" only to a merchant with a hosted-page key.
+    if (!cfg.storeId || !cfg.hppKey) {
+      throw new BadRequestException(order.failureReason === NO_ANSWER || order.status !== "FAILED" ? NOT_KNOWN_YET : (order.failureReason ?? NOT_KNOWN_YET));
+    }
     const info = await waafiGetTranInfo(this.toWaafiCreds(cfg), order.referenceId);
 
     await this.prisma.subscriptionExtensionOrder.update({
@@ -2232,9 +2473,17 @@ export class SubscriptionsService {
       if (order.status === "SUCCESS") {
         return { order, alreadyActive: true };
       }
-      if (order.status === "FAILED" || order.status === "EXPIRED" || order.status === "CANCELLED") {
+      // Only reached once WaafiPay (or the platform owner) says the money
+      // arrived, so an order we had given up on is still honoured.
+      if (order.status === "CANCELLED") {
         throw new ConflictException(`Cannot activate payment in status ${order.status}.`);
       }
+      // One of two callers at the same moment gets the row; the other sees SUCCESS.
+      const claimed = await tx.subscriptionExtensionOrder.updateMany({
+        where: { id: order.id, status: { not: "SUCCESS" } },
+        data: { status: "SUCCESS" },
+      });
+      if (claimed.count === 0) return { order, alreadyActive: true };
 
       const receiptNumber = order.receiptNumber ?? (await this.nextExtensionReceipt(tx));
 
@@ -2299,7 +2548,7 @@ export class SubscriptionsService {
     };
     const stale = await this.prisma.subscriptionExtensionOrder.findMany({ where, take: 100 });
     for (const o of stale) {
-      await this.failExtensionOrder(o.id, o.schoolId, "Payment order timed out.", "EXPIRED");
+      await this.failExtensionOrder(o.id, o.schoolId, o.channel === "API_PURCHASE" ? NO_ANSWER : "Payment order timed out.", "EXPIRED");
     }
     return { expired: stale.length };
   }

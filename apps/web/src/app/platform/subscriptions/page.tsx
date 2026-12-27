@@ -27,6 +27,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { PlanFormDialog, type PlanFormValues } from "@/components/platform/plan-form-dialog";
 import { AssignSubscriptionDialog } from "@/components/platform/assign-subscription-dialog";
 import { GrantExtendDialog } from "@/components/platform/grant-extend-dialog";
+import { UnansweredPayments } from "@/components/platform/unanswered-payments";
 import { shortDate } from "@/lib/platform/format";
 import { toast } from "@/lib/toast";
 import { usePlatformAuth } from "@/lib/platform/auth";
@@ -53,6 +54,7 @@ const TAB_KEYS: { id: string; label: TranslationKey }[] = [
   { id: "overview", label: "platformSubscriptions.overview" },
   { id: "plans", label: "platformSubscriptions.plans" },
   { id: "schools", label: "platformSubscriptions.schools" },
+  { id: "payments", label: "platformPayments.tab" },
   { id: "history", label: "platformSubscriptions.history" },
 ];
 
@@ -371,6 +373,10 @@ export default function PlatformSubscriptionsPage() {
         onChange={setTab}
         className="border-white/10 text-slate-400"
       />
+
+      {tab === "payments" && (
+        <UnansweredPayments canMutate={canMutate} onSettled={() => void reload()} />
+      )}
 
       {tab === "overview" && (
         <div className="space-y-6">
