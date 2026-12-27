@@ -14,6 +14,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { StudentsService } from "../students/students.service";
 import { verifyPassword } from "../auth/password.util";
 import type { JwtPayload } from "../auth/auth.types";
+import { whereStudentCode } from "../students/student-code";
 
 /**
  * Student-facing portal: class, exam results, attendance, and fees — a real
@@ -49,9 +50,9 @@ export class StudentPortalService {
       );
     }
 
-    const student = await this.prisma.forTenant(schoolId, (tx) =>
+    const student = await this.prisma.forTenant(schoolId, async (tx) =>
       tx.student.findFirst({
-        where: { code: dto.studentCode.trim() },
+        where: await whereStudentCode(tx, dto.studentCode),
         select: {
           id: true,
           code: true,

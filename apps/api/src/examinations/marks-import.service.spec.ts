@@ -40,10 +40,10 @@ const EXAMS = [
 
 const STUDENTS: Record<
   string,
-  { id: string; code: string; fullName: string }[]
+  { id: string; code: string; altCode?: string; fullName: string }[]
 > = {
   sA: [
-    { id: "st1", code: "S001", fullName: "Amina Cali" },
+    { id: "st1", code: "S001", altCode: "OLD001", fullName: "Amina Cali" },
     { id: "st2", code: "S002", fullName: "Bashir Nuur" },
   ],
   sB: [{ id: "st3", code: "S003", fullName: "Caasho Xasan" }],
@@ -204,6 +204,16 @@ describe("marks validation", () => {
         i.message.includes('No active student "S003" in 8th A'),
       ),
     ).toBe(true);
+  });
+
+  it("reads a sheet downloaded before the school changed its ID letters", async () => {
+    const wb = await openTemplate();
+    const a = wb.getWorksheet("8th A")!;
+    a.getCell("A5").value = "OLD001";
+    put(a, 5, "Mathematics", 85);
+    const res = await service.validate("s1", EXAM_IDS, await toBuffer(wb));
+    expect(res.ok).toBe(true);
+    expect(res.totalMarks).toBe(1);
   });
 
   it("catches the same student listed twice", async () => {

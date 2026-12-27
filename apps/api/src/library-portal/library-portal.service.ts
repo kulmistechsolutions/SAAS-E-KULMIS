@@ -4,6 +4,7 @@ import type { LibraryPortalLoginInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { LibraryService } from "../library/library.service";
 import type { JwtPayload } from "../auth/auth.types";
+import { whereStudentCode } from "../students/student-code";
 
 /**
  * Students have no `User` row (see Student.portalPasswordHash — written but
@@ -23,9 +24,9 @@ export class LibraryPortalService {
   ) {}
 
   async login(schoolId: string, dto: LibraryPortalLoginInput) {
-    const student = await this.prisma.forTenant(schoolId, (tx) =>
+    const student = await this.prisma.forTenant(schoolId, async (tx) =>
       tx.student.findFirst({
-        where: { code: dto.studentCode.trim() },
+        where: await whereStudentCode(tx, dto.studentCode),
         select: {
           id: true,
           code: true,

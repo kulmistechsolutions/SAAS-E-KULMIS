@@ -34,6 +34,7 @@ import { studentInClassWhere } from "../students/student-class.util";
 import { inRegisterOrder } from "../students/roster";
 import { removeSubjectsFromExam } from "./exam-subject-removal";
 import type { AuthUser } from "../auth/auth.types";
+import { whereStudentCode } from "../students/student-code";
 
 export interface MonitoringDetailRow {
   examId: string;
@@ -1333,7 +1334,7 @@ export class ExaminationsService {
           ...studentInClassWhere(exam.classId, exam.sectionId ?? undefined),
           status: "ACTIVE",
         },
-        select: { id: true, code: true, fullName: true },
+        select: { id: true, code: true, altCode: true, fullName: true },
       }),
     );
   }
@@ -1623,9 +1624,14 @@ export class ExaminationsService {
         }
 
         const students = await this.examStudents(tx, exam);
-        const byCode = new Map(
-          students.map((s) => [s.code.trim().toUpperCase(), s]),
-        );
+        // Old IDs are read too (a sheet from before the school changed its ID
+        // letters), but never ahead of an ID in use today.
+        const byCode = new Map([
+          ...students.flatMap((s) =>
+            s.altCode ? [[s.altCode.trim().toUpperCase(), s] as const] : [],
+          ),
+          ...students.map((s) => [s.code.trim().toUpperCase(), s] as const),
+        ]);
         const alreadyMarked = new Set(
           (
             await tx.examMark.findMany({
@@ -2910,7 +2916,7 @@ export class ExaminationsService {
       schoolId,
       async (tx) => {
         const student = await tx.student.findFirst({
-          where: { code, status: { in: ["ACTIVE", "GRADUATED"] } },
+          where: { ...(await whereStudentCode(tx, code)), status: { in: ["ACTIVE", "GRADUATED"] } },
           select: { id: true },
         });
         if (!student) throw new NotFoundException("Student not found");

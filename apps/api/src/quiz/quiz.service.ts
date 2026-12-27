@@ -48,6 +48,7 @@ import { AiService } from "../ai/ai.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { StorageService } from "../storage/storage.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { whereStudentCode } from "../students/student-code";
 
 function padQuizSeq(n: number): string {
   return String(n).padStart(6, "0");
@@ -874,7 +875,7 @@ export class QuizService {
       if (!quiz) throw new NotFoundException("Quiz not found");
       this.assertQuizWindow(quiz);
       const student = await tx.student.findFirst({
-        where: { code: dto.studentCode.trim() },
+        where: await whereStudentCode(tx, dto.studentCode),
         select: { id: true, status: true, classId: true, sectionId: true, extraClasses: { select: { classId: true, sectionId: true } } },
       });
       if (!student) throw new UnauthorizedException("Invalid student ID");
@@ -917,7 +918,7 @@ export class QuizService {
       this.assertQuizWindow(quiz);
 
       const student = await tx.student.findFirst({
-        where: { code: dto.studentCode.trim() },
+        where: await whereStudentCode(tx, dto.studentCode),
         select: {
           id: true,
           code: true,

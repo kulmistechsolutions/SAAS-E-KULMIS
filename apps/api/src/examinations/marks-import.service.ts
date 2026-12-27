@@ -117,7 +117,7 @@ export class MarksImportService {
               status: "ACTIVE",
             },
             orderBy: [{ code: "asc" }],
-            select: { id: true, code: true, fullName: true },
+            select: { id: true, code: true, altCode: true, fullName: true },
           }),
         );
         return { exam, students };
@@ -336,9 +336,14 @@ export class MarksImportService {
       const subjectByName = new Map(
         subjects.map((s) => [s.name.trim().toLowerCase(), s]),
       );
-      const studentByCode = new Map(
-        students.map((s) => [s.code.trim().toLowerCase(), s]),
-      );
+      // A sheet downloaded before the school changed its ID letters carries the
+      // old IDs; they are read too, but never ahead of an ID in use today.
+      const studentByCode = new Map([
+        ...students.flatMap((s) =>
+          s.altCode ? [[s.altCode.trim().toLowerCase(), s] as const] : [],
+        ),
+        ...students.map((s) => [s.code.trim().toLowerCase(), s] as const),
+      ]);
 
       // Header row: locate columns by name so a school may reorder or hide
       // columns without corrupting the import.
