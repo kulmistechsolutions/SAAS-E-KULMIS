@@ -6,7 +6,13 @@ import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { getCategory } from "@/lib/reports/catalog";
-import { FinancialOverview } from "@/components/reports/financial-overview";
+import dynamic from "next/dynamic";
+import { ChartSpace } from "@/components/ui/chart-space";
+
+const FinancialOverview = dynamic(
+  () => import("@/components/reports/financial-overview").then((m) => m.FinancialOverview),
+  { ssr: false, loading: () => <ChartSpace height={480} /> },
+);
 
 export default function ReportCategoryPage() {
   const t = useT();

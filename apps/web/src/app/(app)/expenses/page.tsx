@@ -4,20 +4,9 @@
 import { useT } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { ChartSpace } from "@/components/ui/chart-space";
 import { Calendar, FileText, List, Plus, Tags } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
@@ -40,16 +29,16 @@ import { AcademicYearSelect } from "@/components/academics/academic-year-select"
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 
-const CHART_MARGIN = { top: 8, right: 8, left: 0, bottom: 0 };
+const SpendingChart = dynamic(
+  () => import("@/components/expenses/expense-charts").then((m) => m.SpendingChart),
+  { ssr: false, loading: () => <ChartSpace height={"100%"} /> },
+);
+const CategoryDonut = dynamic(
+  () => import("@/components/expenses/expense-charts").then((m) => m.CategoryDonut),
+  { ssr: false, loading: () => <ChartSpace height={"100%"} /> },
+);
 
-/** The tooltip sits on the themed card, so it takes the card's colours. */
-const TOOLTIP_STYLE = {
-  borderRadius: 12,
-  border: "1px solid hsl(var(--border))",
-  background: "hsl(var(--card))",
-  color: "hsl(var(--card-foreground))",
-  fontSize: 12,
-} as const;
+
 
 /** Distinct at a glance, and readable in both themes. */
 const SLICE = [
@@ -253,66 +242,7 @@ export default function ExpensesDashboardPage() {
             </div>
           ) : (
             <div className="mt-4 h-[240px]">
-              <ResponsiveContainer width="100%" height="100%">
-                {trend.length < 3 ? (
-                  // One or two months is not a curve. Drawn as an area it is a
-                  // lone dot in an empty field, which reads as a broken chart.
-                  <BarChart data={chartData} margin={CHART_MARGIN} barSize={54}>
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                      width={56}
-                      tickFormatter={(v: number) => money(v)}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "hsl(var(--secondary))", opacity: 0.5 }}
-                      formatter={(v: number) => money(v)}
-                      contentStyle={TOOLTIP_STYLE}
-                    />
-                    <Bar dataKey="amount" fill="#f43f5e" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                ) : (
-                  <AreaChart data={chartData} margin={CHART_MARGIN}>
-                    <defs>
-                      <linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#f43f5e" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                      width={56}
-                      tickFormatter={(v: number) => money(v)}
-                    />
-                    <Tooltip
-                      formatter={(v: number) => money(v)}
-                      contentStyle={TOOLTIP_STYLE}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="amount"
-                      stroke="#f43f5e"
-                      strokeWidth={2}
-                      fill="url(#expenseFill)"
-                    />
-                  </AreaChart>
-                )}
-              </ResponsiveContainer>
+              <SpendingChart data={chartData} />
             </div>
           )}
         </div>
@@ -344,33 +274,7 @@ export default function ExpensesDashboardPage() {
           ) : (
             <>
               <div className="relative mt-2 h-[190px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={breakdown}
-                      dataKey="amount"
-                      nameKey="category"
-                      innerRadius={58}
-                      outerRadius={84}
-                      paddingAngle={2}
-                      stroke="none"
-                    >
-                      {breakdown.map((b, i) => (
-                        <Cell key={b.category} fill={SLICE[i % SLICE.length]!} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(v: number) => money(v)}
-                      contentStyle={{
-                        borderRadius: 12,
-                        border: "1px solid hsl(var(--border))",
-                        background: "hsl(var(--card))",
-                        color: "hsl(var(--card-foreground))",
-                        fontSize: 12,
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <CategoryDonut data={breakdown} colors={SLICE} />
                 {/* The total belongs in the hole of a donut; without it the
                     slices are proportions of an unstated whole. */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

@@ -54,22 +54,27 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-xl border p-5 shadow-sm",
+        "flex h-full flex-col rounded-xl border p-5 shadow-sm",
         t.card,
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-muted-foreground">
-            {label}
-          </p>
-          <p className={cn("mt-2 text-3xl font-bold tabular-nums", t.value)}>
-            {value}
-          </p>
-        </div>
+      {/* The label has the card's whole width: beside the icon, "Total
+          Students" and "Total Teachers" were both cut to "Total…". */}
+      <p className="text-sm font-medium leading-snug text-muted-foreground">
+        {label}
+      </p>
+      <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+        <p
+          className={cn(
+            "min-w-0 text-3xl font-bold tabular-nums xl:text-2xl 2xl:text-3xl",
+            t.value,
+          )}
+        >
+          {value}
+        </p>
         <span
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
             t.icon,
           )}
         >
@@ -79,7 +84,7 @@ export function StatCard({
       {hint && (
         <p
           className={cn(
-            "mt-3 inline-flex items-center gap-1 text-xs font-medium",
+            "mt-3 flex items-center gap-1 text-xs font-medium",
             hintTone === "up" ? t.hint : "text-muted-foreground",
           )}
         >

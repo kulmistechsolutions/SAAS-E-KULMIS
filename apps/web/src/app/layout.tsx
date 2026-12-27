@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { LANG_COOKIE, dirOf, toLang } from "@/lib/i18n/config";
 import { BRAND } from "@/lib/brand";
 import { tenantBrand } from "@/lib/settings/server-branding";
-import { PwaInstaller } from "@/components/pwa/pwa-installer";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -58,7 +57,6 @@ export default async function RootLayout({
     <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <Providers lang={lang} tenantName={brand?.name ?? null}>{children}</Providers>
-        <PwaInstaller />
       </body>
     </html>
   );

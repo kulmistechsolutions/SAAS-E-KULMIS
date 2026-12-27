@@ -2,17 +2,29 @@
 
 
 import { useT } from "@/lib/i18n/provider";
+import { useEffect, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePortal } from "@/components/parent-portal/portal-context";
-import { childFeeSummary } from "@/lib/parent-portal/store";
+import { loadChildFeeSummary } from "@/lib/parent-portal/store";
 import { printFeeStatement } from "@/lib/parent-portal/print";
 import { money } from "@/lib/students/format";
 
 export default function ParentInvoicesPage() {
   const t = useT();
   const { selectedChild } = usePortal();
-  const fees = selectedChild ? childFeeSummary(selectedChild) : null;
+  const [fees, setFees] = useState<Awaited<ReturnType<typeof loadChildFeeSummary>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    setFees(null);
+    if (!selectedChild) return;
+    void loadChildFeeSummary(selectedChild).then((f) => {
+      if (live) setFees(f);
+    });
+    return () => {
+      live = false;
+    };
+  }, [selectedChild]);
 
   if (!selectedChild) {
     return <p className="text-muted-foreground">{t("parentPortalInvoices.selectAChildToViewInvoices")}</p>;
@@ -51,11 +63,11 @@ export default function ParentInvoicesPage() {
             <h2 className="font-semibold">{d.title}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{d.desc}</p>
             <div className="mt-4 flex gap-2">
-              <Button onClick={() => printStatement()}>
+              <Button disabled={!fees} onClick={() => printStatement()}>
                 <Printer className="me-2 h-4 w-4" />
                 {t("parentPortalInvoices.print")}
               </Button>
-              <Button onClick={() => printStatement()}>
+              <Button disabled={!fees} onClick={() => printStatement()}>
                 <Download className="me-2 h-4 w-4" />
                 {t("parentPortalInvoices.pdf")}
               </Button>

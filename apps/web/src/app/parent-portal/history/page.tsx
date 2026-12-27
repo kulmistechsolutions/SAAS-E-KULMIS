@@ -47,8 +47,8 @@ export default function ParentHistoryPage() {
                 <td className="px-4 py-3">{h.academicYear}</td>
                 <td className="px-4 py-3">{h.fromClass}</td>
                 <td className="px-4 py-3">{selectedChild.section ?? "—"}</td>
-                <td className="px-4 py-3">{78 + (h.fromClass.length % 15)}%</td>
-                <td className="px-4 py-3">{t("parentPortalHistory.b")}</td>
+                <td className="px-4 py-3">—</td>
+                <td className="px-4 py-3">—</td>
                 <td className="px-4 py-3">
                   <Badge tone="success">{t("parentPortalHistory.promotedTo")} {h.toClass}</Badge>
                 </td>

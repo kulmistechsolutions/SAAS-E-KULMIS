@@ -93,8 +93,11 @@ const TEACHER_PORTAL_SESSION_KEY = "ekulmis_teacher_portal_session_v1";
 function shouldSkipBulkStudentDirectory(): boolean {
   if (typeof window === "undefined") return false;
   if (isTeacherPortalRoute(window.location.pathname)) return true;
+  // Families are refused the directory by the server, so it is not asked for.
+  if (/^\/(parent|student)-portal(\/|$)/.test(window.location.pathname)) return true;
   const role = getCachedAuthUser()?.role;
   if (role === "TEACHER") return true;
+  if (role === "PARENT" || role === "STUDENT") return true;
   if (role) {
     // We know the logged-in role and it isn't TEACHER — any leftover
     // teacher-portal session flag from an earlier login in this browser is

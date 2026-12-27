@@ -66,17 +66,29 @@ export class ParentPortalService {
   }
 
   /**
+   * That this child is this parent's, or 404.
+   *
+   * A check of its own, finished before the figures are fetched: the fee and
+   * exam services open their own transaction, and calling them from inside
+   * this one held two connections per request. A few families opening the
+   * portal together could then wait on each other until both timed out.
+   */
+  private async assertOwnChild(schoolId: string, studentId: string, userId: string) {
+    const parentId = await this.parentIdForUser(schoolId, userId);
+    const owned = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.student.findFirst({ where: { id: studentId, parentId }, select: { id: true } }),
+    );
+    if (!owned) throw new NotFoundException("Child not found");
+  }
+
+  /**
    * The child's published class timetable.
    *
    * Ownership is re-checked here, exactly like every other child endpoint: a
    * studentId in the URL must never be enough to read another family's data.
    */
   async childTimetable(schoolId: string, studentId: string, userId: string) {
-    const parentId = await this.parentIdForUser(schoolId, userId);
-    const owned = await this.prisma.forTenant(schoolId, (tx) =>
-      tx.student.findFirst({ where: { id: studentId, parentId }, select: { id: true } }),
-    );
-    if (!owned) throw new NotFoundException("Child not found");
+    await this.assertOwnChild(schoolId, studentId, userId);
     return this.timetable.forStudent(schoolId, studentId);
   }
 
@@ -119,40 +131,23 @@ export class ParentPortalService {
   }
 
   async childFees(schoolId: string, studentId: string, userId: string) {
-    const parentId = await this.parentIdForUser(schoolId, userId);
-    return this.prisma.forTenant(schoolId, async (tx) => {
-      const student = await tx.student.findFirst({
-        where: { id: studentId, parentId },
-      });
-      if (!student) throw new NotFoundException("Child not found");
-      return this.fees.ledger(schoolId, studentId);
-    });
+    await this.assertOwnChild(schoolId, studentId, userId);
+    return this.fees.ledger(schoolId, studentId);
   }
 
   async childResults(schoolId: string, studentId: string, userId: string) {
-    const parentId = await this.parentIdForUser(schoolId, userId);
+    await this.assertOwnChild(schoolId, studentId, userId);
     const toggles = await this.exams.examToggles(schoolId);
     if (!toggles.parentResultPortal) {
       throw new ForbiddenException(
         "This school has switched off exam results in the parent portal.",
       );
     }
-    return this.prisma.forTenant(schoolId, async (tx) => {
-      const student = await tx.student.findFirst({
-        where: { id: studentId, parentId },
-        select: { id: true },
-      });
-      if (!student) throw new NotFoundException("Child not found");
-      return this.exams.studentResults(schoolId, studentId);
-    });
+    return this.exams.studentResults(schoolId, studentId);
   }
 
   async childPhoto(schoolId: string, studentId: string, userId: string) {
-    const parentId = await this.parentIdForUser(schoolId, userId);
-    const owns = await this.prisma.forTenant(schoolId, (tx) =>
-      tx.student.findFirst({ where: { id: studentId, parentId }, select: { id: true } }),
-    );
-    if (!owns) throw new NotFoundException("Child not found");
+    await this.assertOwnChild(schoolId, studentId, userId);
     return this.students.getPhoto(schoolId, studentId, "view");
   }
 }

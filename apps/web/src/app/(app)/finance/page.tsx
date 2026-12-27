@@ -18,7 +18,8 @@ import { RecentPaymentsPanel } from "@/components/fees/recent-payments-panel";
 import { MonthSetupWidget } from "@/components/fees/month-setup-widget";
 import { FeeQuickActions } from "@/components/fees/widgets";
 import { CollectFeesSection } from "@/components/fees/collect-fees-section";
-import { FeeCollectionCharts } from "@/components/fees/collection-charts";
+import dynamic from "next/dynamic";
+import { ChartSpace } from "@/components/ui/chart-space";
 import { PaymentDialog } from "@/components/fees/payment-dialog";
 import { ReceiptDialog } from "@/components/fees/receipt-dialog";
 import { PaymentPromisesBanner } from "@/components/fees/payment-promises-banner";
@@ -39,6 +40,11 @@ import type { FeePayment, StudentFeeRow } from "@/lib/fees/types";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
 import { useStudentsState } from "@/lib/students/store";
 import { useHydrated } from "@/lib/use-hydrated";
+
+const FeeCollectionCharts = dynamic(
+  () => import("@/components/fees/collection-charts").then((m) => m.FeeCollectionCharts),
+  { ssr: false, loading: () => <ChartSpace height={330} /> },
+);
 
 export default function FeeManagementPage() {
   const t = useT();

@@ -56,7 +56,8 @@ import { useShifts } from "@/lib/teachers/shifts";
 import { StudentHistoryDialog, useAttendanceShiftList } from "@/components/attendance/student-history-panel";
 import { presetRange } from "@/lib/attendance/student-history";
 import type { PeriodValue } from "@/components/attendance/period-filter";
-import { ReportBarChart } from "./report-chart";
+import dynamic from "next/dynamic";
+import { ChartSpace } from "@/components/ui/chart-space";
 import type { ReportDef, ReportFilterKey, ReportFilters } from "@/lib/reports/types";
 import { cn } from "@/lib/utils";
 import { REPORT_THEME, REPORT_THEME_FALLBACK } from "@/lib/reports/theme";
@@ -66,6 +67,11 @@ import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ensureVillagesLoaded, useVillagesState } from "@/lib/villages/store";
 import { ensureDistrictsLoaded, useDistrictsState } from "@/lib/districts/store";
+
+const ReportBarChart = dynamic(
+  () => import("./report-chart").then((m) => m.ReportBarChart),
+  { ssr: false, loading: () => <ChartSpace height={294} /> },
+);
 
 /** Filter value for students with no village or district recorded. */
 const NONE_RECORDED = "__none__";

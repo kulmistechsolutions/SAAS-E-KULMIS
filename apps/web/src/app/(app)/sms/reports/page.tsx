@@ -1,16 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { ChartSpace } from "@/components/ui/chart-space";
 import { Printer } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -26,6 +19,11 @@ import {
 } from "@/lib/print/letterhead";
 import { getStoredPaper, paperCss } from "@/lib/print/paper";
 import { formatMoney } from "@/lib/settings/currency";
+
+const CreditsChart = dynamic(
+  () => import("@/components/sms/credits-chart").then((m) => m.CreditsChart),
+  { ssr: false, loading: () => <ChartSpace height={230} /> },
+);
 
 /**
  * What the school's SMS has cost and where it went.
@@ -68,16 +66,6 @@ const RANGES: { id: string; days: number; labelKey: TranslationKey }[] = [
   { id: "30", days: 30, labelKey: "smsReports.last30" },
   { id: "90", days: 90, labelKey: "smsReports.last90" },
 ];
-
-const axisStyle = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
-
-const tooltipStyle = {
-  borderRadius: 12,
-  border: "1px solid hsl(var(--border))",
-  background: "hsl(var(--card))",
-  color: "hsl(var(--card-foreground))",
-  fontSize: 12,
-};
 
 export default function SmsReportsPage() {
   const t = useT();
@@ -251,39 +239,7 @@ ${documentFooterHtml()}
           {t("smsReports.usageNote")}
         </p>
         <div className="mt-3">
-          <ResponsiveContainer width="100%" height={230}>
-            <BarChart data={chart} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="hsl(var(--border))"
-              />
-              <XAxis
-                dataKey="label"
-                tick={axisStyle}
-                tickLine={false}
-                axisLine={false}
-                interval="preserveStartEnd"
-                minTickGap={18}
-              />
-              <YAxis
-                tick={axisStyle}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-                allowDecimals={false}
-              />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
-                formatter={(v: number) => [
-                  v.toLocaleString(),
-                  t("smsReports.credits"),
-                ]}
-              />
-              <Bar dataKey="credits" fill="#2563eb" radius={[3, 3, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          <CreditsChart data={chart} height={230} label={t("smsReports.credits")} />
         </div>
       </section>
 

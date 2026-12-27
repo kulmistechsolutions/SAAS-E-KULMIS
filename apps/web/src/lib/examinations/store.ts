@@ -1079,14 +1079,6 @@ export function marksForExamSubject(examId: string, subject: string): ExamMark[]
   return ensure().marks.filter((m) => m.examId === examId && m.subject === subject);
 }
 
-export function studentPublishedResults(studentId: string): StudentExamResult[] {
-  const s = ensure();
-  return s.exams
-    .filter((e) => e.status === "PUBLISHED")
-    .map((e) => studentExamResult(studentId, e.id))
-    .filter((r): r is StudentExamResult => r !== null);
-}
-
 export function lookupStudentByCode(code: string): Student | undefined {
   return getStudentsState().students.find(
     (s) => s.code.toLowerCase() === code.trim().toLowerCase(),

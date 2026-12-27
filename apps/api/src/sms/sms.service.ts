@@ -1403,8 +1403,11 @@ export class SmsService {
 
   async ensureDefaultTemplates(schoolId: string) {
     return this.prisma.forTenant(schoolId, async (tx) => {
-      const count = await tx.smsTemplate.count({ where: { schoolId } });
-      if (count > 0) return this.listTemplates(schoolId);
+      const existing = await tx.smsTemplate.findMany({
+        where: { schoolId },
+        orderBy: { name: "asc" },
+      });
+      if (existing.length > 0) return existing;
       await tx.smsTemplate.createMany({
         data: DEFAULT_TEMPLATES.map((t) => ({
           schoolId,
@@ -2030,6 +2033,12 @@ export class SmsService {
     });
     const schoolName = school?.name ?? "School";
 
+    // Before the transaction below, not inside it: the engine opens its own.
+    const positions =
+      input.audience === "OUTSTANDING"
+        ? await this.balances.allPositions(schoolId)
+        : [];
+
     return this.prisma.forTenant(schoolId, async (tx) => {
       const year = await tx.academicYear.findFirst({
         where: { schoolId, isActive: true },
@@ -2107,7 +2116,7 @@ export class SmsService {
         // that have not arrived yet, so a parent could be texted about a fee
         // the school had voided, or one for a month still ahead of them.
         const owing = new Map(
-          (await this.balances.allPositions(schoolId))
+          positions
             .filter((p) => p.outstanding > 0)
             .map((p) => [p.studentId, p.outstanding]),
         );

@@ -37,6 +37,8 @@ export interface ApiPortalFeeLedger {
     amount: number;
     paidAmount: number;
     status: string;
+    /** "EXTRA" for an exam fee and the like, which is not a month. */
+    kind?: string;
   }[];
   payments: {
     id: string;

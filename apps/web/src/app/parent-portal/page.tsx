@@ -13,17 +13,17 @@ import {
   relativeTime,
 } from "@/lib/parent-portal/format";
 import {
-  childExamResults,
-  childFeeSummary,
   listAnnouncements,
+  loadChildOverviews,
   portalDashboardSummary,
+  usePortalState,
+  type ChildOverview,
 } from "@/lib/parent-portal/store";
 import {
   attendanceHistory,
   loadPortalAttendanceHistory,
 } from "@/lib/students/history";
 import { money } from "@/lib/students/format";
-import { studentPublishedResults } from "@/lib/examinations/store";
 
 export default function ParentPortalDashboardPage() {
   const t = useT();
@@ -49,22 +49,36 @@ export default function ParentPortalDashboardPage() {
     };
   }, [children]);
 
+  const [overviews, setOverviews] = useState<Record<string, ChildOverview>>({});
+  useEffect(() => {
+    if (children.length === 0) return;
+    let active = true;
+    void loadChildOverviews(children).then((o) => {
+      if (active) setOverviews(o);
+    });
+    return () => {
+      active = false;
+    };
+  }, [children]);
+
   const summary = useMemo(
-    () => portalDashboardSummary(parent.id),
+    () => portalDashboardSummary(parent.id, overviews),
     // attReady re-runs this once attendance has loaded into the cache.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [parent.id, attReady],
+    [parent.id, attReady, overviews],
   );
-  const announcements = useMemo(() => listAnnouncements().slice(0, 3), []);
+  const portal = usePortalState();
+  const announcements = useMemo(
+    () => listAnnouncements().slice(0, 3),
+    // They arrive after the page does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [portal.announcements],
+  );
 
   const childAtt = selectedChild ? attendanceHistory(selectedChild, 30) : null;
-  const childFees = selectedChild ? childFeeSummary(selectedChild) : null;
-  const childResults = selectedChild
-    ? childExamResults(selectedChild.id)
-    : null;
-  const latestResult = selectedChild
-    ? studentPublishedResults(selectedChild.id).slice(-1)[0]
-    : null;
+  const overview = selectedChild ? overviews[selectedChild.id] : undefined;
+  const childFees = overview?.fees ?? null;
+  const latestResult = overview?.latestResult ?? null;
 
   return (
     <div className="space-y-6">
@@ -116,6 +130,9 @@ export default function ParentPortalDashboardPage() {
 
           <div className="rounded-xl border bg-card p-5 shadow-sm">
             <h2 className="font-semibold">{t("parentPortal.feeSummary")}</h2>
+            {!overview && (
+              <div className="mt-3 h-20 animate-pulse rounded-lg bg-secondary/50" />
+            )}
             {childFees && (
               <dl className="mt-3 space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -144,10 +161,8 @@ export default function ParentPortalDashboardPage() {
 
           <div className="rounded-xl border bg-card p-5 shadow-sm">
             <h2 className="font-semibold">{t("parentPortal.latestResult")}</h2>
-            {childResults?.blocked ? (
-              <p className="mt-3 text-sm text-amber-600">
-                {t("parentPortal.resultsAreCurrentlyBlockedForThis")}
-              </p>
+            {!overview ? (
+              <div className="mt-3 h-10 animate-pulse rounded-lg bg-secondary/50" />
             ) : latestResult ? (
               <div className="mt-3 text-sm">
                 <p className="font-medium">{latestResult.examName}</p>

@@ -2296,6 +2296,10 @@ export class QuizService {
     dto: GradeQuizAnswerInput,
     opts?: { userId?: string; role?: string; username?: string },
   ) {
+    const teacherId =
+      opts?.role === "TEACHER" && opts.userId
+        ? await this.resolveTeacherId(schoolId, opts.userId)
+        : null;
     const done = await this.prisma.forTenant(schoolId, async (tx) => {
       const answer = await tx.quizAnswer.findFirst({
         where: { id: answerId, attemptId },
@@ -2309,12 +2313,8 @@ export class QuizService {
       });
       if (!answer) throw new NotFoundException("Answer not found");
 
-      if (opts?.role === "TEACHER" && opts.userId) {
-        await this.assertOwnsQuiz(
-          schoolId,
-          opts.userId,
-          answer.attempt.quizId,
-        );
+      if (teacherId && answer.attempt.quiz.teacherId !== teacherId) {
+        throw new ForbiddenException("You can only manage your own quizzes");
       }
 
       const question = answer.attempt.quiz.questions.find(

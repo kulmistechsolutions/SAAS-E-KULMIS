@@ -280,23 +280,80 @@ export function setSelectedChild(parentId: string, studentId: string) {
   });
 }
 
-export function portalDashboardSummary(parentId: string): ParentDashboardSummary {
+/** What the parent's home page shows for one child. null = could not be read. */
+export interface ChildOverview {
+  fees: {
+    monthlyFee: number;
+    outstanding: number;
+    paidMonths: number;
+    totalPaid: number;
+  } | null;
+  latestResult: StudentExamResult | null;
+}
+
+/**
+ * Fees and results for every child, from the parent's own endpoints.
+ *
+ * The home page used to print constants here: every parent was told they owed
+ * nothing and had paid nothing, whatever the ledger said, one click away from
+ * a Fees page with the real figures. A figure that cannot be read is null and
+ * shows as a dash — never as zero.
+ */
+export async function loadChildOverviews(
+  children: Student[],
+): Promise<Record<string, ChildOverview>> {
+  const rows = await Promise.all(
+    children.map(async (c) => {
+      const [ledger, exams] = await Promise.all([
+        apiPortalFees(c.id).catch(() => null),
+        fetchChildExamResults(c.id),
+      ]);
+      const months = ledger?.charges.filter((x) => (x.kind ?? "MONTHLY") === "MONTHLY");
+      const marked = exams.results.filter((r) => r.totalMax > 0);
+      const overview: ChildOverview = {
+        fees: ledger && {
+          monthlyFee: ledger.student.monthlyFee,
+          outstanding: ledger.outstanding,
+          paidMonths: months!.filter((x) => x.status === "PAID").length,
+          totalPaid: ledger.charges
+            .filter((x) => x.status !== "INACTIVE")
+            .reduce((s, x) => s + x.paidAmount, 0),
+        },
+        latestResult: marked[marked.length - 1] ?? null,
+      };
+      return [c.id, overview] as const;
+    }),
+  );
+  return Object.fromEntries(rows);
+}
+
+export function portalDashboardSummary(
+  parentId: string,
+  overviews: Record<string, ChildOverview> = {},
+): ParentDashboardSummary {
   const children = parentChildren(parentId);
   let attSum = 0;
   for (const c of children) {
     attSum += attendanceHistory(c, 30).percentage;
   }
   const attPct = children.length ? Math.round(attSum / children.length) : 0;
+  const known = children.map((c) => overviews[c.id]);
+  // One child whose fees could not be read makes the family's total unknown.
+  const total = (pick: (f: NonNullable<ChildOverview["fees"]>) => number) =>
+    known.length > 0 && known.every((o) => o?.fees)
+      ? known.reduce((s, o) => s + pick(o!.fees!), 0)
+      : null;
 
   return {
     totalChildren: children.length,
     activeStudents: children.filter((c) => c.status === "ACTIVE").length,
-    outstandingFees: 0,
-    totalFeesPaid: 0,
+    outstandingFees: total((f) => f.outstanding),
+    totalFeesPaid: total((f) => f.totalPaid),
     attendancePercentage: attPct,
-    upcomingExams: 0,
-    activeQuizzes: 0,
-    latestGrade: "—",
+    // The portal is not given these yet, so it must not say there are none.
+    upcomingExams: null,
+    activeQuizzes: null,
+    latestGrade: known.map((o) => o?.latestResult?.grade).find(Boolean) ?? null,
   };
 }
 
@@ -397,10 +454,6 @@ export async function fetchChildExamResults(studentId: string): Promise<{
   } catch {
     return { blocked: false, results: [] };
   }
-}
-
-export function childExamResults(_studentId: string) {
-  return { blocked: false as const, results: [] as StudentExamResult[] };
 }
 
 export function childFeeSummary(student: Student) {

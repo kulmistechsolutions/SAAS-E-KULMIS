@@ -1044,7 +1044,7 @@ export class ExaminationsService {
       }
     }
 
-    return this.prisma.forTenant(schoolId, async (tx) => {
+    const done = await this.prisma.forTenant(schoolId, async (tx) => {
       let saved = 0;
       for (const rec of dto.records) {
         await tx.examMark.upsert({
@@ -1081,21 +1081,24 @@ export class ExaminationsService {
           data: { status: "OPEN" },
         });
       }
-      if (
-        role &&
+      const corrected =
+        !!role &&
         role !== "TEACHER" &&
-        (exam.status === "LOCKED" || exam.status === "PUBLISHED")
-      ) {
-        await this.recordExamAudit(
-          schoolId,
-          userId ? { userId, username: userId, role: role as UserRole } : undefined,
-          "EXAM_MARKS_CORRECTED",
-          dto.examId,
-          { records: dto.records.length },
-        );
-      }
-      return { saved };
+        (exam.status === "LOCKED" || exam.status === "PUBLISHED");
+      return { saved, corrected };
     }, { timeout: 60_000, maxWait: 30_000 });
+    // Written once the marks are in: the record opens a transaction of its
+    // own, and doing that from inside this one held two connections a save.
+    if (done.corrected) {
+      await this.recordExamAudit(
+        schoolId,
+        userId ? { userId, username: userId, role: role as UserRole } : undefined,
+        "EXAM_MARKS_CORRECTED",
+        dto.examId,
+        { records: dto.records.length },
+      );
+    }
+    return { saved: done.saved };
   }
 
   /** Teacher explicitly submits marks for one subject (locks further edits until admin unlocks). */
@@ -1237,6 +1240,11 @@ export class ExaminationsService {
     userId?: string,
     role?: string,
   ) {
+    // Read before the transaction opens: it takes a connection of its own.
+    const teacher =
+      role === "TEACHER" && userId
+        ? await this.teachers.findByUserId(schoolId, userId)
+        : null;
     return this.prisma.forTenant(schoolId, async (tx) => {
       const exam = await tx.exam.findFirst({
         where: { id: examId },
@@ -1249,8 +1257,7 @@ export class ExaminationsService {
       });
       if (!exam) throw new NotFoundException("Exam not found");
 
-      if (role === "TEACHER" && userId) {
-        const teacher = await this.teachers.findByUserId(schoolId, userId);
+      if (teacher) {
         const allowed = teacher.assignments.some(
           (a) =>
             a.academicYearId === exam.academicYearId &&
@@ -1387,6 +1394,10 @@ export class ExaminationsService {
       preparedBy?: string;
     },
   ): Promise<{ buffer: Buffer; filename: string }> {
+    const teacher =
+      opts.role === "TEACHER" && opts.userId
+        ? await this.teachers.findByUserId(schoolId, opts.userId)
+        : null;
     const { exam, students } = await this.prisma.forTenant(schoolId, async (tx) => {
       const exam = await tx.exam.findFirst({
         where: { id: examId },
@@ -1398,8 +1409,7 @@ export class ExaminationsService {
         },
       });
       if (!exam) throw new NotFoundException("Exam not found");
-      if (opts.role === "TEACHER" && opts.userId) {
-        const teacher = await this.teachers.findByUserId(schoolId, opts.userId);
+      if (teacher) {
         const allowed = teacher.assignments.some(
           (a) =>
             a.academicYearId === exam.academicYearId &&
@@ -1749,12 +1759,14 @@ export class ExaminationsService {
    * marked yet is still in the class), the students who actually sat the exams
    * once it has ended.
    */
-  private async examRosterCount(
+  private examRosterCount(
     schoolId: string,
     classId: string,
     examIds: string[],
+    /** An open transaction to count in, instead of opening another beside it. */
+    within?: Prisma.TransactionClient,
   ): Promise<number> {
-    return this.prisma.forTenant(schoolId, async (tx) => {
+    const count = async (tx: Prisma.TransactionClient): Promise<number> => {
       const cls = await tx.class.findFirst({
         where: { id: classId },
         select: { academicYear: { select: { isActive: true } } },
@@ -1771,7 +1783,8 @@ export class ExaminationsService {
         select: { studentId: true },
       });
       return sat.length;
-    });
+    };
+    return within ? count(within) : this.prisma.forTenant(schoolId, count);
   }
 
   /** Class-level monitoring overview — one row per class. */
@@ -2076,6 +2089,7 @@ export class ExaminationsService {
             schoolId,
             entry.classId,
             entry.exams.map((e) => e.id),
+            tx,
           ),
           tx.section.count({ where: { classId: entry.classId } }),
         ]);

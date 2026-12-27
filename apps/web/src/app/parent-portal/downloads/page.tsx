@@ -7,8 +7,8 @@ import { Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePortal } from "@/components/parent-portal/portal-context";
 import {
-  childExamResults,
   childFeeSummary,
+  fetchChildExamResults,
   loadChildFeeSummary,
   logPortalAudit,
   studentPayments,
@@ -19,7 +19,7 @@ import {
   printFeeStatement,
   printResultSlip,
 } from "@/lib/parent-portal/print";
-import { studentPublishedResults } from "@/lib/examinations/store";
+import type { StudentExamResult } from "@/lib/examinations/types";
 
 export default function ParentDownloadsPage() {
   const t = useT();
@@ -34,10 +34,17 @@ export default function ParentDownloadsPage() {
   const [latestPayment, setLatestPayment] = useState<
     Awaited<ReturnType<typeof studentPayments>>[number] | undefined
   >(undefined);
+  // The result slip read the staff exam list, which a parent is refused, so
+  // its button was never enabled for anybody.
+  const [latestResult, setLatestResult] = useState<StudentExamResult | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
     if (!selectedChild) return;
+    setLatestResult(undefined);
+    void fetchChildExamResults(selectedChild.id).then((r) => {
+      if (live) setLatestResult(r.results.filter((x) => x.totalMax > 0).slice(-1)[0]);
+    });
     void loadChildFeeSummary(selectedChild).then((f) => {
       if (live) setFees(f);
     });
@@ -53,14 +60,11 @@ export default function ParentDownloadsPage() {
     return <p className="text-muted-foreground">{t("parentPortalDownloads.selectAChildToAccessDownloads")}</p>;
   }
 
-  const results = childExamResults(selectedChild.id);
-  const latestResult = studentPublishedResults(selectedChild.id).slice(-1)[0];
-
   const downloads = [
     {
       title: t("parentPortalDownloads.studentResultSlip"),
       desc: "Latest published examination result",
-      enabled: !results.blocked && !!latestResult,
+      enabled: !!latestResult,
       action: () => latestResult && printResultSlip(selectedChild, latestResult),
     },
     {

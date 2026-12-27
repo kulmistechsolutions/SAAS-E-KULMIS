@@ -9,6 +9,7 @@ import { TenantNameProvider } from "@/lib/settings/tenant-name";
 import { SettingsBrandingEffect } from "@/components/settings/branding-effect";
 import { ChunkErrorReloader } from "@/components/layout/chunk-error-reloader";
 import { NotificationsSocket } from "@/components/layout/notifications-socket";
+import { PwaInstaller } from "@/components/pwa/pwa-installer";
 import { Toaster } from "@/lib/toast";
 
 /** Global client-side providers (language + TanStack Query + auth session). */
@@ -41,6 +42,7 @@ export function Providers({
           <NotificationsSocket />
           <Toaster />
           {children}
+          <PwaInstaller />
         </AuthProvider>
       </QueryClientProvider>
     </I18nProvider>
