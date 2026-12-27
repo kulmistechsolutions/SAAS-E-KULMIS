@@ -19,6 +19,7 @@ import {
   FileText,
   History,
   Layers,
+  LayoutGrid,
   Loader2,
   Pencil,
   Printer,
@@ -54,7 +55,7 @@ import {
   type PrintLayoutSettings,
 } from "@/lib/id-cards/types";
 import { CARD_CSS, darken } from "@/lib/id-cards/templates";
-import { presetDesign, presetById, presetsForType } from "@/lib/id-cards/presets";
+import { presetDesign, presetById, presetsForType, type CardStyle } from "@/lib/id-cards/presets";
 import {
   DEFAULT_BORDER,
   MAX_BORDER_WIDTH,
@@ -73,6 +74,7 @@ import {
   type CardBatchSettings,
 } from "@/lib/id-cards/api";
 import { MotherNamesDialog } from "@/components/id-cards/mother-names-dialog";
+import { TemplateGallery, TemplateTile } from "@/components/id-cards/template-gallery";
 import { downloadCardsFile, type CardFileKind } from "@/lib/id-cards/export-file";
 import { CardDesigner } from "@/components/id-cards/card-designer";
 import { PAGE_A4, paginate, resolveGrid } from "@/lib/id-cards/layout";
@@ -142,6 +144,8 @@ export default function IdCardsPage() {
   const [templateId, setTemplateId] = useState("modern-blue");
   const template = presetById(templateId) ?? templates[0];
   const [designerOpen, setDesignerOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const closeGallery = useCallback(() => setGalleryOpen(false), []);
 
   useEffect(() => {
     if (!templates.some((tpl) => tpl.id === templateId)) {
@@ -282,18 +286,23 @@ export default function IdCardsPage() {
   }, [mounted, cardType, selected]);
 
   // ── Layout ──
-  // Orientation is the admin's choice and is never overridden by the template:
-  // every template renders in both, so picking a design must not silently
-  // change the shape of the card.
+  // Orientation is the admin's choice for every template that renders in both.
+  // One drawn for a single shape brings that shape with it.
   const [layout, setLayout] = useState<PrintLayoutSettings>(DEFAULT_LAYOUT);
 
   const grid = useMemo(() => resolveGrid(layout), [layout]);
 
-  // The entry card and hall ticket are drawn wide, so choosing one starts in landscape. The
-  // office can still switch back.
-  useEffect(() => {
-    if (templateId === "exam-entry" || templateId === "exam-hall-ticket") setLayout((l) => ({ ...l, orientation: "LANDSCAPE" }));
-  }, [templateId]);
+  // Type, template and shape change together, so a card is never drawn in a
+  // shape it was not made for. The entry card and hall ticket are drawn wide
+  // and start in landscape; the office can still turn those.
+  const chooseTemplate = (style: CardStyle) => {
+    setCardType(style.cardType);
+    setTemplateId(style.id);
+    const wide = style.id === "exam-entry" || style.id === "exam-hall-ticket";
+    const orientation = style.shape ?? (wide ? "LANDSCAPE" : null);
+    if (orientation) setLayout((l) => ({ ...l, orientation }));
+    setGalleryOpen(false);
+  };
 
   // ── The editable design ──
   // Keyed by style + orientation + physical size, because a layout laid out for
@@ -356,6 +365,23 @@ export default function IdCardsPage() {
   }, [designKey]);
 
   const savedFor = (key: string) => designs[divisionDesignKey(key, divisionId)] ?? designs[key];
+
+  const thumbnail = (style: CardStyle) => {
+    const orientation = style.shape ?? layout.orientation;
+    const own = resolveGrid({ ...layout, orientation });
+    return (
+      <MiniCard
+        ctx={previewCtx}
+        styleId={style.id}
+        accent={accent}
+        grid={own}
+        orientation={orientation}
+        saved={savedFor(
+          `${style.id}|${orientation}|${round(own.cardWidth)}x${round(own.cardHeight)}`,
+        )}
+      />
+    );
+  };
 
   const isCustomised = !!designs[designKey];
 
@@ -654,8 +680,10 @@ export default function IdCardsPage() {
                     key={o}
                     type="button"
                     onClick={() => setLayoutField("orientation", o)}
+                    disabled={!!template?.shape && template.shape !== o}
+                    title={template?.shape ? t("idCards.oneShape") : undefined}
                     className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-medium transition",
+                      "rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
                       layout.orientation === o
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground",
@@ -667,33 +695,28 @@ export default function IdCardsPage() {
               </div>
             }
           >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
               {templates.map((tpl) => (
-                <button
+                <TemplateTile
                   key={tpl.id}
-                  type="button"
-                  onClick={() => setTemplateId(tpl.id)}
-                  className={cn(
-                    "rounded-xl border p-2 text-start transition",
-                    tpl.id === templateId
-                      ? "border-primary ring-2 ring-primary/30"
-                      : "hover:border-primary/40",
-                  )}
+                  style={tpl}
+                  active={tpl.id === templateId}
+                  onPick={chooseTemplate}
                 >
-                  <MiniCard
-                    ctx={previewCtx}
-                    styleId={tpl.id}
-                    accent={accent}
-                    grid={grid}
-                    orientation={layout.orientation}
-                    saved={savedFor(
-                      `${tpl.id}|${layout.orientation}|${round(grid.cardWidth)}x${round(grid.cardHeight)}`,
-                    )}
-                  />
-                  <p className="mt-1.5 truncate text-xs font-medium">{tpl.name}</p>
-                </button>
+                  {thumbnail(tpl)}
+                </TemplateTile>
               ))}
             </div>
+            <Button variant="outline" className="mt-3 w-full" onClick={() => setGalleryOpen(true)}>
+              <LayoutGrid className="me-2 h-4 w-4" /> {t("idCards.allTemplates")}
+            </Button>
+            <TemplateGallery
+              open={galleryOpen}
+              onClose={closeGallery}
+              current={templateId}
+              onPick={chooseTemplate}
+              thumbnail={thumbnail}
+            />
           </Section>
 
           <Section title={`3. ${t("idCards.selectStudents")}`}>
@@ -943,6 +966,7 @@ export default function IdCardsPage() {
                 <Label>{t("idCards.orientation")}</Label>
                 <Select
                   value={layout.orientation}
+                  disabled={!!template?.shape}
                   onChange={(e) =>
                     setLayoutField("orientation", e.target.value as PrintLayoutSettings["orientation"])
                   }
@@ -1416,6 +1440,7 @@ function FitBox({
         }}
       >
         <div
+          dir="ltr"
           className="absolute left-0 top-0 origin-top-left"
           style={{ width: contentWidth, height: contentHeight, transform: `scale(${scale})` }}
           dangerouslySetInnerHTML={{ __html: html }}

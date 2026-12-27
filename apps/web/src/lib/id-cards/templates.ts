@@ -23,6 +23,8 @@ export function escapeHtml(s: string): string {
  */
 export const CARD_CSS = `
 .idc {
+  /* Printed left to right in every language, so it is shown that way too. */
+  direction: ltr;
   position: relative;
   overflow: hidden;
   background: #fff;

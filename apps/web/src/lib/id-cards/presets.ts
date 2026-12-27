@@ -1,6 +1,7 @@
 "use client";
 
 import type { CardDesign, CardElement } from "./elements";
+import { GALLERY, type GalleryGroup } from "./gallery";
 import type { CardOrientation, CardType } from "./types";
 
 /**
@@ -361,6 +362,8 @@ export function presetDesign(
   width: number,
   height: number,
 ): CardDesign {
+  const drawn = GALLERY.find((g) => g.id === styleId);
+  if (drawn) return { width, height, accent: drawn.accent, elements: drawn.draw(width, height) };
   const s = PRESET_STYLES.find((p) => p.id === styleId) ?? PRESET_STYLES[0];
   return {
     width,
@@ -375,10 +378,38 @@ export function presetDesign(
   };
 }
 
-export function presetsForType(cardType: string): PresetStyle[] {
-  return PRESET_STYLES.filter((p) => p.cardType === cardType);
+/** A template as the chooser sees it, whichever way it is drawn. */
+export interface CardStyle {
+  id: string;
+  name: string;
+  cardType: CardType;
+  accent: string;
+  group: GalleryGroup;
+  /** The one shape it is drawn for; absent when it can be turned either way. */
+  shape?: CardOrientation;
 }
 
-export function presetById(id: string): PresetStyle | undefined {
-  return PRESET_STYLES.find((p) => p.id === id);
+const GROUP_OF_TYPE: Record<CardType, GalleryGroup> = {
+  STUDENT_ID: "STUDENT",
+  EXAM_CARD: "ENTRY",
+  CLEARANCE_CARD: "CLEARANCE",
+  CUSTOM_CARD: "LIBRARY",
+};
+
+/** Every template there is: the ones schools already print with come first. */
+export const CARD_STYLES: CardStyle[] = [
+  ...PRESET_STYLES.map(({ id, name, cardType, accent }) => ({
+    id, name, cardType, accent, group: GROUP_OF_TYPE[cardType],
+  })),
+  ...GALLERY.map(({ id, name, cardType, accent, group, orientation }) => ({
+    id, name, cardType, accent, group, shape: orientation,
+  })),
+];
+
+export function presetsForType(cardType: string): CardStyle[] {
+  return CARD_STYLES.filter((p) => p.cardType === cardType);
+}
+
+export function presetById(id: string): CardStyle | undefined {
+  return CARD_STYLES.find((p) => p.id === id);
 }

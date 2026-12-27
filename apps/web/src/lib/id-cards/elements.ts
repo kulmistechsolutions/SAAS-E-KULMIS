@@ -259,6 +259,15 @@ function textStyle(el: CardElement, accent: string): string {
   return parts.join(";");
 }
 
+/** A gallery drawing names the card's colour instead of fixing it, so changing
+ *  the accent recolours the picture too. Anything uploaded passes untouched. */
+function tint(src: string, accent: string): string {
+  if (!src.startsWith("data:image/svg+xml,")) return src;
+  return src
+    .replaceAll("ACCENTHEX", encodeURIComponent(accent))
+    .replaceAll("DARKHEX", encodeURIComponent(darken(accent)));
+}
+
 function renderOne(el: CardElement, c: CardContext, accent: string): string {
   const base = boxStyle(el, accent);
 
@@ -286,7 +295,7 @@ function renderOne(el: CardElement, c: CardContext, accent: string): string {
 
     case "image":
       return el.src
-        ? `<img src="${el.src}" alt="" style="${base};object-fit:${el.fit ?? "contain"}"/>`
+        ? `<img src="${tint(el.src, accent)}" alt="" style="${base};object-fit:${el.fit ?? "contain"}"/>`
         : `<div style="${base};border:0.3mm dashed #cbd5e1;background-color:#f8fafc;color:#94a3b8;display:flex;align-items:center;justify-content:center;font-size:4pt;text-align:center">Upload an image</div>`;
 
     case "logo":
