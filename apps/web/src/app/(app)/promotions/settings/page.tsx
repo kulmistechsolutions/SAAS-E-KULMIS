@@ -75,13 +75,13 @@ export default function PromotionSettingsPage() {
                 onClick={() => toggle(rule.key)}
                 className={cn(
                   "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-                  on ? "bg-primary" : "bg-secondary",
+                  on ? "bg-primary" : "bg-muted-foreground/30",
                 )}
               >
                 <span
                   className={cn(
-                    "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
-                    on ? "translate-x-[22px]" : "translate-x-0.5",
+                    "absolute start-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform",
+                    on ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5",
                   )}
                 />
               </button>

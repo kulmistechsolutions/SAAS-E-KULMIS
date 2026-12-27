@@ -288,6 +288,8 @@ export const updateSettingsSchema = z
     studentPortalEnabled: z.boolean().optional(),
     teacherPrefix: z.string().min(1).max(10).optional(),
     parentPrefix: z.string().min(1).max(10).optional(),
+    /// Letters before a non-teaching staff member's number (EMP0001).
+    employeePrefix: z.string().min(1).max(10).optional(),
     receiptPrefix: z.string().min(1).max(10).optional(),
     invoicePrefix: z.string().min(1).max(10).optional(),
     certificatePrefix: z.string().min(1).max(10).optional(),

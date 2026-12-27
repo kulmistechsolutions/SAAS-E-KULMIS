@@ -72,6 +72,7 @@ export function buildSettingsSeed(): SettingsState {
     },
     teachers: {
       idPrefix: "TSHMM",
+      employeeIdPrefix: "EMP",
       defaultPassword: "Teacher@123",
       portalEnabled: true,
       defaultViewStudents: false,

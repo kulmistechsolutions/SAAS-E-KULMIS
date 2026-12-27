@@ -92,6 +92,8 @@ export interface StudentSettings {
 
 export interface TeacherSettings {
   idPrefix: string;
+  /** Non-teaching staff: guards, cleaners and similar roles. */
+  employeeIdPrefix: string;
   defaultPassword: string;
   portalEnabled: boolean;
   /** When true, new teachers get canViewStudents on registration. */

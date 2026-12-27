@@ -4617,6 +4617,7 @@ export const generated = {
     teacherSettings: "Teacher Settings",
     teacherIdsPortalAndShiftTimes: "Teacher IDs, portal, and shift times.",
     teacherIdPrefix: "Teacher ID Prefix",
+    employeeIdPrefix: "Staff ID Prefix",
     defaultPassword: "Default Password",
     morningShiftStart: "Morning Shift Start",
     afternoonShiftStart: "Afternoon Shift Start",

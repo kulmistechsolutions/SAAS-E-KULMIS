@@ -4551,6 +4551,7 @@ export const soGenerated: PartialDictionary = {
     teacherSettings: "Dejinta Macallinka",
     teacherIdsPortalAndShiftTimes: "Aqoonsiyada macallinka, bogga iyo wakhtiyada.",
     teacherIdPrefix: "Horgalaha Aqoonsiga Macallinka",
+    employeeIdPrefix: "Horgalaha Aqoonsiga Shaqaalaha",
     defaultPassword: "Furaha Caadiga ah",
     morningShiftStart: "Bilowga Wakhtiga Subaxda",
     afternoonShiftStart: "Bilowga Wakhtiga Galabta",

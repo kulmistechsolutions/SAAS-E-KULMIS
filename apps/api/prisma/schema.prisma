@@ -110,6 +110,7 @@ model School {
   studentPrefix     String @default("STD")
   teacherPrefix     String @default("TCH")
   parentPrefix      String @default("PAR")
+  employeePrefix    String @default("EMP")
   receiptPrefix     String @default("RCP")
   invoicePrefix     String @default("INV")
   certificatePrefix String @default("CRT")

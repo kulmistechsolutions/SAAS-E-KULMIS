@@ -13,12 +13,17 @@ export class EmployeesService {
   /** Register a non-teaching staff member (guard, cleaner, and similar roles). */
   async create(schoolId: string, dto: CreateEmployeeInput) {
     return this.prisma.forTenant(schoolId, async (tx) => {
+      const school = await tx.school.findUnique({
+        where: { id: schoolId },
+        select: { employeePrefix: true },
+      });
+      if (!school) throw new NotFoundException("School not found");
       const seq = await tx.counter.upsert({
         where: { schoolId_name: { schoolId, name: "employee" } },
         create: { schoolId, name: "employee", value: 1 },
         update: { value: { increment: 1 } },
       });
-      const code = `EMP${pad(seq.value)}`;
+      const code = `${school.employeePrefix}${pad(seq.value)}`;
       return tx.employee.create({
         data: {
           schoolId,

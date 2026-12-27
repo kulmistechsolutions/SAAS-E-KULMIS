@@ -100,6 +100,8 @@ export interface ApiSchool {
   districtRequired?: boolean;
   studentPortalEnabled?: boolean;
   teacherPrefix: string;
+  /** Absent from an API older than this page. */
+  employeePrefix?: string;
   parentPrefix: string;
   receiptPrefix: string;
   invoicePrefix: string;
@@ -211,6 +213,7 @@ export function mapApiSchoolToSettings(
     teachers: {
       ...base.teachers,
       idPrefix: row.teacherPrefix,
+      employeeIdPrefix: row.employeePrefix ?? base.teachers.employeeIdPrefix,
       teacherHeader: row.teacherHeader ?? base.teachers.teacherHeader,
       teacherFooter: row.teacherFooter ?? base.teachers.teacherFooter,
     },
@@ -394,6 +397,7 @@ export function mapSettingsSectionToPatch(
     const t = section as SettingsState["teachers"];
     return {
       teacherPrefix: t.idPrefix,
+      employeePrefix: t.employeeIdPrefix,
       teacherHeader: t.teacherHeader || null,
       teacherFooter: t.teacherFooter || null,
     };

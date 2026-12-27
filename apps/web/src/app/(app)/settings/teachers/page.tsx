@@ -20,6 +20,7 @@ export default function TeacherSettingsPage() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <SettingsInput label={t("settingsTeachers.teacherIdPrefix")} value={draft.idPrefix} onChange={(e) => update({ idPrefix: e.target.value.toUpperCase() })} />
+        <SettingsInput label={t("settingsTeachers.employeeIdPrefix")} value={draft.employeeIdPrefix} onChange={(e) => update({ employeeIdPrefix: e.target.value.toUpperCase() })} />
         <SettingsInput label={t("settingsTeachers.defaultPassword")} value={draft.defaultPassword} onChange={(e) => update({ defaultPassword: e.target.value })} />
         <SettingsInput label={t("settingsTeachers.morningShiftStart")} type="time" value={draft.morningShiftStart} onChange={(e) => update({ morningShiftStart: e.target.value })} />
         <SettingsInput label={t("settingsTeachers.afternoonShiftStart")} type="time" value={draft.afternoonShiftStart} onChange={(e) => update({ afternoonShiftStart: e.target.value })} />

@@ -32,16 +32,19 @@ export function validatePrefixes(state: SettingsState): string | null {
     state.students.idPrefix,
     state.teachers.idPrefix,
     state.parents.idPrefix,
+    state.teachers.employeeIdPrefix,
   ].map((p) => p.trim().toUpperCase());
   const unique = new Set(prefixes);
   if (unique.size !== prefixes.length)
-    return "Student, teacher, and parent ID prefixes must be unique.";
+    return "Student, teacher, parent and staff ID prefixes must be different.";
   return null;
 }
 
 export function validateSettings(state: SettingsState): string | null {
   if (!state.school.name.trim()) return "School name is required.";
-  if (!isValidEmail(state.school.email)) return "Invalid school email address.";
+  // Half the schools have no email; that must not stop them saving anything else.
+  if (state.school.email.trim() && !isValidEmail(state.school.email))
+    return "Invalid school email address.";
   if (!isValidPhone(state.school.phone)) return "Invalid school phone number.";
   if (!isValidEmail(state.email.senderEmail) && state.email.senderEmail)
     return "Invalid sender email address.";

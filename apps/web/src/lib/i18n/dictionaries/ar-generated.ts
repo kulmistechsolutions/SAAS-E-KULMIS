@@ -4522,6 +4522,7 @@ export const arGenerated: PartialDictionary = {
     teacherSettings: "إعدادات المعلم",
     teacherIdsPortalAndShiftTimes: "معرّفات المعلمين والبوابة وأوقات الفترات.",
     teacherIdPrefix: "بادئة معرّف المعلم",
+    employeeIdPrefix: "بادئة معرّف الموظف",
     defaultPassword: "كلمة المرور الافتراضية",
     morningShiftStart: "بداية الفترة الصباحية",
     afternoonShiftStart: "بداية الفترة المسائية",
