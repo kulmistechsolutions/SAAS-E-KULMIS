@@ -90,7 +90,7 @@ export const apiGroupMembers = (id: string, body: { add?: string[]; remove?: str
   });
 
 export interface GroupRegister {
-  marks: { studentId: string; status: StudentAttendanceStatus }[];
+  marks: { studentId: string; status: StudentAttendanceStatus; note?: string | null }[];
   takenBy: string | null;
   takenAt: string | null;
 }
@@ -103,6 +103,12 @@ export const apiSaveGroupRegister = (
   api<{ created: number; updated: number }>(`${at(id)}/register`, {
     method: "POST",
     body,
+  });
+
+export const apiSaveGroupNote = (id: string, recordId: string, note: string | null) =>
+  api<{ id: string; note: string | null }>(`${at(id)}/records/${encodeURIComponent(recordId)}/note`, {
+    method: "PATCH",
+    body: { note },
   });
 
 export function apiGroupReport(

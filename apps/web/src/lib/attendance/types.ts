@@ -36,6 +36,8 @@ export interface StudentMarkRow {
   fullName: string;
   gender: string;
   status: StudentAttendanceStatus;
+  /** Why the student is excused; kept only with that status. */
+  note?: string;
   eligible: boolean;
   reason?: string;
 }

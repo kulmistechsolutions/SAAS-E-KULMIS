@@ -15,6 +15,11 @@ const dateStr = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
 
+/** Why a student was excused. Left out of a save, the note there stays. */
+export const ATTENDANCE_NOTE_MAX = 300;
+const noteText = z.string().trim().max(ATTENDANCE_NOTE_MAX).nullable();
+export const attendanceNoteSchema = z.object({ note: noteText });
+
 /** Bulk-mark a section's students for a day (Module 5). */
 export const markStudentAttendanceSchema = z.object({
   classId: z.string().min(1),
@@ -27,6 +32,7 @@ export const markStudentAttendanceSchema = z.object({
       z.object({
         studentId: z.string().min(1),
         status: attendanceStatusSchema,
+        note: noteText.optional(),
       }),
     )
     .min(1),
@@ -151,7 +157,13 @@ export const markSpecialAttendanceSchema = z.object({
   sessionId: z.string().min(1),
   date: dateStr,
   records: z
-    .array(z.object({ studentId: z.string().min(1), status: attendanceStatusSchema }))
+    .array(
+      z.object({
+        studentId: z.string().min(1),
+        status: attendanceStatusSchema,
+        note: noteText.optional(),
+      }),
+    )
     .min(1)
     .max(3000),
 });

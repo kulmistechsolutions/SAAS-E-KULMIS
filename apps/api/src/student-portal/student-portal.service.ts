@@ -127,6 +127,8 @@ export class StudentPortalService {
     await this.requireActiveStudent(schoolId, studentId);
     return this.prisma.forTenant(schoolId, (tx) =>
       tx.studentAttendance.findMany({
+        // Why a day was excused is the school's own note, not the student's.
+        omit: { note: true },
         where: { studentId },
         orderBy: { date: "desc" },
         take: 90,

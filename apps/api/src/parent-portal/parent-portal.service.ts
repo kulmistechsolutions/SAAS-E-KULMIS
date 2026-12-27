@@ -100,6 +100,8 @@ export class ParentPortalService {
       });
       if (!student) throw new NotFoundException("Child not found");
       return tx.studentAttendance.findMany({
+        // Why a day was excused is the school's own note, not sent home.
+        omit: { note: true },
         where: { studentId },
         orderBy: { date: "desc" },
         take: 60,

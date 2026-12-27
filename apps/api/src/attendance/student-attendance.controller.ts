@@ -3,10 +3,13 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  Patch,
   Post,
   Query,
 } from "@nestjs/common";
 import {
+  attendanceNoteSchema,
   markStudentAttendanceSchema,
   openBackfillSchema,
   UserRole,
@@ -77,6 +80,22 @@ export class StudentAttendanceController {
       parsed.data.shiftId ?? null,
     );
     return this.attendance.mark(me.schoolId, parsed.data, me.userId, me.role);
+  }
+
+  /** Add, change or clear the reason of one excused day. */
+  @Roles(
+    UserRole.ADMINISTRATOR,
+    UserRole.ATTENDANCE_OFFICER,
+    UserRole.TEACHER,
+  )
+  @RequirePermission("attendance.create")
+  @Patch(":id/note")
+  async note(@CurrentUser() me: AuthUser, @Param("id") id: string, @Body() body: unknown) {
+    const parsed = attendanceNoteSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const row = await this.attendance.markOf(me.schoolId, id);
+    await this.assertClassAccess(me, row.classId, row.sectionId, row.shiftId);
+    return this.attendance.setNote(me.schoolId, id, parsed.data.note, row, me);
   }
 
   @RequirePermission("attendance.view")

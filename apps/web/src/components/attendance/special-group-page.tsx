@@ -20,6 +20,7 @@ import {
   apiGroupMembers,
   apiGroupRegister,
   apiGroupReport,
+  apiSaveGroupNote,
   apiSaveGroupRegister,
   apiSpecialGroup,
   groupLabels,
@@ -36,6 +37,7 @@ import type { StudentAttendanceStatus } from "@/lib/attendance/types";
 import { useT } from "@/lib/i18n/provider";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { ExcusedNoteInput } from "./excused-note";
 import { PeriodFilter, initialPeriod, type PeriodValue } from "./period-filter";
 import { SpecialGroupForm } from "./special-group-form";
 import { AttendanceTotalsRow, StudentHistoryDialog, type HistorySource } from "./student-history-panel";
@@ -235,6 +237,7 @@ function TakeTab({
   const [date, setDate] = useState(localToday);
   const [sessionId, setSessionId] = useState(() => sessionNow(sessions, localToday())?.id ?? "");
   const [marks, setMarks] = useState<Map<string, StudentAttendanceStatus>>(new Map());
+  const [notes, setNotes] = useState<Map<string, string>>(new Map());
   const [takenBy, setTakenBy] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -253,6 +256,7 @@ function TakeTab({
       .then((r) => {
         if (!live) return;
         setMarks(new Map(r.marks.map((m) => [m.studentId, m.status])));
+        setNotes(new Map(r.marks.map((m) => [m.studentId, m.note ?? ""])));
         setTakenBy(r.takenBy);
         setDirty(false);
         setState("ready");
@@ -261,6 +265,7 @@ function TakeTab({
         if (!live) return;
         // Yesterday's marks must not stay on screen under today's date.
         setMarks(new Map());
+        setNotes(new Map());
         setTakenBy(null);
         setState("failed");
         toast(message(e, t("specialGroups.loadFailed")), "error");
@@ -302,7 +307,9 @@ function TakeTab({
         date,
         records: here.flatMap((s) => {
           const status = marks.get(s.id);
-          return status ? [{ studentId: s.id, status }] : [];
+          if (!status) return [];
+          const note = status === "EXCUSED" ? { note: notes.get(s.id) ?? "" } : {};
+          return [{ studentId: s.id, status, ...note }];
         }),
       });
       toast(t("specialGroups.registerSaved"), "success");
@@ -398,7 +405,7 @@ function TakeTab({
           {shown.map((s, i) => (
             <li
               key={s.id}
-              className="flex flex-col gap-2 border-b px-4 py-2.5 text-sm last:border-0 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 border-b px-4 py-2.5 text-sm last:border-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-3">
                 <span className="w-6 pt-0.5 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
@@ -424,6 +431,18 @@ function TakeTab({
                   );
                 })}
               </div>
+              {marks.get(s.id) === "EXCUSED" && (
+                <ExcusedNoteInput
+                  className="sm:ms-9"
+                  student={s.name}
+                  disabled={busy}
+                  value={notes.get(s.id) ?? ""}
+                  onChange={(v) => {
+                    setNotes((was) => new Map(was).set(s.id, v));
+                    setDirty(true);
+                  }}
+                />
+              )}
             </li>
           ))}
           {shown.length === 0 && (
@@ -744,6 +763,7 @@ function ReportsTab({ group }: { group: GroupDetail }) {
       if (!r.sheets[0]) throw new Error(t("attendanceHistory.empty"));
       return r.sheets[0];
     },
+    saveNote: (recordId, note) => apiSaveGroupNote(group.id, recordId, note),
     times: group.sessions,
     labels,
     placeLabel: t("specialGroups.group"),

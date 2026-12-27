@@ -10,7 +10,7 @@ function escapeHtml(s: string): string {
 
 /** Student attendance rows as a table any export format can carry. */
 export function studentAttendanceExportSpec(
-  rows: { code: string; name: string; className: string; section: string | null; date: string; status: StudentAttendanceStatus }[],
+  rows: { code: string; name: string; className: string; section: string | null; date: string; status: StudentAttendanceStatus; note?: string }[],
   subtitle: string[] = [],
 ): import("@/lib/export/table-export").ExportSpec {
   const count = (s: StudentAttendanceStatus) => rows.filter((r) => r.status === s).length;
@@ -28,6 +28,7 @@ export function studentAttendanceExportSpec(
       { key: "section", label: "Section" },
       { key: "date", label: "Date" },
       { key: "status", label: "Status" },
+      ...(rows.some((r) => r.note) ? [{ key: "note", label: "Note" }] : []),
     ],
     rows: rows.map((r) => ({ ...r, section: r.section ?? "", status: studentStatusLabel(r.status) })),
   };

@@ -10,6 +10,7 @@ import {
   Query,
 } from "@nestjs/common";
 import {
+  attendanceNoteSchema,
   markSpecialAttendanceSchema,
   saveSpecialGroupSchema,
   specialGroupMembersSchema,
@@ -131,6 +132,19 @@ export class SpecialGroupsController {
       updated: res.updated,
     });
     return res;
+  }
+
+  @RequirePermission("attendance.create")
+  @Patch(":id/records/:recordId/note")
+  note(
+    @CurrentUser() me: AuthUser,
+    @Param("id") id: string,
+    @Param("recordId") recordId: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = attendanceNoteSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.groups.setNote(me, id, recordId, parsed.data.note);
   }
 
   @RequirePermission("attendance.view")

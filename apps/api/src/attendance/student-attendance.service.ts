@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   effectiveAttendanceTimes,
@@ -11,6 +11,7 @@ import { SmsAutoService } from "../sms/sms-auto.service";
 import { safeTimeZone } from "../common/time-zone.util";
 import { studentInClassWhere } from "../students/student-class.util";
 import { inRegisterOrder } from "../students/roster";
+import { noteFor } from "./student-history";
 import {
   daysInMonth,
   markingDecision,
@@ -487,6 +488,7 @@ export class StudentAttendanceService {
           skipped++;
           continue;
         }
+        const note = noteFor(rec.status, rec.note);
         const create: Prisma.StudentAttendanceUncheckedCreateInput = {
           schoolId,
           studentId: rec.studentId,
@@ -496,6 +498,7 @@ export class StudentAttendanceService {
           academicYearId: cls.academicYearId,
           date,
           status: rec.status,
+          note,
           markedByUserId,
         };
         // Prisma's compound-unique `where` type requires a non-null shiftId
@@ -512,6 +515,7 @@ export class StudentAttendanceService {
               classId: dto.classId,
               sectionId,
               status: rec.status,
+              note,
               markedByUserId,
             },
           });
@@ -529,7 +533,7 @@ export class StudentAttendanceService {
               },
             },
             create,
-            update: { status: rec.status, markedByUserId },
+            update: { status: rec.status, note, markedByUserId },
           });
         } else {
           const existing = await tx.studentAttendance.findFirst({
@@ -539,7 +543,7 @@ export class StudentAttendanceService {
           if (existing) {
             await tx.studentAttendance.update({
               where: { id: existing.id },
-              data: { status: rec.status, markedByUserId },
+              data: { status: rec.status, note, markedByUserId },
             });
           } else {
             await tx.studentAttendance.create({ data: create });
@@ -572,6 +576,52 @@ export class StudentAttendanceService {
     return result;
   }
 
+  /** Which register one mark belongs to, so its access can be checked. */
+  async markOf(schoolId: string, id: string) {
+    const row = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.studentAttendance.findUnique({
+        where: { id },
+        select: { classId: true, sectionId: true, shiftId: true, status: true, markedByUserId: true },
+      }),
+    );
+    if (!row) throw new NotFoundException("That attendance record was not found.");
+    return row;
+  }
+
+  /**
+   * The reason for an excused day, which often arrives days after it: a letter
+   * from the clinic, a call from home. So the day being locked does not refuse
+   * it — nothing in the register itself changes — but what the school decided
+   * about officers changing each other's registers still holds.
+   */
+  async setNote(
+    schoolId: string,
+    id: string,
+    note: string | null,
+    row: { markedByUserId: string | null },
+    me: { userId: string; role: string },
+  ) {
+    if (me.role === "ATTENDANCE_OFFICER") {
+      const policy = (await this.rulesFor(schoolId)).rules?.officerEdits ?? "ALWAYS";
+      if (
+        policy === "NEVER" ||
+        (policy === "OWN" && row.markedByUserId && row.markedByUserId !== me.userId)
+      ) {
+        throw new BadRequestException(
+          "Your school does not let you change this register. Ask an administrator.",
+        );
+      }
+    }
+    const { count } = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.studentAttendance.updateMany({
+        where: { id, status: "EXCUSED" },
+        data: { note: noteFor("EXCUSED", note) },
+      }),
+    );
+    if (!count) throw new BadRequestException("A note can only be added to an excused day.");
+    return { id, note: noteFor("EXCUSED", note) ?? null };
+  }
+
   /** Roster for a section (+ shift) on a date: every active student + their status. */
   async list(
     schoolId: string,
@@ -584,7 +634,7 @@ export class StudentAttendanceService {
     return this.prisma.forTenant(schoolId, async (tx) => {
       const records = await tx.studentAttendance.findMany({
         where: { classId, sectionId, date, shiftId: shiftId ?? null },
-        select: { studentId: true, status: true },
+        select: { studentId: true, status: true, note: true },
       });
 
       // A register taken before the school had shifts carries no shiftId, and
@@ -599,7 +649,7 @@ export class StudentAttendanceService {
         const already = new Set(records.map((r) => r.studentId));
         const unshifted = await tx.studentAttendance.findMany({
           where: { classId, sectionId, date, shiftId: null },
-          select: { studentId: true, status: true },
+          select: { studentId: true, status: true, note: true },
         });
         for (const r of unshifted) {
           if (!already.has(r.studentId)) records.push(r);
@@ -630,7 +680,7 @@ export class StudentAttendanceService {
           select: { id: true, code: true, fullName: true, gender: true },
         }),
       );
-      const byStudent = new Map(records.map((r) => [r.studentId, r.status]));
+      const byStudent = new Map(records.map((r) => [r.studentId, r]));
       return {
         date: dateStr,
         // How much of this day is already on record. Without it the screen
@@ -640,7 +690,8 @@ export class StudentAttendanceService {
         markedCount: students.filter((s) => byStudent.has(s.id)).length,
         roster: students.map((s) => ({
           ...s,
-          status: byStudent.get(s.id) ?? null,
+          status: byStudent.get(s.id)?.status ?? null,
+          note: byStudent.get(s.id)?.note ?? null,
         })),
       };
     });

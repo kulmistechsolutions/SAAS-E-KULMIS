@@ -10,17 +10,16 @@ import { DocumentPreviewDialog } from "@/components/ui/document-preview-dialog";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
-import { STUDENT_STATUSES, STUDENT_STATUS_STYLE } from "@/lib/attendance/format";
+import { useCan } from "@/components/auth/can";
+import { STUDENT_STATUS_STYLE, studentStatusLabel } from "@/lib/attendance/format";
 import { listAttendanceShifts } from "@/lib/attendance/store";
 import type { ApiShift } from "@/lib/attendance/api";
 import type { StudentAttendanceStatus } from "@/lib/attendance/types";
 import {
   CLASS_LABELS,
-  STATUS_LETTER,
+  apiSaveAttendanceNote,
   apiStudentSheet,
   dayLabel,
-  monthLabelOf,
-  monthLines,
   periodText,
   printHtml,
   rateText,
@@ -31,16 +30,11 @@ import {
   type SheetLabels,
   type StudentSheet,
 } from "@/lib/attendance/student-history";
-import { useT } from "@/lib/i18n/provider";
+import { useI18n, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
+import { AttendanceCalendars, AttendanceHeadline, STATUS_KEY, StatusChips } from "./attendance-calendar";
+import { ExcusedNote } from "./excused-note";
 import { PeriodFilter, initialPeriod, type PeriodValue } from "./period-filter";
-
-const STATUS_KEY = {
-  PRESENT: "present",
-  LATE: "late",
-  ABSENT: "absent",
-  EXCUSED: "excused",
-} as const;
 
 /** The attendance shifts of the school; empty where it has none. */
 export function useAttendanceShiftList(): ApiShift[] {
@@ -82,6 +76,7 @@ export function AttendanceTotalsRow({ totals }: { totals: AttendanceTotals }) {
 /** Where a history comes from, when it is not the class register. */
 export interface HistorySource {
   load: (studentId: string, q: HistoryQuery) => Promise<StudentSheet>;
+  saveNote: (recordId: string, note: string | null) => Promise<{ note: string | null }>;
   times: { id: string; name: string }[];
   labels: SheetLabels;
   /** On screen, in the reader's language. */
@@ -107,13 +102,14 @@ export function StudentHistoryPanel({
   source?: HistorySource;
   onPreviewChange?: (open: boolean) => void;
 }) {
-  const t = useT();
+  const { t, lang } = useI18n();
+  const mayNote = useCan("attendance.create");
   const schoolShifts = useAttendanceShiftList();
   const shifts: { id: string; name: string }[] = source?.times ?? schoolShifts;
   const labels = source?.labels ?? CLASS_LABELS;
   const [period, setPeriod] = useState<PeriodValue>(startPeriod ?? initialPeriod("last3Months"));
   const [shiftId, setShiftId] = useState(startShift);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<StudentAttendanceStatus | "">("");
   const [sheet, setSheet] = useState<StudentSheet | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,7 +123,7 @@ export function StudentHistoryPanel({
     let live = true;
     setLoading(true);
     setFailed(null);
-    (source?.load ?? apiStudentSheet)(studentId, { dateFrom, dateTo, shiftId, status })
+    (source?.load ?? apiStudentSheet)(studentId, { dateFrom, dateTo, shiftId })
       .then((s) => {
         if (!live) return;
         setSheet(s);
@@ -144,22 +140,37 @@ export function StudentHistoryPanel({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, dateFrom, dateTo, shiftId, status, attempt]);
+  }, [studentId, dateFrom, dateTo, shiftId, attempt]);
 
-  const text = periodText(period);
-  // Newest month on top, its shifts still in the order they are taken.
-  const lines = useMemo(
-    () => (sheet ? monthLines(sheet.rows).sort((x, y) => y.month.localeCompare(x.month)) : []),
-    [sheet],
+  const text = [periodText(period), status && `${studentStatusLabel(status)} only`]
+    .filter(Boolean)
+    .join(" · ");
+  // A chosen status narrows the days, never the totals: asking for the days
+  // somebody was present must not turn their attendance into 100%.
+  const view = useMemo<StudentSheet | null>(
+    () => (sheet && status ? { ...sheet, rows: sheet.rows.filter((r) => r.status === status) } : sheet),
+    [sheet, status],
   );
-  // Newest first on screen: the last few days are what somebody opens this for.
-  const newest = useMemo(() => (sheet ? [...sheet.rows].reverse() : []), [sheet]);
-  const pageRows = newest.slice((page - 1) * pageSize, page * pageSize);
-  const hasShift = newest.some((r) => r.shift);
+  // Newest first; with nothing chosen, only the days worth asking about.
+  const listed = useMemo(
+    () => (view ? view.rows.filter((r) => status || r.status !== "PRESENT").reverse() : []),
+    [view, status],
+  );
+  const pageRows = listed.slice((page - 1) * pageSize, page * pageSize);
   const ready = !!sheet && !loading;
+  // One month leaves room for its list beside it.
+  const oneMonth = new Set(sheet?.rows.map((r) => r.date.slice(0, 7))).size === 1;
+
+  async function saveNote(id: string, note: string | null) {
+    const saved = await (source?.saveNote ?? apiSaveAttendanceNote)(id, note);
+    setSheet(
+      (was) =>
+        was && { ...was, rows: was.rows.map((r) => (r.id === id ? { ...r, note: saved.note } : r)) },
+    );
+  }
 
   function show(open: boolean) {
-    setPreview(open && sheet ? studentSheetsHtml([sheet], text, labels) : null);
+    setPreview(open && view ? studentSheetsHtml([view], text, labels) : null);
     onPreviewChange?.(open);
   }
 
@@ -167,19 +178,6 @@ export function StudentHistoryPanel({
     <div className="space-y-4">
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <PeriodFilter value={period} onChange={setPeriod} />
-        <div className="min-w-0">
-          <Label className="mb-1.5 block text-xs font-semibold text-foreground/80">
-            {t("attendanceHistory.status")}
-          </Label>
-          <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">{t("attendanceHistory.allStatuses")}</option>
-            {STUDENT_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`attendanceHistory.${STATUS_KEY[s]}`)}
-              </option>
-            ))}
-          </Select>
-        </div>
         {shifts.length > 0 && (
           <div className="min-w-0">
             <Label className="mb-1.5 block text-xs font-semibold text-foreground/80">
@@ -203,14 +201,14 @@ export function StudentHistoryPanel({
         </Button>
         <Button
           variant="outline"
-          onClick={() => sheet && printHtml(studentSheetsHtml([sheet], text, labels))}
+          onClick={() => view && printHtml(studentSheetsHtml([view], text, labels))}
           disabled={!ready}
         >
           <Printer className="me-2 h-4 w-4" /> {t("attendanceHistory.print")}
         </Button>
         <ExportMenu
-          disabled={!ready || sheet.rows.length === 0}
-          spec={() => studentSheetSpec(sheet!, text, labels)}
+          disabled={!ready || !view?.rows.length}
+          spec={() => studentSheetSpec(view!, text, labels)}
         />
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
@@ -226,114 +224,84 @@ export function StudentHistoryPanel({
         <p className="py-12 text-center text-sm text-muted-foreground">{t("attendanceHistory.loading")}</p>
       ) : (
         <div className={cn("space-y-4 transition-opacity", loading && "opacity-50")}>
-          <AttendanceTotalsRow totals={sheet.totals} />
-
           {sheet.rows.length === 0 ? (
             <p className="rounded-xl border bg-secondary/20 p-8 text-center text-sm text-muted-foreground">
               {t("attendanceHistory.empty")}
             </p>
           ) : (
             <>
-              <section>
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{t("attendanceHistory.register")}</h3>
-                  <p className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    {STUDENT_STATUSES.map((s) => (
-                      <span key={s} className="inline-flex items-center gap-1">
-                        <DayMark status={s} /> {t(`attendanceHistory.${STATUS_KEY[s]}`)}
-                      </span>
-                    ))}
-                  </p>
-                </div>
-                <div className="overflow-x-auto rounded-xl border scrollbar-slim">
-                  <table className="w-full min-w-[760px] text-xs">
-                    <thead className="bg-muted/60 text-muted-foreground">
-                      <tr>
-                        <th className="sticky start-0 z-10 bg-muted px-3 py-2 text-start font-semibold">
-                          {t("attendanceHistory.month")}
-                        </th>
-                        {Array.from({ length: 31 }, (_, i) => (
-                          <th key={i} className="px-0 py-2 text-center font-medium tabular-nums">
-                            {i + 1}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lines.map((l) => (
-                        <tr key={`${l.month}|${l.shift ?? ""}`} className="border-t">
-                          <td className="sticky start-0 z-10 whitespace-nowrap bg-card px-3 py-1.5 font-medium">
-                            {monthLabelOf(l.month)}
-                            {l.shift && (
-                              <span className="block text-[11px] font-normal text-muted-foreground">{l.shift}</span>
-                            )}
-                          </td>
-                          {Array.from({ length: 31 }, (_, i) => {
-                            const st = l.days.get(i + 1);
-                            return (
-                              <td key={i} className="px-0.5 py-1.5 text-center">
-                                {st && <DayMark status={st} />}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+              <AttendanceHeadline totals={sheet.totals} />
+              <StatusChips
+                totals={sheet.totals}
+                value={status}
+                onChange={(s) => {
+                  setStatus(s);
+                  setPage(1);
+                }}
+              />
 
-              <section>
-                <h3 className="mb-2 text-sm font-semibold">{t("attendanceHistory.days")}</h3>
-                <div className="overflow-hidden rounded-xl border">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted/60 text-xs text-muted-foreground">
-                        <tr>
-                          <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.date")}</th>
-                          <th className="px-4 py-2.5 text-start font-semibold">{source?.placeLabel ?? t("attendanceHistory.class")}</th>
-                          {hasShift && (
-                            <th className="px-4 py-2.5 text-start font-semibold">{source?.timeLabel ?? t("attendanceHistory.shift")}</th>
-                          )}
-                          <th className="px-4 py-2.5 text-start font-semibold">{t("attendanceHistory.status")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pageRows.map((r, i) => (
-                          <tr key={`${r.date}-${r.shift}-${i}`} className="border-t even:bg-muted/20">
-                            <td className="whitespace-nowrap px-4 py-2 tabular-nums">{dayLabel(r.date)}</td>
-                            <td className="px-4 py-2">{r.className ?? "—"}</td>
-                            {hasShift && <td className="px-4 py-2 text-muted-foreground">{r.shift ?? "—"}</td>}
-                            <td className="px-4 py-2">
+              <div className={cn("grid gap-4", oneMonth && "md:grid-cols-[320px_minmax(0,1fr)]")}>
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold">{t("attendanceHistory.register")}</h3>
+                  <AttendanceCalendars rows={sheet.rows} only={status} />
+                </section>
+
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold">
+                    {status
+                      ? `${t(STATUS_KEY[status])} (${listed.length})`
+                      : t("attendanceHistory.awayDays", { n: listed.length })}
+                  </h3>
+                  {listed.length === 0 ? (
+                    <p className="rounded-xl border bg-secondary/20 p-6 text-center text-sm text-muted-foreground">
+                      {t(status ? "attendanceHistory.noSuchDay" : "attendanceHistory.alwaysPresent")}
+                    </p>
+                  ) : (
+                    <div className="overflow-hidden rounded-xl border bg-card">
+                      <ul>
+                        {pageRows.map((r) => (
+                          <li key={r.id} className="space-y-2 border-b px-4 py-2.5 last:border-0">
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="min-w-0 text-sm">
+                                <bdi className="font-medium">{dayLabel(r.date, lang)}</bdi>
+                                <bdi className="ms-2 inline-block text-xs text-muted-foreground">
+                                  {[r.className, r.shift].filter(Boolean).join(" · ")}
+                                </bdi>
+                              </p>
                               <span
                                 className={cn(
-                                  "inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold",
+                                  "inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold",
                                   STUDENT_STATUS_STYLE[r.status],
                                 )}
                               >
-                                {t(`attendanceHistory.${STATUS_KEY[r.status]}`)}
+                                {t(STATUS_KEY[r.status])}
                               </span>
-                            </td>
-                          </tr>
+                            </div>
+                            {r.status === "EXCUSED" && (
+                              <ExcusedNote note={r.note} onSave={mayNote ? (n) => saveNote(r.id, n) : undefined} />
+                            )}
+                          </li>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="border-t px-3">
-                    <Pagination
-                      page={page}
-                      pageCount={Math.max(1, Math.ceil(newest.length / pageSize))}
-                      total={newest.length}
-                      pageSize={pageSize}
-                      onPageChange={setPage}
-                      onPageSizeChange={(n) => {
-                        setPageSize(n);
-                        setPage(1);
-                      }}
-                    />
-                  </div>
-                </div>
-              </section>
+                      </ul>
+                      {listed.length > 10 && (
+                        <div className="border-t px-3">
+                          <Pagination
+                            page={page}
+                            pageCount={Math.max(1, Math.ceil(listed.length / pageSize))}
+                            total={listed.length}
+                            pageSize={pageSize}
+                            onPageChange={setPage}
+                            onPageSizeChange={(n) => {
+                              setPageSize(n);
+                              setPage(1);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              </div>
             </>
           )}
         </div>
@@ -352,19 +320,6 @@ export function StudentHistoryPanel({
           document.body,
         )}
     </div>
-  );
-}
-
-function DayMark({ status }: { status: StudentAttendanceStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 w-5 items-center justify-center rounded border text-[10px] font-bold",
-        STUDENT_STATUS_STYLE[status],
-      )}
-    >
-      {STATUS_LETTER[status]}
-    </span>
   );
 }
 

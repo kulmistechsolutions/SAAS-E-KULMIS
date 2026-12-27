@@ -914,6 +914,8 @@ model StudentAttendance {
   academicYearId String
   date           DateTime         @db.Date
   status         AttendanceStatus
+  /// Why the student was excused; null on every other status.
+  note           String?
   markedByUserId String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -3754,6 +3756,8 @@ model SpecialAttendance {
   studentId      String
   date           DateTime         @db.Date
   status         AttendanceStatus
+  /// Why the student was excused; null on every other status.
+  note           String?
   markedByUserId String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt

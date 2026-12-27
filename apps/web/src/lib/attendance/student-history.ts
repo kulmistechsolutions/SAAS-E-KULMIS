@@ -42,8 +42,11 @@ export interface AttendanceStudent {
 export type AttendanceStudentRow = AttendanceStudent & AttendanceTotals;
 
 export interface HistoryDay {
+  id: string;
   date: string;
   status: StudentAttendanceStatus;
+  /** Why the student was excused. */
+  note: string | null;
   shift: string | null;
   className: string | null;
 }
@@ -94,6 +97,13 @@ export function apiStudentSheet(studentId: string, filters: HistoryQuery): Promi
   return api(`/students/${encodeURIComponent(studentId)}/attendance-sheet?${query(filters)}`);
 }
 
+export function apiSaveAttendanceNote(
+  recordId: string,
+  note: string | null,
+): Promise<{ id: string; note: string | null }> {
+  return api(`/student-attendance/${encodeURIComponent(recordId)}/note`, { method: "PATCH", body: { note } });
+}
+
 const SHEETS_AT_ONCE = 40;
 
 /** Whole classes, fetched a few students at a time and kept in list order. */
@@ -116,9 +126,12 @@ export function rateText(rate: number | null): string {
   return rate === null ? "—" : `${rate}%`;
 }
 
+/** Paper stays in English; on screen, the reader's language with 0-9 digits. */
+const localeOf = (lang?: string) => (lang && lang !== "en" ? [`${lang}-u-nu-latn`, "en-GB"] : "en-GB");
+
 /** "Mon, 03 Nov 2026" — read in UTC, because a school day has no hour. */
-export function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+export function dayLabel(iso: string, lang?: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(localeOf(lang), {
     weekday: "short",
     day: "2-digit",
     month: "short",
@@ -127,9 +140,9 @@ export function dayLabel(iso: string): string {
   });
 }
 
-export function monthLabelOf(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
-    month: "short",
+export function monthLabelOf(month: string, lang?: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(localeOf(lang), {
+    month: lang ? "long" : "short",
     year: "numeric",
     timeZone: "UTC",
   });
@@ -188,12 +201,14 @@ export function studentSheetSpec(
       { key: "className", label: labels.place },
       ...(sheet.rows.some((r) => r.shift) ? [{ key: "shift", label: labels.time }] : []),
       { key: "status", label: "Status" },
+      ...(sheet.rows.some((r) => r.note) ? [{ key: "note", label: "Note" }] : []),
     ],
     rows: sheet.rows.map((r) => ({
       date: dayLabel(r.date),
       className: r.className ?? "—",
       shift: r.shift ?? "—",
       status: studentStatusLabel(r.status),
+      note: r.note ?? "",
     })),
     signatures: [labels.signature, "Principal"],
   };
@@ -240,6 +255,7 @@ function sheetHtml(sheet: StudentSheet, period: string, labels: SheetLabels): st
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
   const away = rows.filter((r) => r.status !== "PRESENT");
   const hasShift = rows.some((r) => r.shift);
+  const hasNote = away.some((r) => r.note);
 
   const stats = [
     ["Days marked", t.total],
@@ -266,7 +282,7 @@ function sheetHtml(sheet: StudentSheet, period: string, labels: SheetLabels): st
   <div class="stats">${stats}</div>
   ${
     rows.length === 0
-      ? `<h3>Register</h3><div class="none">No attendance was recorded for this student in this period.</div>`
+      ? `<h3>Register</h3><div class="none">${t.total ? "There is no such day in this period." : "No attendance was recorded for this student in this period."}</div>`
       : `<h3>Register</h3>
   <table class="grid"><thead><tr><th class="m">Month</th>${days.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>${lines
     .map(
@@ -283,10 +299,10 @@ function sheetHtml(sheet: StudentSheet, period: string, labels: SheetLabels): st
   ${
     away.length
       ? `<h3>Absent, late and excused days (${away.length})</h3>
-  <table class="list"><thead><tr><th>#</th><th>Date</th><th>${esc(labels.place)}</th>${hasShift ? `<th>${esc(labels.time)}</th>` : ""}<th>Status</th></tr></thead><tbody>${away
+  <table class="list"><thead><tr><th>#</th><th>Date</th><th>${esc(labels.place)}</th>${hasShift ? `<th>${esc(labels.time)}</th>` : ""}<th>Status</th>${hasNote ? "<th>Note</th>" : ""}</tr></thead><tbody>${away
     .map(
       (r, i) =>
-        `<tr><td>${i + 1}</td><td>${esc(dayLabel(r.date))}</td><td>${esc(r.className)}</td>${hasShift ? `<td>${esc(r.shift)}</td>` : ""}<td>${esc(studentStatusLabel(r.status))}</td></tr>`,
+        `<tr><td>${i + 1}</td><td>${esc(dayLabel(r.date))}</td><td>${esc(r.className)}</td>${hasShift ? `<td>${esc(r.shift)}</td>` : ""}<td>${esc(studentStatusLabel(r.status))}</td>${hasNote ? `<td>${escapeHtml(r.note ?? "")}</td>` : ""}</tr>`,
     )
     .join("")}</tbody></table>`
       : ""

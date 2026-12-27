@@ -4,7 +4,7 @@ import type { AuthUser } from "../auth/auth.types";
 import { PermissionsService } from "../permissions/permissions.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ScopeService } from "../scope/scope.service";
-import { historyWhere, totalsOf, type HistoryFilters } from "./student-history";
+import { historyWhere, noteFor, totalsOf, type HistoryFilters } from "./student-history";
 
 type Tx = Parameters<Parameters<PrismaService["forTenant"]>[1]>[0];
 
@@ -338,7 +338,7 @@ export class SpecialGroupsService {
       if (!session) throw new NotFoundException("That time is not one of this group's.");
       const marks = await tx.specialAttendance.findMany({
         where: { sessionId, date: day },
-        select: { studentId: true, status: true, markedByUserId: true, updatedAt: true },
+        select: { studentId: true, status: true, note: true, markedByUserId: true, updatedAt: true },
         orderBy: { updatedAt: "desc" },
       });
       const by = marks[0]?.markedByUserId
@@ -348,7 +348,7 @@ export class SpecialGroupsService {
           })
         : null;
       return {
-        marks: marks.map((m) => ({ studentId: m.studentId, status: m.status })),
+        marks: marks.map((m) => ({ studentId: m.studentId, status: m.status, note: m.note })),
         takenBy: by ? by.fullName || by.username : null,
         takenAt: marks[0]?.updatedAt ?? null,
       };
@@ -359,6 +359,7 @@ export class SpecialGroupsService {
     const manager = await this.isManager(me);
     const day = registerDay(input.date, manager);
     const wanted = new Map(input.records.map((r) => [r.studentId, r.status]));
+    const notes = new Map(input.records.map((r) => [r.studentId, noteFor(r.status, r.note)]));
     return this.prisma.forTenant(me.schoolId, async (tx) => {
       const group = await this.reach(tx, me, manager, id);
       if (group.status !== "ACTIVE") throw new BadRequestException("This group is closed.");
@@ -377,7 +378,7 @@ export class SpecialGroupsService {
 
       const existing = await tx.specialAttendance.findMany({
         where: { sessionId: session.id, date: day, studentId: { in: [...wanted.keys()] } },
-        select: { id: true, studentId: true, status: true },
+        select: { id: true, studentId: true, status: true, note: true },
       });
       const have = new Set(existing.map((e) => e.studentId));
       const fresh = [...wanted].filter(([studentId]) => !have.has(studentId));
@@ -389,6 +390,7 @@ export class SpecialGroupsService {
           studentId,
           date: day,
           status,
+          note: notes.get(studentId),
           markedByUserId: me.userId,
         })),
         skipDuplicates: true,
@@ -408,7 +410,37 @@ export class SpecialGroupsService {
           })
         ).count;
       }
+      // A note is each student's own, so these go one by one; they are few.
+      for (const e of existing) {
+        const note = notes.get(e.studentId);
+        if (note === undefined || note === e.note) continue;
+        await tx.specialAttendance.update({
+          where: { id: e.id },
+          data: { note, markedByUserId: me.userId },
+        });
+        if (wanted.get(e.studentId) === e.status) updated += 1;
+      }
       return { created: created.count, updated, group: group.name };
+    });
+  }
+
+  /** The reason of one excused day, for whoever may correct that register. */
+  async setNote(me: AuthUser, id: string, recordId: string, note: string | null) {
+    const manager = await this.isManager(me);
+    return this.prisma.forTenant(me.schoolId, async (tx) => {
+      await this.reach(tx, me, manager, id);
+      const row = await tx.specialAttendance.findFirst({
+        where: { id: recordId, groupId: id },
+        select: { date: true, status: true },
+      });
+      if (!row) throw new NotFoundException("That attendance record was not found.");
+      if (row.status !== "EXCUSED") {
+        throw new BadRequestException("A note can only be added to an excused day.");
+      }
+      registerDay(row.date.toISOString().slice(0, 10), manager);
+      const text = noteFor("EXCUSED", note) ?? null;
+      await tx.specialAttendance.update({ where: { id: recordId }, data: { note: text } });
+      return { id: recordId, note: text };
     });
   }
 
@@ -430,9 +462,11 @@ export class SpecialGroupsService {
         await tx.specialAttendance.findMany({
           where: { groupId: id, ...(f.sessionId ? { sessionId: f.sessionId } : {}), ...where },
           select: {
+            id: true,
             studentId: true,
             date: true,
             status: true,
+            note: true,
             session: { select: { name: true, orderIndex: true } },
           },
         }),
@@ -462,8 +496,10 @@ export class SpecialGroupsService {
             student: { ...studentOf(s), member: inGroup.has(s.id) },
             totals: totalsOf(count),
             rows: mine.map((r) => ({
+              id: r.id,
               date: r.date.toISOString().slice(0, 10),
               status: r.status,
+              note: r.note,
               shift: r.session.name,
               className: group.name,
             })),

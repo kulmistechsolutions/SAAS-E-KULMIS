@@ -63,6 +63,15 @@ export function historyWhere(f: HistoryFilters) {
   };
 }
 
+/**
+ * What a save does to the note: only an excused day has one, and a screen that
+ * did not send it (undefined) leaves what is there.
+ */
+export function noteFor(status: string, note?: string | null): string | null | undefined {
+  if (status !== "EXCUSED") return null;
+  return note === undefined ? undefined : note?.trim() || null;
+}
+
 export function totalsOf(count: Partial<Record<string, number>>): StatusTotals {
   const present = count.PRESENT ?? 0;
   const late = count.LATE ?? 0;
@@ -103,10 +112,12 @@ export async function studentSheets(
   const records = await tx.studentAttendance.findMany({
     where: { studentId: { in: students.map((s) => s.id) }, ...historyWhere(filters) },
     select: {
+      id: true,
       studentId: true,
       classId: true,
       date: true,
       status: true,
+      note: true,
       shift: { select: { name: true, orderIndex: true } },
     },
     orderBy: [{ date: "asc" }],
@@ -145,8 +156,10 @@ export async function studentSheets(
       },
       totals: totalsOf(count),
       rows: mine.map((r) => ({
+        id: r.id,
         date: r.date.toISOString().slice(0, 10),
         status: r.status,
+        note: r.note,
         shift: r.shift?.name ?? null,
         className: className.get(r.classId) ?? null,
       })),

@@ -12,6 +12,7 @@ export interface ApiStudentRosterItem {
   fullName: string;
   gender: string;
   status: ApiAttendanceStatus | null;
+  note?: string | null;
   /** The student's S/N in the class register, as on the students page. */
   serialNo?: number | null;
 }
@@ -100,7 +101,7 @@ export async function apiMarkStudentAttendance(body: {
   sectionId?: string | null;
   shiftId?: string | null;
   date: string;
-  records: { studentId: string; status: StudentAttendanceStatus }[];
+  records: { studentId: string; status: StudentAttendanceStatus; note?: string | null }[];
 }): Promise<{
   date: string;
   marked: number;
@@ -266,6 +267,7 @@ export interface ApiAttendanceReportRow {
   shift: string;
   date: string;
   status: string;
+  note?: string;
 }
 
 export interface ApiAttendanceReportData {

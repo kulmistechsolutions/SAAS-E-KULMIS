@@ -345,6 +345,7 @@ export class AttendanceReportsService {
           { key: "shift", label: "Shift" },
           { key: "date", label: "Date" },
           { key: "status", label: "Status" },
+          ...(filtered.some((r) => r.note) ? [{ key: "note", label: "Note" }] : []),
         ],
         rows: filtered.map((r) => ({
           studentId: r.studentId,
@@ -356,6 +357,7 @@ export class AttendanceReportsService {
           shift: r.shift?.name ?? "—",
           date: r.date.toISOString().slice(0, 10),
           status: r.status,
+          note: r.note ?? "",
         })),
         summary: [
           { label: "Records", value: String(filtered.length) },

@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
+import { ExcusedNoteInput } from "@/components/attendance/excused-note";
 import { StudentStatusPicker } from "@/components/attendance/status-picker";
 import { StudentAttendanceSummaryCards } from "@/components/attendance/summary-cards";
 import {
@@ -389,6 +390,10 @@ function StudentAttendanceScreen() {
     setRows((prev) => prev.map((r) => (r.studentId === id ? { ...r, status } : r)));
   }
 
+  function setRowNote(id: string, note: string) {
+    setRows((prev) => prev.map((r) => (r.studentId === id ? { ...r, note } : r)));
+  }
+
   function markAll(status: StudentAttendanceStatus) {
     setRows((prev) =>
       prev.map((r) => (r.eligible ? { ...r, status } : r)),
@@ -404,7 +409,11 @@ function StudentAttendanceScreen() {
       klass,
       section,
       date,
-      eligible.map((r) => ({ studentId: r.studentId, status: r.status })),
+      eligible.map((r) => ({
+        studentId: r.studentId,
+        status: r.status,
+        ...(r.status === "EXCUSED" ? { note: r.note ?? "" } : {}),
+      })),
       shiftId || null,
     );
     setSaving(false);
@@ -761,9 +770,9 @@ function StudentAttendanceScreen() {
                               code: r.code,
                               name: r.fullName,
                               status: studentStatusLabel(r.status),
-                              // Left blank on purpose: this column is for the
-                              // person holding the pen.
-                              remarks: "",
+                              // Blank unless a reason was typed: this column is
+                              // for the person holding the pen.
+                              remarks: r.status === "EXCUSED" ? (r.note ?? "") : "",
                             })),
                           });
                         }}
@@ -806,6 +815,14 @@ function StudentAttendanceScreen() {
                                   disabled={!r.eligible}
                                   compact
                                 />
+                                {r.status === "EXCUSED" && r.eligible && (
+                                  <ExcusedNoteInput
+                                    className="mt-2 max-w-sm"
+                                    student={r.fullName}
+                                    value={r.note ?? ""}
+                                    onChange={(v) => setRowNote(r.studentId, v)}
+                                  />
+                                )}
                               </td>
                             </tr>
                           ))}
@@ -900,7 +917,7 @@ function StudentAttendanceScreen() {
                     studentAttendanceExportSpec(
                       reportRows.map((r) => ({
                         code: r.code, name: r.student, className: r.className,
-                        section: r.section, date: r.date, status: r.status as StudentAttendanceStatus,
+                        section: r.section, date: r.date, status: r.status as StudentAttendanceStatus, note: r.note,
                       })),
                       [
                         `Academic Year: ${year} · Date: ${rDate || "All dates"} · Class: ${rClass || "All classes"} · Section: ${rSection || "All sections"}`,
@@ -934,6 +951,7 @@ function StudentAttendanceScreen() {
                       { key: "section", label: "Section" },
                       { key: "date", label: "Date" },
                       { key: "status", label: "Status" },
+                      ...(reportRows.some((r) => r.note) ? [{ key: "note", label: "Note" }] : []),
                     ],
                     rows: reportRows.map((r) => ({
                       code: r.code,
@@ -942,6 +960,7 @@ function StudentAttendanceScreen() {
                       section: r.section,
                       date: r.date,
                       status: r.status,
+                      note: r.note ?? "",
                     })),
                   };
                   if (view) setReportPreview(attendanceReportHtml(opts));
@@ -1001,7 +1020,10 @@ function StudentAttendanceScreen() {
                             <td className="px-4 py-2.5">{r.className}</td>
                             <td className="px-4 py-2.5">{r.section}</td>
                             <td className="px-4 py-2.5">{r.shift}</td>
-                            <td className="px-4 py-2.5">{studentStatusLabel(r.status as StudentAttendanceStatus)}</td>
+                            <td className="px-4 py-2.5">
+                              {studentStatusLabel(r.status as StudentAttendanceStatus)}
+                              {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
+                            </td>
                           </tr>
                         ))
                       )}

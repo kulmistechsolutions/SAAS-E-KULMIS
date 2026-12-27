@@ -1,5 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
-import { dateWindow, historyWhere, studentSheets, totalsOf } from "./student-history";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { dateWindow, historyWhere, noteFor, studentSheets, totalsOf } from "./student-history";
 import { ScopeService } from "../scope/scope.service";
 import { AttendanceReportsService } from "../reports/attendance-reports.service";
 
@@ -101,5 +103,27 @@ describe("a student's attendance history", () => {
     expect(scope.attendeeWhere(await scope.attendanceScope(who("new", "ATTENDANCE_OFFICER")))).toEqual({
       OR: [{ classId: { in: [] } }, { extraClasses: { some: { classId: { in: [] } } } }],
     });
+  });
+});
+
+describe("the reason a student was excused", () => {
+  it("is kept on an excused day only", () => {
+    expect(noteFor("EXCUSED", "  Clinic ")).toBe("Clinic");
+    expect(noteFor("EXCUSED", "   ")).toBeNull();
+    expect(noteFor("ABSENT", "Clinic")).toBeNull();
+    expect(noteFor("PRESENT")).toBeNull();
+  });
+
+  it("stays when a screen that knows nothing of it saves the register again", () => {
+    expect(noteFor("EXCUSED")).toBeUndefined();
+  });
+
+  it("is not sent to the parent or student portal", () => {
+    for (const f of ["parent-portal/parent-portal.service.ts", "student-portal/student-portal.service.ts"]) {
+      const src = readFileSync(join(__dirname, "..", f), "utf8");
+      const reads = src.split("studentAttendance.findMany(").slice(1);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const r of reads) expect(r.slice(0, 200)).toContain("omit: { note: true }");
+    }
   });
 });

@@ -275,6 +275,7 @@ export async function loadStudentMarkingRows(
         fullName: s.fullName,
         gender: s.gender,
         status: s.status ?? state.defaultStudentStatus,
+        note: s.note ?? "",
         eligible: true,
       }));
 
@@ -289,7 +290,7 @@ export async function saveStudentAttendance(
   className: string,
   section: string,
   date: string,
-  rows: { studentId: string; status: StudentAttendanceStatus }[],
+  rows: { studentId: string; status: StudentAttendanceStatus; note?: string }[],
   shiftId?: string | null,
 ): Promise<SaveStudentResult> {
   if (!className) return { ok: false, error: "Class is required." };
