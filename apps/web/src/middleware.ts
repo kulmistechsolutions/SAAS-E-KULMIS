@@ -25,6 +25,10 @@ export function middleware(req: NextRequest) {
   if (subdomain) {
     headers.set("x-tenant-subdomain", subdomain);
   }
+  // Tells the root layout this is the public front page, whose visitors are
+  // met in Somali until they choose a language.
+  if (pathname === "/") headers.set("x-front-page", "1");
+  else headers.delete("x-front-page");
   return NextResponse.next({ request: { headers } });
 }
 

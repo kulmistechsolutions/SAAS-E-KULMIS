@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The logos of the schools on eKulmis, scrolling in three rows.
+ * The logos of the schools on eKulmis, scrolling in two rows.
  *
  * They used to appear late: each card was `loading="lazy"`, and a card in a
  * row that slides sideways only counts as "near the screen" once it slides
@@ -28,35 +28,35 @@ function mixed(n: number): number[] {
 }
 
 const ORDER = mixed(TOTAL_LOGOS);
-const PER_ROW = Math.ceil(TOTAL_LOGOS / 3);
+const PER_ROW = Math.ceil(TOTAL_LOGOS / 2);
+
+/** Badges saved on a dark or coloured square: cut to a circle, the square is gone. */
+const ROUND = new Set([16, 21, 38, 41, 45, 47, 49, 55, 86]);
 const ROWS = [
-  { items: ORDER.slice(0, PER_ROW), direction: "left" as const, seconds: 70 },
-  { items: ORDER.slice(PER_ROW, PER_ROW * 2), direction: "right" as const, seconds: 62 },
-  { items: ORDER.slice(PER_ROW * 2), direction: "left" as const, seconds: 76 },
+  { items: ORDER.slice(0, PER_ROW), direction: "left" as const, seconds: 110 },
+  { items: ORDER.slice(PER_ROW), direction: "right" as const, seconds: 125 },
 ];
 
 const src = (n: number) => `/schools-logos/logo-${String(n).padStart(3, "0")}.webp`;
 
-function LogoCard({ n, copy }: { n: number; copy: boolean }) {
+function Logo({ n, copy }: { n: number; copy: boolean }) {
   return (
-    <div
+    // A plain img: the files are already the right size, so Next's resizer
+    // would only add a slow first request.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src(n)}
+      alt=""
       aria-hidden={copy || undefined}
-      className={`${copy ? "logo-copy " : ""}flex h-[72px] w-[120px] shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:h-20 sm:w-36`}
-    >
-      {/* A plain img: the files are already the right size, so Next's
-          resizer would only add a slow first request. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src(n)}
-        alt=""
-        width={168}
-        height={168}
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        className="h-full w-full select-none object-contain"
-      />
-    </div>
+      width={168}
+      height={168}
+      loading="eager"
+      decoding="async"
+      draggable={false}
+      className={`${copy ? "logo-copy " : ""}h-[66px] w-[66px] shrink-0 select-none sm:h-[84px] sm:w-[84px] ${
+        ROUND.has(n) ? "rounded-full object-cover" : "object-contain"
+      }`}
+    />
   );
 }
 
@@ -71,12 +71,12 @@ function MarqueeRow({
 }) {
   return (
     <div
-      className="logo-row flex w-max gap-3 sm:gap-4"
+      className="logo-row flex w-max gap-6 pe-6 sm:gap-9 sm:pe-9"
       style={{ animation: `logo-marquee-${direction} ${seconds}s linear infinite` }}
     >
       {/* Twice over, so the row loops without a seam. */}
       {[...items, ...items].map((n, i) => (
-        <LogoCard key={`${n}-${i}`} n={n} copy={i >= items.length} />
+        <Logo key={`${n}-${i}`} n={n} copy={i >= items.length} />
       ))}
     </div>
   );
@@ -85,11 +85,9 @@ function MarqueeRow({
 export function LogoMarquee() {
   return (
     <div
-      className="logo-marquee relative overflow-hidden py-1"
-      style={{
-        WebkitMaskImage: "linear-gradient(90deg, transparent, black 7%, black 93%, transparent)",
-        maskImage: "linear-gradient(90deg, transparent, black 7%, black 93%, transparent)",
-      }}
+      className="logo-marquee relative overflow-hidden"
+      // The rows slide by half their width, which only loops from the left.
+      dir="ltr"
     >
       <style>{`
         @keyframes logo-marquee-left {
@@ -107,7 +105,7 @@ export function LogoMarquee() {
           .logo-copy { display: none; }
         }
       `}</style>
-      <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex flex-col gap-5">
         {ROWS.map((r, i) => (
           <MarqueeRow key={i} items={r.items} direction={r.direction} seconds={r.seconds} />
         ))}

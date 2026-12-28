@@ -1,336 +1,539 @@
 "use client";
 
-import Image from "next/image";
-import {
-  ArrowRight,
-  Banknote,
-  CalendarCheck,
-  ClipboardList,
-  Cloud,
-  GraduationCap,
-  Headphones,
-  LayoutDashboard,
-  Mail,
-  MessageCircle,
-  MonitorSmartphone,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Zap,
-} from "lucide-react";
-import { useT } from "@/lib/i18n/provider";
+/* eslint-disable @next/next/no-img-element --
+   The pictures here are already the right size and format; Next's resizer
+   would only add a slow first request to each. */
+
+import { useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import localFont from "next/font/local";
+import { Menu } from "lucide-react";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { LogoMarquee } from "@/components/landing/logo-marquee";
-import type { TranslationKey } from "@/lib/i18n/provider";
+import { LANDING, type LandingContent } from "@/components/landing/content";
+import { useI18n } from "@/lib/i18n/provider";
+import s from "./landing.module.css";
 
-const WHATSAPP_NUMBER = "252613945791";
-const WHATSAPP_DISPLAY = "+252 61 3945791";
+const outfit = localFont({
+  src: "./fonts/outfit-latin.woff2",
+  weight: "100 900",
+  variable: "--font-outfit",
+  display: "swap",
+  // The stand-in is Arial, which would draw all Arabic before Tajawal gets a turn.
+  adjustFontFallback: false,
+});
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const WHATSAPP_URL = "https://wa.me/252613945791";
+const PHONE = "+252 61 3945791";
 const CONTACT_EMAIL = "info@ekulmis.com";
 
-type Item = {
-  icon: typeof Users;
-  titleKey: TranslationKey;
-  descKey: TranslationKey;
-  tone: string;
-};
+const shot = (name: string) => `/landing/${name}.webp`;
 
-const TRUST: Item[] = [
-  { icon: Cloud, titleKey: "landing.trust1Title", descKey: "landing.trust1Desc", tone: "text-sky-600 bg-sky-500/10" },
-  { icon: ShieldCheck, titleKey: "landing.trust2Title", descKey: "landing.trust2Desc", tone: "text-emerald-600 bg-emerald-500/10" },
-  { icon: Zap, titleKey: "landing.trust3Title", descKey: "landing.trust3Desc", tone: "text-amber-600 bg-amber-500/10" },
-  { icon: MonitorSmartphone, titleKey: "landing.trust4Title", descKey: "landing.trust4Desc", tone: "text-violet-600 bg-violet-500/10" },
-  { icon: Headphones, titleKey: "landing.trust5Title", descKey: "landing.trust5Desc", tone: "text-rose-600 bg-rose-500/10" },
+/** One screen for each service, or several phones. Same order as `services` in content.ts. */
+const SERVICE_SHOTS: readonly (string | readonly string[])[] = [
+  "ardayda",
+  "macallin",
+  "waxb",
+  "xaadir",
+  "lacag",
+  "natiijo",
+  ["w1", "w2", "w3", "t4"],
+  "warbixin",
 ];
 
-const MODULES: Item[] = [
-  { icon: Users, titleKey: "landing.module1Title", descKey: "landing.module1Desc", tone: "text-blue-600 bg-blue-500/10" },
-  { icon: GraduationCap, titleKey: "landing.module2Title", descKey: "landing.module2Desc", tone: "text-emerald-600 bg-emerald-500/10" },
-  { icon: ClipboardList, titleKey: "landing.module3Title", descKey: "landing.module3Desc", tone: "text-violet-600 bg-violet-500/10" },
-  { icon: CalendarCheck, titleKey: "landing.module4Title", descKey: "landing.module4Desc", tone: "text-cyan-600 bg-cyan-500/10" },
-  { icon: Banknote, titleKey: "landing.module5Title", descKey: "landing.module5Desc", tone: "text-amber-600 bg-amber-500/10" },
-  { icon: MessageCircle, titleKey: "landing.module6Title", descKey: "landing.module6Desc", tone: "text-teal-600 bg-teal-500/10" },
-  { icon: TrendingUp, titleKey: "landing.module7Title", descKey: "landing.module7Desc", tone: "text-fuchsia-600 bg-fuchsia-500/10" },
-  { icon: LayoutDashboard, titleKey: "landing.module8Title", descKey: "landing.module8Desc", tone: "text-rose-600 bg-rose-500/10" },
-];
+const HOURS = ["07:30", "08:15", "10:00", "15:00", "19:30"] as const;
 
-const ABOUT_POINTS: { titleKey: TranslationKey; descKey: TranslationKey }[] = [
-  { titleKey: "landing.aboutPoint1Title", descKey: "landing.aboutPoint1Desc" },
-  { titleKey: "landing.aboutPoint2Title", descKey: "landing.aboutPoint2Desc" },
-  { titleKey: "landing.aboutPoint3Title", descKey: "landing.aboutPoint3Desc" },
-  { titleKey: "landing.aboutPoint4Title", descKey: "landing.aboutPoint4Desc" },
-];
+/** The little squares that fly off the logo. Fixed numbers, so the server and the browser draw the same ones. */
+function squares(count: number, seed: number) {
+  let n = seed;
+  const next = (a: number, b: number) => {
+    n = (n * 9301 + 49297) % 233280;
+    return a + ((b - a) * n) / 233280;
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const yellow = i % 9 === 4;
+    const size = `${next(12, 50).toFixed(0)}px`;
+    return {
+      left: `${next(0, 97).toFixed(1)}%`,
+      top: `${next(2, 94).toFixed(1)}%`,
+      width: size,
+      height: size,
+      background: yellow ? "#ffd400" : ["#57bdff", "#8fd8ff", "#2f8dff"][i % 3],
+      opacity: yellow ? 1 : Number(next(0.55, 1).toFixed(2)),
+      "--x": `${next(-26, 26).toFixed(0)}px`,
+      "--y": `${next(-44, -12).toFixed(0)}px`,
+      "--d": `${next(4, 9).toFixed(1)}s`,
+    } as React.CSSProperties;
+  });
+}
+const HERO_SQUARES = squares(30, 11);
+const CONTACT_SQUARES = squares(14, 29);
 
-export function LandingPage({ rootDomain }: { rootDomain: string }) {
-  const t = useT();
+function Squares({ list }: { list: React.CSSProperties[] }) {
+  return (
+    <div className={s.squares} aria-hidden>
+      {list.map((style, i) => (
+        <i key={i} style={style} />
+      ))}
+    </div>
+  );
+}
 
-  const navLinks: { href: string; labelKey: TranslationKey }[] = [
-    { href: "#home", labelKey: "landing.navHome" },
-    { href: "#about", labelKey: "landing.navAbout" },
-    { href: "#contact", labelKey: "landing.navContact" },
+function WhatsAppMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 13.9c-.2.7-1.3 1.3-1.9 1.3-1.7 0-4.1-1-6-3.2-1.5-1.7-2.1-3.3-2.1-4.5 0-1.1.8-2.2 1.4-2.3.5-.1.9 0 1.1.5l.8 1.8c.1.3 0 .5-.6 1.3.5 1.2 2 2.7 3.4 3.2.8-1 1-1.1 1.3-1l1.9.9c.6.3.8.7.7 2Z" />
+    </svg>
+  );
+}
+
+function Hexagon() {
+  return (
+    <svg className={s.hexagon} viewBox="0 0 200 212" aria-hidden>
+      <path
+        d="M100 8 187 51 193 148 100 204 7 148 13 51Z"
+        fill="#1f7dff"
+        stroke="#1f7dff"
+        strokeWidth="14"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function Phone({ src, alt = "", className = "", style }: { src: string; alt?: string; className?: string; style?: React.CSSProperties }) {
+  return (
+    <div className={`${s.phone} ${className}`} style={style}>
+      <img src={shot(src)} alt={alt} width={640} height={1385} decoding="async" />
+    </div>
+  );
+}
+
+/** The ground under the day: a school, and houses with their lights on by evening. */
+function Ground() {
+  const house = (x: number, y: number, w: number, h: number, lit = false) => (
+    <g key={x}>
+      <path d={`M${x} ${y}h${w}v${h}h-${w}Z`} fill="#0b3f9e" />
+      {Array.from({ length: Math.floor(w / 22) }, (_, i) => (
+        <rect
+          key={i}
+          x={x + 8 + i * 22}
+          y={y + 11}
+          width="10"
+          height="13"
+          fill={lit && i % 3 !== 1 ? "#ffd400" : "#7fc4ff"}
+        />
+      ))}
+    </g>
+  );
+  return (
+    <svg className={s.ground} viewBox="0 0 1440 150" preserveAspectRatio="none" aria-hidden>
+      <path d="M0 96Q180 74 360 92T760 88T1130 94T1440 80V150H0Z" fill="#0b3f9e" />
+      <path d="M0 122Q240 100 520 118T1010 116T1440 108V150H0Z" fill="#06184f" />
+      {house(262, 74, 52, 40)}
+      {house(592, 62, 280, 50)}
+      {house(690, 36, 84, 60)}
+      <path d="M732 36V4" stroke="#06184f" strokeWidth="2.5" />
+      <path d="M733 5h30v18h-30Z" fill="#fff" />
+      {house(1124, 66, 52, 44, true)}
+      {house(1414, 60, 60, 40, true)}
+    </svg>
+  );
+}
+
+function Day({ c }: { c: LandingContent }) {
+  const things = [
+    <Phone key="0" src="t2" alt={c.day[0][0]} className={s.thing} />,
+    <div key="1" className={`${s.phone} ${s.thing}`} style={{ "--t": "3deg" } as React.CSSProperties}>
+      <div className={s.sms}>
+        <b>{c.smsFrom}</b>
+        {c.sms.map((m) => (
+          <p key={m}>{m}</p>
+        ))}
+      </div>
+    </div>,
+    <div key="2" className={`${s.thing} ${s.payment}`} style={{ "--t": "-2deg" } as React.CSSProperties}>
+      <img src={shot("pay")} alt={c.day[2][0]} width={900} height={856} loading="lazy" decoding="async" />
+    </div>,
+    <Phone key="3" src="t4" alt={c.day[3][0]} className={s.thing} style={{ "--t": "2deg" } as React.CSSProperties} />,
+    <Phone key="4" src="w4" alt={c.day[4][0]} className={s.thing} />,
   ];
+  return (
+    <section className={s.day} id="day">
+      <div className={`${s.wrap} ${s.dayHead}`}>
+        <h2>{c.dayTitle}</h2>
+        <p className={s.lead}>{c.dayText}</p>
+      </div>
+      <div className={s.panorama} tabIndex={0} role="group" aria-label={c.dayTitle}>
+        <div className={s.sky}>
+          <i className={s.sun} style={{ insetInlineStart: "13.5%", top: 250, width: 150, height: 150, background: "#ffb45e" }} />
+          <i className={s.sun} style={{ insetInlineStart: "53.3%", top: 24, width: 104, height: 104, background: "#ffe45c" }} />
+          <i className={s.sun} style={{ insetInlineStart: "94%", top: 32, width: 48, height: 48, background: "#fdf6d8" }} />
+          {HOURS.map((hour, i) => (
+            <article key={hour} className={`${s.hour} ${i === 4 ? s.night : ""}`}>
+              <b>{hour}</b>
+              <h3>{c.day[i]![0]}</h3>
+              <p>{c.day[i]![1]}</p>
+              {things[i]}
+            </article>
+          ))}
+          <Ground />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Services({ c }: { c: LandingContent }) {
+  const [active, setActive] = useState(0);
+  const tabs = useRef<HTMLDivElement>(null);
+  const service = c.services[active]!;
+  const picture = SERVICE_SHOTS[active]!;
+
+  function choose(i: number) {
+    setActive(i);
+    const tab = tabs.current?.children[i] as HTMLElement | undefined;
+    tab?.focus({ preventScroll: true });
+    // Only sideways: scrollIntoView would also pull the page up or down.
+    if (tab && tabs.current && tabs.current.scrollWidth > tabs.current.clientWidth) {
+      const box = tabs.current.getBoundingClientRect();
+      const at = tab.getBoundingClientRect();
+      tabs.current.scrollBy({
+        left: at.left + at.width / 2 - (box.left + box.width / 2),
+        behavior: "smooth",
+      });
+    }
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
+    const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl, ArrowLeft: -rtl }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    choose((active + step + c.services.length) % c.services.length);
+  }
 
   return (
-    <div className="scroll-smooth bg-white">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <a href="#home" className="flex shrink-0 items-center gap-2.5">
-            <Image
-              src="/ekulmis-mark.png"
-              alt=""
-              width={256}
-              height={243}
-              className="h-9 w-auto object-contain sm:h-10"
-              priority
-            />
-            <span className="leading-none">
-              <span className="block text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-                <span className="text-blue-600">e</span>Kulmis
-              </span>
-              <span className="mt-0.5 hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 sm:block">
-                {t("landing.heroBadge")}
-              </span>
-            </span>
-          </a>
-          <nav className="flex items-center gap-1 sm:gap-2">
-            {navLinks.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:px-3"
+    <section className={s.services} id="features">
+      <div className={s.wrap}>
+        <h2>{c.servicesTitle}</h2>
+        <div className={s.explorer}>
+          <div className={s.tabs} role="tablist" aria-label={c.nav.services} ref={tabs} onKeyDown={onKeyDown}>
+            {c.services.map((item, i) => (
+              <button
+                key={SERVICE_SHOTS[i]!.toString()}
+                type="button"
+                role="tab"
+                id={`service-${i}`}
+                aria-selected={i === active}
+                aria-controls="service-panel"
+                tabIndex={i === active ? 0 : -1}
+                onClick={() => choose(i)}
               >
-                {t(l.labelKey)}
+                {item.name}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="service-panel" aria-labelledby={`service-${active}`}>
+            <div className={s.view}>
+              {typeof picture === "string" ? (
+                <img key={picture} src={shot(picture)} alt={service.name} width={1500} height={844} decoding="async" />
+              ) : (
+                picture.map((p, i) => (
+                  <Phone key={p} src={p} style={{ insetInlineStart: `${4 + i * 24}%`, top: i % 2 ? "20%" : "9%" }} />
+                ))
+              )}
+            </div>
+            <div className={`${s.points} ${service.points.length === 4 ? s.pairs : ""}`}>
+              {service.points.map(([title, text]) => (
+                <div key={title}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "https://Al-Noor.ekulmis.com/login" → "al-noor". */
+function subdomainOf(typed: string, rootDomain: string): string {
+  return typed
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]!
+    .split(`.${rootDomain}`)[0]!
+    .replace(/[^a-z0-9-]/g, "");
+}
+
+function SchoolAddress({ c, rootDomain }: { c: LandingContent; rootDomain: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState("");
+  const [note, setNote] = useState<"hint" | "empty" | "checking" | "unknown">("hint");
+  const school = subdomainOf(typed, rootDomain);
+
+  async function open(e: FormEvent) {
+    e.preventDefault();
+    if (note === "checking") return;
+    if (!school) {
+      setNote("empty");
+      input.current?.focus();
+      return;
+    }
+    setNote("checking");
+    // A mistyped address has no certificate, so the browser would answer with
+    // a security warning. Only a clear "no such school" stops the visit: if
+    // the check itself fails, the address may well be right.
+    const known = await fetch(`${API_URL}/api/settings/branding`, {
+      headers: { "x-tenant-subdomain": school },
+      signal: AbortSignal.timeout(8000),
+    }).then(
+      (r) => r.status !== 404,
+      () => true,
+    );
+    if (!known) {
+      setNote("unknown");
+      input.current?.focus();
+      return;
+    }
+    window.location.assign(`https://${school}.${rootDomain}/login`);
+  }
+
+  const text = {
+    hint: c.addressHint,
+    empty: c.addressEmpty,
+    checking: c.addressChecking,
+    unknown: c.addressUnknown.replace("{address}", `\u2066${school}.${rootDomain}\u2069`),
+  }[note];
+
+  return (
+    <>
+      <form className={s.address} dir="ltr" onSubmit={open} noValidate>
+        <label>
+          <input
+            ref={input}
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setNote("hint");
+            }}
+            aria-label={c.addressLabel}
+            aria-describedby="address-note"
+            placeholder={c.addressExample}
+            size={Math.max((typed || c.addressExample).length, 2)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
+          <span>.{rootDomain}</span>
+        </label>
+        <button type="submit" className={s.button}>
+          {c.addressGo}
+        </button>
+      </form>
+      <p id="address-note" role="status" className={`${s.note} ${note === "unknown" || note === "empty" ? s.warn : ""}`}>
+        {text}
+      </p>
+    </>
+  );
+}
+
+export function LandingPage({ rootDomain }: { rootDomain: string }) {
+  const { lang } = useI18n();
+  const c = LANDING[lang];
+  const tilt = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  const links = [
+    { href: "#day", text: c.nav.day },
+    { href: "#features", text: c.nav.services },
+    { href: "#start", text: c.nav.start },
+    { href: "#contact", text: c.nav.contact },
+  ];
+
+  function lean(e: PointerEvent) {
+    if (e.pointerType !== "mouse" || !tilt.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const x = (e.clientX / window.innerWidth - 0.5) * 7;
+    const y = (0.5 - e.clientY / window.innerHeight) * 5;
+    tilt.current.style.transform = `perspective(2200px) rotateY(${x}deg) rotateX(${y}deg)`;
+  }
+
+  return (
+    <div className={`${s.page} ${outfit.variable}`}>
+      <header className={s.header}>
+        <div className={s.wrap}>
+          <a className={s.logo} href="#home">
+            <img src="/landing/mark-w.png" alt="" width={317} height={300} />
+            eKulmis
+          </a>
+          <nav className={s.nav}>
+            {links.map((l) => (
+              <a key={l.href} href={l.href}>
+                {l.text}
               </a>
             ))}
-            <span className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" />
-            <LanguageSwitcher />
           </nav>
+          <LanguageSwitcher className={s.language} />
+          <a className={`${s.button} ${s.yellow}`} href="#address">
+            {c.nav.login}
+          </a>
+          <details className={s.menu} ref={menu}>
+            <summary aria-label={c.nav.menu}>
+              <Menu aria-hidden />
+            </summary>
+            <div>
+              {[...links, { href: "#address", text: c.nav.login }].map((l) => (
+                <a key={l.href} href={l.href} onClick={() => menu.current?.removeAttribute("open")}>
+                  {l.text}
+                </a>
+              ))}
+            </div>
+          </details>
         </div>
       </header>
 
-      {/* Hero */}
-      <section
-        id="home"
-        className="relative overflow-hidden bg-[#0b1f47] text-white"
-      >
-        {/* colour washes */}
-        <div className="pointer-events-none absolute -start-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-blue-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -end-32 top-10 h-[26rem] w-[26rem] rounded-full bg-indigo-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
+      <main>
+        <section className={s.hero} id="home" onPointerMove={lean}>
+          <Hexagon />
+          <Squares list={HERO_SQUARES} />
+          <div className={s.wrap}>
+            <div className={s.heroText}>
+              <h1>{c.heroTitle}</h1>
+              <p className={s.lead}>{c.heroText}</p>
+              <div className={s.actions}>
+                <a className={`${s.button} ${s.yellow}`} href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+                  <WhatsAppMark />
+                  {c.whatsapp}
+                </a>
+                <a className={`${s.button} ${s.outline}`} href="#features">
+                  {c.seeServices}
+                </a>
+              </div>
+            </div>
+          </div>
+          <div className={s.stage} aria-hidden>
+            <div className={s.tilt} ref={tilt}>
+              <img className={s.dashboard} src={shot("dash")} alt="" width={1800} height={1013} fetchPriority="high" />
+              <Phone src="w4" />
+              <img className={s.idCard} src={shot("id1")} alt="" width={520} height={828} />
+            </div>
+          </div>
+        </section>
 
-        <div className="relative mx-auto max-w-6xl px-4 pt-16 text-center sm:px-8 sm:pt-24">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-100 backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" />
-            {t("landing.heroBadge")}
+        <section className={s.schools}>
+          <h2>{c.schools}</h2>
+          <LogoMarquee />
+        </section>
+
+        <Day c={c} />
+        <Services c={c} />
+
+        <section className={s.papers}>
+          <div className={s.wrap}>
+            <div>
+              <h2>{c.papersTitle}</h2>
+              <p className={s.lead}>{c.papersText}</p>
+              <dl>
+                {c.papers.map(([title, text]) => (
+                  <div key={title}>
+                    <dt>{title}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className={s.fan} aria-hidden>
+              <img className={s.certificate} src={shot("cert")} alt="" width={1300} height={918} loading="lazy" decoding="async" />
+              <img className={s.report} src={shot("rcard")} alt="" width={900} height={860} loading="lazy" decoding="async" />
+              <img className={s.card1} src={shot("id1")} alt="" width={520} height={828} loading="lazy" decoding="async" />
+              <img className={s.card3} src={shot("id3")} alt="" width={520} height={828} loading="lazy" decoding="async" />
+              <img className={s.card2} src={shot("id2")} alt="" width={520} height={828} loading="lazy" decoding="async" />
+            </div>
+          </div>
+        </section>
+
+        <section className={s.own} id="address">
+          <div className={s.wrap}>
+            <h2>{c.addressTitle}</h2>
+            <p className={s.lead}>{c.addressText}</p>
+            <SchoolAddress c={c} rootDomain={rootDomain} />
+            <div className={s.four}>
+              {c.safety.map(([title, text]) => (
+                <div key={title}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className={s.start} id="start">
+          <div className={s.wrap}>
+            <h2>{c.startTitle}</h2>
+            <ol>
+              {c.steps.map(([title, text], i) => (
+                <li key={title}>
+                  <b aria-hidden>{i + 1}</b>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ol>
+            <div className={s.questions}>
+              <h2>{c.faqTitle}</h2>
+              <div>
+                {c.faq.map(([question, answer], i) => (
+                  <details key={question} open={i === 0}>
+                    <summary>{question}</summary>
+                    <p>{answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={s.contact} id="contact">
+          <Hexagon />
+          <Squares list={CONTACT_SQUARES} />
+          <div className={s.wrap}>
+            <div>
+              <h2>{c.contactTitle}</h2>
+              <p className={s.lead}>{c.contactText}</p>
+            </div>
+            <div>
+              <a className={s.line} href={`tel:${PHONE.replace(/\s/g, "")}`}>
+                <small>{c.phone}</small>
+                <bdi dir="ltr">{PHONE}</bdi>
+              </a>
+              <a className={s.line} href={`mailto:${CONTACT_EMAIL}`}>
+                <small>{c.email}</small>
+                <bdi dir="ltr">{CONTACT_EMAIL}</bdi>
+              </a>
+              <a className={`${s.button} ${s.yellow}`} href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+                {c.whatsapp}
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className={s.footer}>
+        <div className={s.wrap}>
+          <a className={s.logo} href="#home">
+            <img src="/landing/mark-w.png" alt="" width={317} height={300} loading="lazy" />
+            eKulmis
+          </a>
+          <span>{c.madeBy}</span>
+          <span>
+            © {new Date().getFullYear()} eKulmis. {c.rights}
           </span>
-
-          <h1 className="mx-auto mt-6 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl sm:leading-[1.1]">
-            {t("landing.heroTitle")}
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-blue-100/90 sm:text-lg">
-            {t("landing.heroSubtitle")}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="#contact"
-              className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-[#0b1f47] shadow-lg shadow-blue-900/30 transition-transform hover:scale-[1.03]"
-            >
-              {t("landing.heroCta")}
-              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-            </a>
-            <a
-              href="#features"
-              className="inline-flex h-12 items-center rounded-xl border border-white/30 bg-white/10 px-6 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/20"
-            >
-              {t("landing.heroCtaSecondary")}
-            </a>
-          </div>
-
-          {/* Dashboard preview, overlapping the section below */}
-          <div className="mx-auto mt-14 max-w-5xl sm:mt-16">
-            <div className="rounded-t-2xl border border-white/15 bg-white/10 p-1.5 shadow-2xl shadow-blue-950/50 backdrop-blur sm:rounded-t-3xl sm:p-2">
-              <Image
-                src="/ekulmis-dashboard-preview.png"
-                alt="eKulmis dashboard"
-                width={1400}
-                height={748}
-                className="w-full rounded-t-xl sm:rounded-t-2xl"
-                priority
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust strip */}
-      <section className="border-b border-slate-200 bg-slate-50">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-3 sm:px-8 lg:grid-cols-5">
-          {TRUST.map((item) => (
-            <div key={item.titleKey} className="flex items-start gap-3">
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.tone}`}>
-                <item.icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900">{t(item.titleKey)}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{t(item.descKey)}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Schools we serve */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-              {t("landing.schoolsMarqueeTitle")}
-            </h2>
-            <p className="mt-3 text-slate-600">{t("landing.schoolsMarqueeSubtitle")}</p>
-          </div>
-          <div className="mt-10">
-            <LogoMarquee />
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-              {t("landing.featuresTitle")}
-            </h2>
-            <p className="mt-3 text-slate-600">{t("landing.featuresSubtitle")}</p>
-          </div>
-
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {MODULES.map((m) => (
-              <div
-                key={m.titleKey}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg"
-              >
-                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${m.tone}`}>
-                  <m.icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-4 font-semibold text-slate-900">{t(m.titleKey)}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{t(m.descKey)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* About */}
-      <section id="about" className="border-y border-slate-200 bg-slate-50">
-        <div className="mx-auto grid max-w-6xl items-start gap-12 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-2">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
-              {t("landing.navAbout")}
-            </span>
-            <h2 className="mt-4 text-2xl font-bold text-slate-900 sm:text-3xl">
-              {t("landing.aboutTitle")}
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-slate-600">
-              {t("landing.aboutBody")}
-            </p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {ABOUT_POINTS.map((p, i) => (
-              <div key={p.titleKey} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white">
-                  {i + 1}
-                </span>
-                <h3 className="mt-3 font-semibold text-slate-900">{t(p.titleKey)}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{t(p.descKey)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Registered school note */}
-      <section className="bg-white">
-        <div className="mx-auto max-w-3xl px-4 py-14 text-center sm:px-8">
-          <h2 className="text-lg font-bold text-slate-900">{t("landing.schoolSectionTitle")}</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            {t("landing.schoolSectionBody")}{" "}
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-800">
-              yourschool.{rootDomain}
-            </span>
-          </p>
-        </div>
-      </section>
-
-      {/* Contact */}
-      <section id="contact" className="bg-white pb-20">
-        <div className="mx-auto max-w-5xl px-4 sm:px-8">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-[#0b1f47] px-6 py-12 text-center text-white shadow-xl sm:px-12 sm:py-16">
-            <div className="pointer-events-none absolute -end-16 -top-16 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-            <div className="pointer-events-none absolute -bottom-20 -start-10 h-64 w-64 rounded-full bg-cyan-400/20 blur-2xl" />
-
-            <div className="relative">
-              <h2 className="text-2xl font-bold sm:text-3xl">{t("landing.contactTitle")}</h2>
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
-                {t("landing.contactSubtitle")}
-              </p>
-
-              <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-                <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group inline-flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-start shadow-lg transition-transform hover:scale-[1.03]"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600">
-                    <MessageCircle className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-slate-500">{t("landing.whatsappUs")}</span>
-                    <span className="block text-sm font-bold text-slate-900">{WHATSAPP_DISPLAY}</span>
-                  </span>
-                </a>
-
-                <a
-                  href={`mailto:${CONTACT_EMAIL}`}
-                  className="group inline-flex items-center justify-center gap-3 rounded-2xl border border-white/25 bg-white/10 px-6 py-4 text-start backdrop-blur transition-colors hover:bg-white/20"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
-                    <Mail className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-blue-100/80">{t("landing.emailUs")}</span>
-                    <span className="block truncate text-sm font-bold text-white">{CONTACT_EMAIL}</span>
-                  </span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-8 text-center sm:px-8">
-          <div className="flex items-center gap-2">
-            <Image
-              src="/ekulmis-mark.png"
-              alt=""
-              width={256}
-              height={243}
-              className="h-8 w-auto object-contain"
-            />
-            <span className="text-base font-bold tracking-tight text-slate-900">
-              <span className="text-blue-600">e</span>Kulmis
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-slate-700">{t("landing.developedBy")}</p>
-          <p className="text-xs text-slate-500">
-            © {new Date().getFullYear()} eKulmis. {t("landing.rights")}
-          </p>
         </div>
       </footer>
     </div>

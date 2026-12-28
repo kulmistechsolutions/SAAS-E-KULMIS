@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { LANG_COOKIE, dirOf, toLang } from "@/lib/i18n/config";
 import { BRAND } from "@/lib/brand";
 import { tenantBrand } from "@/lib/settings/server-branding";
@@ -51,7 +51,9 @@ export default async function RootLayout({
   const brand = await tenantBrand();
   // No cookie yet: the language the school set for itself, so its staff do not
   // meet an English login page first. An explicit choice always wins.
-  const lang = toLang(cookieLang || brand?.language);
+  // The front page has no school behind it; its readers are Somali schools.
+  const frontPage = (await headers()).has("x-front-page");
+  const lang = toLang(cookieLang || brand?.language || (frontPage ? "so" : undefined));
 
   return (
     <html lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
