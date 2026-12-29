@@ -52,6 +52,7 @@ import type { ParentListRow } from "@/lib/students/store";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 type SortKey = "name" | "code" | "registrationDate" | "childCount";
 type SortDir = "asc" | "desc";
@@ -109,7 +110,7 @@ export default function ParentsPage() {
 
     rows.sort((a, b) => {
       let cmp = 0;
-      if (sortKey === "name") cmp = a.name.localeCompare(b.name);
+      if (sortKey === "name") cmp = compareNames(a.name, b.name);
       else if (sortKey === "code") cmp = a.code.localeCompare(b.code);
       else if (sortKey === "registrationDate")
         cmp = new Date(a.registrationDate).getTime() - new Date(b.registrationDate).getTime();

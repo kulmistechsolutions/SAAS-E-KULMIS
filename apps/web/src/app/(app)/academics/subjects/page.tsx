@@ -21,6 +21,7 @@ import { printTable } from "@/lib/academics/print";
 import type { Subject, SubjectRow } from "@/lib/academics/types";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 
 export default function SubjectsPage() {
@@ -41,7 +42,7 @@ export default function SubjectsPage() {
 
   const rows = useMemo(() => {
     return subjectRows({ search, status: status || undefined }).sort((a, b) =>
-      a.name.localeCompare(b.name),
+      compareNames(a.name, b.name),
     );
   }, [state, search, status]);
 

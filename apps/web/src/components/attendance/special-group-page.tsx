@@ -41,6 +41,7 @@ import { ExcusedNoteInput } from "./excused-note";
 import { PeriodFilter, initialPeriod, type PeriodValue } from "./period-filter";
 import { SpecialGroupForm } from "./special-group-form";
 import { AttendanceTotalsRow, StudentHistoryDialog, type HistorySource } from "./student-history-panel";
+import { compareNames } from "@ekulmis/shared";
 
 type Tab = "take" | "students" | "reports";
 const FIELD =
@@ -731,7 +732,7 @@ function ReportsTab({ group }: { group: GroupDetail }) {
   }, [group.id, dateFrom, dateTo, sessionId, attempt]);
 
   const classes = useMemo(
-    () => [...new Set((sheets ?? []).flatMap((s) => s.student.className ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    () => [...new Set((sheets ?? []).flatMap((s) => s.student.className ?? []))].sort(compareNames),
     [sheets],
   );
   const visible = (sheets ?? []).filter(

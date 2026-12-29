@@ -8,6 +8,7 @@ import {
   subjectsForClass,
 } from "./store";
 import type { ClassReportData, ClassReportSubjectRow } from "./print";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 /**
  * Everything printClassReport needs for one class, assembled from the same
@@ -30,7 +31,7 @@ export function buildClassReportData(classId: string): ClassReportData | null {
         s.className === cls.name &&
         s.academicYear === cls.academicYear,
     )
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(comparePeople);
 
   const tt = getTeachersState();
   const teacherRows = tt.assignments
@@ -49,7 +50,7 @@ export function buildClassReportData(classId: string): ClassReportData | null {
     ...subjects.map((s) => s.name),
     ...teacherRows.map((a) => a.subject),
   ]);
-  const subjectRows: ClassReportSubjectRow[] = [...subjectNames].sort().map((name) => {
+  const subjectRows: ClassReportSubjectRow[] = [...subjectNames].sort(compareNames).map((name) => {
     const subj = subjects.find((s) => s.name === name);
     const assigned = teacherRows.filter((a) => a.subject === name);
     const teacher = assigned.length

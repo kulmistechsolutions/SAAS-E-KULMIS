@@ -3,7 +3,7 @@
 
 import { useT } from "@/lib/i18n/provider";
 import { useMemo, useState } from "react";
-import { formatMinutes, WEEKDAY_NAMES } from "@ekulmis/shared";
+import { formatMinutes, WEEKDAY_NAMES, compareNames } from "@ekulmis/shared";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { TimetableDetail } from "@/lib/timetable/api";
@@ -33,7 +33,7 @@ export function TimetableGrid({ timetable }: { timetable: TimetableDetail }) {
       const label = e.section ? `${e.class.name} ${e.section.name}` : e.class.name;
       map.set(key, { key, label });
     }
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+    return [...map.values()].sort((a, b) => compareNames(a.label, b.label));
   }, [timetable.entries]);
 
   const teachers = useMemo(() => {
@@ -41,7 +41,7 @@ export function TimetableGrid({ timetable }: { timetable: TimetableDetail }) {
     for (const e of timetable.entries) {
       if (e.teacher) map.set(e.teacher.id, { key: e.teacher.id, label: e.teacher.fullName });
     }
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+    return [...map.values()].sort((a, b) => compareNames(a.label, b.label));
   }, [timetable.entries]);
 
   const options = view === "class" ? subjects : teachers;

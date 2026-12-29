@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { apiGetMyStudents } from "@/lib/teachers/api";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 interface MyStudent {
   id: string;
@@ -36,7 +37,7 @@ export default function MyStudentsPage() {
 
   const classes = useMemo(
     () =>
-      [...new Set(students.map((s) => s.class?.name).filter(Boolean) as string[])].sort(),
+      [...new Set(students.map((s) => s.class?.name).filter(Boolean) as string[])].sort(compareNames),
     [students],
   );
   const sections = useMemo(
@@ -48,7 +49,7 @@ export default function MyStudentsPage() {
             .map((s) => s.section?.name)
             .filter(Boolean) as string[],
         ),
-      ].sort(),
+      ].sort(compareNames),
     [students, klass],
   );
 

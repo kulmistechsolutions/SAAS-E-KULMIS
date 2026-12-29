@@ -22,6 +22,7 @@ import { createExams } from "@/lib/examinations/store";
 import type { ExamType } from "@/lib/examinations/types";
 import { useExaminationsState } from "@/lib/examinations/store";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 interface ExamFormDialogProps {
   open: boolean;
@@ -47,7 +48,7 @@ export function ExamFormDialog({ open, onClose, onSuccess }: ExamFormDialogProps
     for (const c of classOptions) {
       for (const s of sectionNamesForClass(c, academicYear)) names.add(s);
     }
-    return [...names].sort();
+    return [...names].sort(compareNames);
   }, [classOptions, academicYear, academics.sections]);
 
   const [name, setName] = useState("");

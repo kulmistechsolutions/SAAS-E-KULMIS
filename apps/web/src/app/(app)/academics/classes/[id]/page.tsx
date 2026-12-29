@@ -5,7 +5,7 @@ import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useEffect, useMemo, useState } from "react";
 import { apiClassSubjectUsage, type ApiClassSubjectUsage } from "@/lib/academics/api";
 import Link from "next/link";
-import { plainClassName } from "@ekulmis/shared";
+import { plainClassName, comparePeople } from "@ekulmis/shared";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -110,7 +110,7 @@ export default function ClassProfilePage() {
           s.className === cls.name &&
           s.academicYear === cls.academicYear,
       )
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      .sort(comparePeople);
   }, [state, cls]);
 
   const teacherRows = useMemo(() => {

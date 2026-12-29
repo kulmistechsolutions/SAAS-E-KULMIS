@@ -1,3 +1,4 @@
+import { compareNames, comparePeople } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { classWhere } from "./class-where";
@@ -72,7 +73,14 @@ export class QuizReportsService {
         { key: "percentage", label: "%", align: "right" },
         { key: "grade", label: "Grade" },
       ],
-      rows: attempts.map((a) => ({
+      rows: [...attempts]
+        .sort(
+          (a, b) =>
+            compareNames(a.quiz.class.name, b.quiz.class.name) ||
+            compareNames(a.quiz.title, b.quiz.title) ||
+            comparePeople(a.student, b.student),
+        )
+        .map((a) => ({
         code: a.student.code,
         name: a.student.fullName,
         quiz: a.quiz.title,
@@ -165,7 +173,7 @@ export class QuizReportsService {
         { key: "count", label: "Attempts", align: "right" },
       ],
       rows: [...groups.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
+        .sort((a, b) => compareNames(a[0], b[0]))
         .map(([group, g]) => ({
           group,
           average: `${(g.sum / g.count).toFixed(1)}%`,
@@ -239,7 +247,7 @@ export class QuizReportsService {
         { key: "attempts", label: "Attempts", align: "right" },
       ],
       rows: [...byTeacher.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
+        .sort((a, b) => compareNames(a[1].name, b[1].name))
         .map(([code, g]) => ({
           code,
           name: g.name,

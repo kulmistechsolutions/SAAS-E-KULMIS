@@ -20,6 +20,7 @@ import {
   stampHtml,
   watermarkHtml,
 } from "@/lib/print/letterhead";
+import { comparePeople } from "@ekulmis/shared";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -242,7 +243,7 @@ export function exportMarksTemplate(
         s.className === exam.className &&
         (s.section ?? "") === exam.section,
     )
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(comparePeople);
 
   const header =
     "Student ID,Student Name,Class,Section,Subject,Marks\n";
@@ -274,7 +275,7 @@ export function exportSchoolImportTemplate(exam: Exam) {
         s.className === exam.className &&
         (s.section ?? "") === exam.section,
     )
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(comparePeople);
 
   const subjectCols = exam.subjects.join(",");
   const header = `Student ID,Student Name,Class,Section,${subjectCols}\n`;

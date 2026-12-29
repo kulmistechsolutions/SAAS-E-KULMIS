@@ -10,10 +10,7 @@ import {
   apiUpdateUser,
 } from "./api";
 import { ApiError } from "@/lib/api";
-import {
-  DEFAULT_PASSWORD_POLICY,
-  passwordPolicyMessage,
-} from "@ekulmis/shared";
+import { DEFAULT_PASSWORD_POLICY, passwordPolicyMessage, comparePeople } from "@ekulmis/shared";
 import { getSettings } from "@/lib/settings/store";
 import {
   BUILT_IN_ROLES,
@@ -283,7 +280,7 @@ export function listUsers(opts?: {
       const hay = `${u.userId} ${u.username} ${u.fullName} ${u.role}`.toLowerCase();
       return hay.includes(q);
     })
-    .sort((a, b) => a.fullName.localeCompare(b.fullName))
+    .sort(comparePeople)
     .map((u, i) => ({
       serial: i + 1,
       id: u.id,

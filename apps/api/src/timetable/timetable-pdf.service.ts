@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import PDFDocument from "pdfkit";
@@ -105,7 +106,7 @@ export class TimetablePdfService {
       ...new Map(
         entries.map((e) => [`${e.classId}:${e.sectionId ?? ""}`, roomLabel(e)]),
       ),
-    ].sort((a, b) => a[1].localeCompare(b[1]));
+    ].sort((a, b) => compareNames(a[1], b[1]));
 
     const classGrids: Grid[] = roomKeys.map(([key, label]) => ({
       title: `Class ${label}`,
@@ -133,7 +134,7 @@ export class TimetablePdfService {
           .filter((e) => e.teacher)
           .map((e) => [e.teacher!.id, e.teacher!.fullName]),
       ),
-    ].sort((a, b) => a[1].localeCompare(b[1]));
+    ].sort((a, b) => compareNames(a[1], b[1]));
 
     const teacherGrids: Grid[] = teacherList.map(([id, name]) => ({
       title: name,

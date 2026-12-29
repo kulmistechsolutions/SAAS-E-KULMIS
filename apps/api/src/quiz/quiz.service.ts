@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   BadRequestException,
   ForbiddenException,
@@ -1313,7 +1314,7 @@ export class QuizService {
             },
           },
         },
-      }),
+      }).then((rows) => byName(rows, (a) => a.student.fullName)),
     );
   }
 
@@ -1344,7 +1345,7 @@ export class QuizService {
           class: { select: { name: true } },
           section: { select: { name: true } },
         },
-      });
+      }).then((rows) => byName(rows, (r) => r.fullName));
 
       const attempts = await tx.quizAttempt.findMany({
         where: { quizId },

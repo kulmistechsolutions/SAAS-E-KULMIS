@@ -31,6 +31,7 @@ import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { ExportMenu } from "@/components/export/export-menu";
+import { comparePeople } from "@ekulmis/shared";
 
 
 interface Row {
@@ -85,7 +86,7 @@ export default function SalaryEmployeesPage() {
       status: e.status,
       employee: e,
     }));
-    return [...teacherRows, ...staffRows];
+    return [...teacherRows, ...staffRows].sort(comparePeople);
   }, [mounted, teachersState.teachers, employeesState.employees]);
 
   const filtered = useMemo(() => {

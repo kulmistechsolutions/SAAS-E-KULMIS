@@ -3,6 +3,7 @@ import { formatMoney } from "@/lib/settings/currency";
 import { getShownState as getStudentsState, withParents } from "@/lib/students/store";
 import type { StudentStatus } from "@/lib/students/types";
 import type { ReportData, ReportFilters } from "../types";
+import { comparePeople } from "@ekulmis/shared";
 
 export function yearOf(filters: ReportFilters): string {
   return filters.academicYear || activeAcademicYear();
@@ -49,7 +50,7 @@ export function studentListData(
   status?: StudentStatus | StudentStatus[],
 ): ReportData {
   const rows = filterStudents(filters, status).sort((a, b) =>
-    a.fullName.localeCompare(b.fullName),
+    comparePeople(a, b),
   );
   return {
     columns: [

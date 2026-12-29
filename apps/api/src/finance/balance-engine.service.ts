@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { roundMoney } from "@ekulmis/shared";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -385,7 +386,7 @@ export class BalanceEngineService {
             section: { select: { name: true } },
           },
           orderBy: { fullName: "asc" },
-        });
+        }).then((rows) => byName(rows, (r) => r.fullName));
         if (students.length === 0) return [];
 
         const rows = await tx.feeCharge.findMany({

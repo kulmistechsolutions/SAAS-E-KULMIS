@@ -26,6 +26,7 @@ import {
 import { useShifts } from "@/lib/teachers/shifts";
 import type { AssignmentShift, AssignmentSlotInput } from "@/lib/teachers/types";
 import { cn } from "@/lib/utils";
+import { compareNames } from "@ekulmis/shared";
 
 interface Props {
   open: boolean;
@@ -113,7 +114,7 @@ export function AssignmentFormDialog({
     [academics.academicYears],
   );
   const subjects = useMemo(
-    () => academics.subjects.map((s) => s.name).sort(),
+    () => academics.subjects.map((s) => s.name).sort(compareNames),
     [academics.subjects],
   );
   const isEdit = !!assignment;

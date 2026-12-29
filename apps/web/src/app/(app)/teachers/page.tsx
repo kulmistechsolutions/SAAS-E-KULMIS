@@ -62,6 +62,7 @@ import type { EmploymentStatus, Shift, Teacher } from "@/lib/teachers/types";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
+import { comparePeople } from "@ekulmis/shared";
 
 type SortKey = "fullName" | "code" | "registrationDate" | "shift";
 type SortDir = "asc" | "desc";
@@ -155,7 +156,7 @@ export default function TeachersPage() {
 
     rows.sort((a, b) => {
       let cmp = 0;
-      if (sortKey === "fullName") cmp = a.fullName.localeCompare(b.fullName);
+      if (sortKey === "fullName") cmp = comparePeople(a, b);
       else if (sortKey === "code") cmp = a.code.localeCompare(b.code);
       else if (sortKey === "registrationDate")
         cmp = new Date(a.registrationDate).getTime() - new Date(b.registrationDate).getTime();

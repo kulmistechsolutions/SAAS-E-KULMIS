@@ -24,6 +24,7 @@ import { useT } from "@/lib/i18n/provider";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
+import { compareNames } from "@ekulmis/shared";
 
 const PREVIEW = 3;
 const fill = (text: string, values: Record<string, number>) =>
@@ -96,7 +97,7 @@ export default function ExamSheetsPage() {
 
   // What is ticked but no longer listed (another year, division or exam) does not count.
   const chosen = groups.filter((g) => groupsOn.has(g.key));
-  const subjects = [...new Set(chosen.flatMap((g) => g.subjects))].sort((a, b) => a.localeCompare(b));
+  const subjects = [...new Set(chosen.flatMap((g) => g.subjects))].sort(compareNames);
   const isOn = (s: string) => subjectsOn === null || subjectsOn.has(s);
   const items: SheetRequest["items"] = chosen
     .map((g) => ({

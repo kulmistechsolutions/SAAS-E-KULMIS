@@ -12,6 +12,7 @@ import type { AcademicYear } from "@/lib/academics/types";
 import { shortDate } from "@/lib/academics/format";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 export default function AcademicYearsPage() {
   const t = useT();
@@ -28,7 +29,7 @@ export default function AcademicYearsPage() {
     );
   }
 
-  const years = [...state.academicYears].sort((a, b) => b.name.localeCompare(a.name));
+  const years = [...state.academicYears].sort((a, b) => compareNames(b.name, a.name));
 
   return (
     <div className="space-y-6">

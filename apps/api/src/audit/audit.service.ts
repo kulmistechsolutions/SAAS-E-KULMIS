@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { UserRole } from "@ekulmis/shared";
@@ -126,7 +127,7 @@ export class AuditService {
     const sorted = (m: Map<string, number>) =>
       [...m.entries()]
         .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => compareNames(a.name, b.name));
     return { modules: sorted(modules), actions: sorted(actions) };
   }
 }

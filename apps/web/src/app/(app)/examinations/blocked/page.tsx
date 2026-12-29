@@ -26,6 +26,7 @@ import {
 import { shortDate } from "@/lib/examinations/format";
 import { toast } from "@/lib/toast";
 import { ExportMenu } from "@/components/export/export-menu";
+import { compareNames } from "@ekulmis/shared";
 
 export default function BlockedStudentsPage() {
   const t = useT();
@@ -78,6 +79,10 @@ export default function BlockedStudentsPage() {
       b.reason.toLowerCase().includes(q)
     );
   });
+  const nameOf = new Map(students.map((s) => [s.id, s.fullName]));
+  filtered.sort((a, b) =>
+    compareNames(nameOf.get(a.studentId) ?? "", nameOf.get(b.studentId) ?? ""),
+  );
 
   async function handleBlock() {
     if (!studentId) {

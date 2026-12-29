@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { roundMoney } from "@ekulmis/shared";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
@@ -243,7 +244,7 @@ export class CardIssuesService {
         where: { batchId, status: { not: "CANCELLED" } },
         orderBy: { studentName: "asc" },
         select: {
-          studentId: true, className: true, section: true, academicYear: true,
+          studentId: true, studentName: true, className: true, section: true, academicYear: true,
           cardType: true, styleId: true, orientation: true, createdAt: true,
         },
       }),
@@ -258,7 +259,7 @@ export class CardIssuesService {
       orientation: first.orientation,
       createdAt: first.createdAt.toISOString(),
       settings: saved?.settings ?? null,
-      students: issues.map((i) => ({
+      students: byName(issues, (i) => i.studentName).map((i) => ({
         studentId: i.studentId,
         className: i.className,
         section: i.section,
@@ -410,7 +411,7 @@ export class CardIssuesService {
           section: { select: { name: true } },
         },
         orderBy: [{ fullName: "asc" }, { code: "asc" }],
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
       // One distinct query instead of a per-student lookup — a school with
       // thousands of students would otherwise be thousands of round trips.
       await tx.cardIssue.findMany({

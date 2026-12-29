@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { compareNames } from "@ekulmis/shared";
 
 interface Preset {
   value: string;
@@ -132,7 +133,7 @@ export function PositionPicker({
       seen.add(k);
       out.push(v);
     }
-    return out.sort((a, b) => a.localeCompare(b));
+    return out.sort(compareNames);
   }, [existing]);
 
   const q = query.trim().toLowerCase();

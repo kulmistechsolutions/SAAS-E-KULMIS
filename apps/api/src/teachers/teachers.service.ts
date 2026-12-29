@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   BadRequestException,
   ConflictException,
@@ -149,7 +150,7 @@ export class TeachersService {
           where: shift ? { shiftLinks: { some: { shiftId: shift } } } : undefined,
           include: { shiftLinks: { select: { shiftId: true } } },
           orderBy: { fullName: "asc" },
-        }),
+        }).then((rows) => byName(rows, (r) => r.fullName)),
       )
       .then((rows) => rows.map(withShifts));
   }
@@ -313,7 +314,7 @@ export class TeachersService {
           },
         },
         orderBy: { fullName: "asc" },
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
     );
 
     // Keep students whose class+section matches at least one assignment

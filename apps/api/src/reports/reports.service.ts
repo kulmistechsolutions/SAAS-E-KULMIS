@@ -1,3 +1,4 @@
+import { byName, compareNames, comparePeople } from "../common/names";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { DocumentsService } from "../documents/documents.service";
 import { ExaminationsService } from "../examinations/examinations.service";
@@ -12,7 +13,7 @@ export class ReportsService {
   ) {}
 
   async studentListReport(schoolId: string, classId?: string) {
-    return this.prisma.forTenant(schoolId, (tx) =>
+    const rows = await this.prisma.forTenant(schoolId, (tx) =>
       tx.student.findMany({
         where: {
           status: "ACTIVE",
@@ -23,9 +24,9 @@ export class ReportsService {
           section: { select: { name: true } },
           parent: { select: { name: true, phone: true } },
         },
-        orderBy: { fullName: "asc" },
       }),
     );
+    return byName(rows, (s) => s.fullName);
   }
 
   async exportStudentsPdf(schoolId: string, classId?: string) {
@@ -75,7 +76,7 @@ export class ReportsService {
     if (!date || Number.isNaN(d.getTime())) {
       throw new BadRequestException("A valid date (YYYY-MM-DD) is required");
     }
-    return this.prisma.forTenant(schoolId, (tx) =>
+    const rows = await this.prisma.forTenant(schoolId, (tx) =>
       tx.studentAttendance.findMany({
         where: { date: d, ...(classId ? { classId } : {}) },
         include: {
@@ -89,6 +90,11 @@ export class ReportsService {
           },
         },
       }),
+    );
+    return rows.sort(
+      (a, b) =>
+        compareNames(a.student.class.name, b.student.class.name) ||
+        comparePeople(a.student, b.student),
     );
   }
 

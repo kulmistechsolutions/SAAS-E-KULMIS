@@ -52,6 +52,7 @@ import {
 } from "@/lib/academics/store";
 import { useIsSchoolSuperAdmin } from "@/lib/users/super-admin";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 export default function DangerZonePage() {
   const t = useT();
@@ -685,7 +686,7 @@ function ClassResetCard() {
       getAcademicsState()
         .classes.slice()
         .sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, { numeric: true }),
+          compareNames(a.name, b.name),
         ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [getAcademicsState().classes],

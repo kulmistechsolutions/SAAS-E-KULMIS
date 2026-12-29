@@ -37,6 +37,7 @@ import type {
   TeacherAttendanceStatus,
   TeacherMarkRow,
 } from "./types";
+import { comparePeople } from "@ekulmis/shared";
 
 const EMPTY: AttendanceState = {
   studentRecords: [],
@@ -480,7 +481,7 @@ export async function filterStudentRecords(opts: {
       }
       return true;
     })
-    .sort((a, b) => a.student.fullName.localeCompare(b.student.fullName));
+    .sort((a, b) => comparePeople(a.student, b.student));
 }
 
 export async function studentHistory(studentId: string) {
@@ -529,7 +530,7 @@ export async function loadTeacherMarkingRows(
     const rows = tt.teachers
       // A teacher who works several shifts belongs on each of their sheets.
       .filter((t) => t.shifts.includes(shift))
-      .sort((a, b) => a.fullName.localeCompare(b.fullName))
+      .sort(comparePeople)
       .map((t) => {
         const eligible = t.status === "ACTIVE";
         return {
@@ -690,5 +691,5 @@ export async function filterTeacherRecords(opts: {
       return true;
     })
     .map((r) => ({ ...r, teacher: tmap.get(r.teacherId)! }))
-    .sort((a, b) => a.teacher.fullName.localeCompare(b.teacher.fullName));
+    .sort((a, b) => comparePeople(a.teacher, b.teacher));
 }

@@ -1,6 +1,7 @@
 import { API_URL, ApiError, TENANT, api, getAccessToken } from "@/lib/api";
 import type { ClassSubjectAssignment, SchoolClass, Section, Subject } from "@/lib/academics/types";
 import type { Exam } from "./types";
+import { compareNames } from "@ekulmis/shared";
 
 /** The server's own limit for one file. */
 export const MAX_SHEETS = 600;
@@ -51,7 +52,7 @@ export function sheetGroups(input: {
     const own = all.some((s) => s.status === "ACTIVE")
       ? all.filter((s) => s.status === "ACTIVE" || (seated(c.id, s.id) ?? 0) > 0)
       : [];
-    own.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    own.sort((a, b) => compareNames(a.name, b.name));
     const loose = seated(c.id, null) ?? 0;
     const parts: { id: string | null | undefined; name: string }[] = own.length
       ? [...own.map((s) => ({ id: s.id, name: s.name })), ...(loose ? [{ id: null, name: "" }] : [])]
@@ -78,7 +79,7 @@ export function sheetGroups(input: {
           sectionName: p.name,
           students: seated(c.id, p.id),
           examId: exam?.id,
-          subjects: [...new Set(names)].sort((a, b) => a.localeCompare(b)),
+          subjects: [...new Set(names)].sort(compareNames),
         },
       ];
     });

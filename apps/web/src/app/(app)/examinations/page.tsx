@@ -28,6 +28,7 @@ import {
 import type { ExamStatus } from "@/lib/examinations/types";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 export default function ExaminationsDashboardPage() {
   const t = useT();
@@ -45,7 +46,7 @@ export default function ExaminationsDashboardPage() {
   const recent = useMemo(() => (mounted ? recentExams(6) : []), [mounted, exams]);
 
   const classOptions = useMemo(
-    () => [...new Set(exams.exams.map((e) => e.className))].sort(),
+    () => [...new Set(exams.exams.map((e) => e.className))].sort(compareNames),
     [exams.exams],
   );
   const typeOptions = useMemo(

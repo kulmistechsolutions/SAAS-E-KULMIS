@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { CreateEmployeeInput, UpdateEmployeeInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -41,7 +42,7 @@ export class EmployeesService {
 
   findAll(schoolId: string) {
     return this.prisma.forTenant(schoolId, (tx) =>
-      tx.employee.findMany({ orderBy: { fullName: "asc" } }),
+      tx.employee.findMany({ orderBy: { fullName: "asc" } }).then((rows) => byName(rows, (r) => r.fullName)),
     );
   }
 

@@ -96,6 +96,7 @@ import {
   renderCard,
 } from "@/lib/id-cards/print";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 /** Millimetres → CSS pixels at the 96dpi the browser lays out with. */
 const MM = 96 / 25.4;
@@ -262,7 +263,10 @@ export default function IdCardsPage() {
   const selected: Student[] = useMemo(() => {
     if (mode === "CLASS") return classFiltered;
     const byId = new Map(allStudents.map((s) => [s.id, s]));
-    const rows = picked.map((id) => byId.get(id)).filter((s): s is Student => !!s);
+    const rows = picked
+      .map((id) => byId.get(id))
+      .filter((s): s is Student => !!s)
+      .sort(comparePeople);
     return mode === "INDIVIDUAL" ? rows.slice(0, 1) : rows;
   }, [mode, classFiltered, picked, allStudents]);
 
@@ -752,7 +756,7 @@ export default function IdCardsPage() {
         onClose={() => leaving(closeSaved)}
         onChanged={(d, onPage) => {
           setSaved((rows) =>
-            [...rows.filter((r) => r.id !== d.id), d].sort((a, b) => a.name.localeCompare(b.name)),
+            [...rows.filter((r) => r.id !== d.id), d].sort((a, b) => compareNames(a.name, b.name)),
           );
           if (d.locked) setDesignerOpen(false);
           if (!onPage) return;

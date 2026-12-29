@@ -11,6 +11,7 @@ import {
 import type { TeacherMe } from "@/lib/teachers/api";
 import { loadTeacherMe } from "@/lib/teachers/session";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 /**
  * A teacher's own week.
@@ -51,11 +52,11 @@ export default function MySchedulePage() {
   const rows = useMemo(() => {
     if (!me) return [];
     return [...me.assignments].sort((a, b) => {
-      const y = a.academicYear.name.localeCompare(b.academicYear.name);
+      const y = compareNames(a.academicYear.name, b.academicYear.name);
       if (y) return y;
-      const c = a.class.name.localeCompare(b.class.name);
+      const c = compareNames(a.class.name, b.class.name);
       if (c) return c;
-      return a.subject.name.localeCompare(b.subject.name);
+      return compareNames(a.subject.name, b.subject.name);
     });
   }, [me]);
 

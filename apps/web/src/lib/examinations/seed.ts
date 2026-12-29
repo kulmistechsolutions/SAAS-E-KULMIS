@@ -2,6 +2,7 @@ import { ACTIVE_ACADEMIC_YEAR } from "@/lib/students/constants";
 import { getState as getStudentsState } from "@/lib/students/store";
 import { getTeachersState } from "@/lib/teachers/store";
 import type { Exam, ExamGroup, ExamMark, ExaminationsState } from "./types";
+import { comparePeople } from "@ekulmis/shared";
 
 function rng(seed: number) {
   let s = seed;
@@ -164,7 +165,7 @@ export function buildSeed(): ExaminationsState {
           s.className === exam.className &&
           (s.section ?? "") === exam.section,
       )
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      .sort(comparePeople);
 
     const fillRatio =
       exam.status === "PUBLISHED" || exam.status === "LOCKED"

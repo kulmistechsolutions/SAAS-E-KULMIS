@@ -1,4 +1,4 @@
-import { compareNames } from "../common/names";
+import { compareNames, comparePeople } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { formatMoney } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -121,7 +121,7 @@ export class FeeReportsService {
         }
         return true;
       })
-      .sort((a, b) => compareNames(a.fullName, b.fullName) || a.code.localeCompare(b.code))
+      .sort((a, b) => comparePeople(a, b))
       .map((p) => ({
         student: {
           id: p.studentId,
@@ -249,7 +249,7 @@ export class FeeReportsService {
           { key: "total", label: "Collected", align: "right" },
         ],
         rows: [...groups.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
+          .sort((a, b) => compareNames(a[0], b[0]))
           .map(([group, g]) => ({
             group,
             count: g.count,

@@ -45,6 +45,7 @@ import type {
   StudentFeeState,
   StudentLedgerRow,
 } from "./types";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 const EMPTY: FeesState = {
   academicYear: "2024-2025",
@@ -476,8 +477,8 @@ export function pendingMonthClasses(): MonthSetupClassGroup[] {
 
   return [...groups.values()].sort(
     (a, b) =>
-      a.className.localeCompare(b.className) ||
-      (a.sectionName ?? "").localeCompare(b.sectionName ?? ""),
+      compareNames(a.className, b.className) ||
+      compareNames(a.sectionName ?? "", b.sectionName ?? ""),
   );
 }
 
@@ -1070,7 +1071,7 @@ export function listStudentFees(opts: {
         parentPhone: st.parent.phone,
       };
     })
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(comparePeople);
 
   // Applied after the per-student status is computed — it isn't known until
   // aggregateStudentStatus runs, so it can't join the earlier student-level
@@ -1128,7 +1129,7 @@ export function classFeeSummaries(
   }
 
   return [...byClass.values()].sort((a, b) =>
-    a.className.localeCompare(b.className, undefined, { numeric: true }),
+    compareNames(a.className, b.className),
   );
 }
 
@@ -1184,7 +1185,7 @@ export function listFamilies(opts: {
           status: agg.status,
         };
       })
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      .sort(comparePeople);
     families.push({
       parentId,
       parentCode: siblings[0]!.parent.code,
@@ -1195,7 +1196,7 @@ export function listFamilies(opts: {
     });
   }
 
-  return families.sort((a, b) => a.parentName.localeCompare(b.parentName));
+  return families.sort((a, b) => compareNames(a.parentName, b.parentName));
 }
 
 export function studentLedger(studentId: string): StudentLedgerRow[] {

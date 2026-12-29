@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { MarkTeacherAttendanceInput } from "@ekulmis/shared";
@@ -76,7 +77,7 @@ export class TeacherAttendanceService {
           fullName: true,
           shiftLinks: { select: { shiftId: true } },
         },
-      });
+      }).then((rows) => byName(rows, (r) => r.fullName));
       const records = await tx.teacherAttendance.findMany({
         where: { shiftId: shift, date },
         select: { teacherId: true, status: true },

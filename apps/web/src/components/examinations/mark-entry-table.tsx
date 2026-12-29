@@ -21,6 +21,7 @@ import { getAcademicsState } from "@/lib/academics/store";
 import type { Exam } from "@/lib/examinations/types";
 import { getState as getStudentsState } from "@/lib/students/store";
 import { toast } from "@/lib/toast";
+import { comparePeople } from "@ekulmis/shared";
 
 interface RosterStudent {
   id: string;
@@ -72,7 +73,7 @@ export function MarkEntryTable({
       .sort(
         (a, b) =>
           (a.serialNo ?? Number.MAX_SAFE_INTEGER) - (b.serialNo ?? Number.MAX_SAFE_INTEGER) ||
-          a.fullName.localeCompare(b.fullName),
+          comparePeople(a, b),
       );
   }, [exam, isTeacher]);
 

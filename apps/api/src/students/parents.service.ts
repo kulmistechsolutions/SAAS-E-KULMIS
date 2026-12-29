@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { UpdateParentInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -135,7 +136,7 @@ export class ParentsService {
       tx.parent.findMany({
         orderBy: { name: "asc" },
         include: { _count: { select: { students: true } } },
-      }),
+      }).then((rows) => byName(rows, (p) => p.name)),
     );
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { apiGetTeacherMe, type TeacherMe } from "./api";
+import { compareNames } from "@ekulmis/shared";
 
 let cache: TeacherMe | null = null;
 let inflight: Promise<TeacherMe> | null = null;
@@ -30,7 +31,7 @@ export function clearTeacherMeCache(): void {
 }
 
 export function teacherAssignedClassNames(me: TeacherMe): string[] {
-  return [...new Set(me.assignments.map((a) => a.class.name))].sort();
+  return [...new Set(me.assignments.map((a) => a.class.name))].sort(compareNames);
 }
 
 export function teacherAssignedSectionNames(
@@ -46,7 +47,7 @@ export function teacherAssignedSectionNames(
         .map((a) => a.section?.name)
         .filter((n): n is string => Boolean(n)),
     ),
-  ].sort();
+  ].sort(compareNames);
 }
 
 export function teacherAssignedSubjectNames(
@@ -70,5 +71,5 @@ export function teacherAssignedSubjectNames(
         })
         .map((a) => a.subject.name),
     ),
-  ].sort();
+  ].sort(compareNames);
 }

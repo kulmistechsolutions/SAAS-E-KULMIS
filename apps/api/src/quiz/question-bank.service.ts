@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   ForbiddenException,
   Injectable,
@@ -182,7 +183,7 @@ export class QuestionBankService {
           where: { status: "ACTIVE" },
           select: { id: true, fullName: true },
           orderBy: { fullName: "asc" },
-        }),
+        }).then((rows) => byName(rows, (r) => r.fullName)),
         tx.questionBankItem.findMany({
           where: { ...this.visible(teacherId), topic: { not: null } },
           select: { topic: true },

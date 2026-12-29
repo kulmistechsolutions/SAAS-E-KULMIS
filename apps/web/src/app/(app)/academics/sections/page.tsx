@@ -26,6 +26,7 @@ import { printTable } from "@/lib/academics/print";
 import type { Section, SectionRow } from "@/lib/academics/types";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 
 export default function SectionsPage() {
@@ -70,8 +71,8 @@ export default function SectionsPage() {
       search,
       status: status || undefined,
     }).sort((a, b) =>
-      a.className.localeCompare(b.className, undefined, { numeric: true }) ||
-      a.name.localeCompare(b.name),
+      compareNames(a.className, b.className) ||
+      compareNames(a.name, b.name),
     );
   }, [state, search, year, classId, status, filterYear]);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { classNameInDivision } from "@ekulmis/shared";
+import { classNameInDivision, byName } from "@ekulmis/shared";
 import { ApiError, getAccessToken } from "@/lib/api";
 import { getCachedAuthUser } from "@/lib/auth";
 import {
@@ -76,8 +76,17 @@ function getRefreshSnapshot(): RefreshSnapshot {
   return refreshSnapshot;
 }
 
+/** Every page and picker reads these lists, so they are kept A–Z here. */
 function setState(next: StudentsState) {
-  state = next;
+  state = {
+    ...next,
+    students:
+      next.students === state?.students
+        ? next.students
+        : byName(next.students, (s) => s.fullName),
+    parents:
+      next.parents === state?.parents ? next.parents : byName(next.parents, (p) => p.name),
+  };
   listeners.forEach((l) => l());
 }
 

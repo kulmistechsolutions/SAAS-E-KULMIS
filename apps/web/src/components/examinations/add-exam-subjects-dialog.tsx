@@ -9,6 +9,7 @@ import { addExamSubjects, removeExamSubject } from "@/lib/examinations/store";
 import { apiExamSubjectSummary, type ApiExamSubjectSummary } from "@/lib/examinations/api";
 import type { Exam } from "@/lib/examinations/types";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 /**
  * The subjects of an exam: take one off (its marks go with it and the students
@@ -78,7 +79,7 @@ export function AddExamSubjectsDialog({
     );
     const active = academics.subjects
       .filter((s) => s.status === "ACTIVE")
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => compareNames(a.name, b.name));
     return {
       inClass: active.filter((s) => classSubjectIds.has(s.id)),
       others: active.filter((s) => !classSubjectIds.has(s.id)),

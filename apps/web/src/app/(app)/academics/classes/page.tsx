@@ -43,6 +43,7 @@ import type { ClassRow, SchoolClass } from "@/lib/academics/types";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 type SortKey = "name" | "studentCount" | "subjectCount";
 type SortDir = "asc" | "desc";
@@ -80,7 +81,7 @@ export default function ClassesPage() {
     list.sort((a, b) => {
       let cmp = 0;
       if (sortKey === "name")
-        cmp = a.name.localeCompare(b.name, undefined, { numeric: true });
+        cmp = compareNames(a.name, b.name);
       else cmp = (a[sortKey] as number) - (b[sortKey] as number);
       return sortDir === "asc" ? cmp : -cmp;
     });

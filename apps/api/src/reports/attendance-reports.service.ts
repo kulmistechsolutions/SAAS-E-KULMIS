@@ -1,4 +1,4 @@
-import { compareNames } from "../common/names";
+import { byName, compareNames, comparePeople } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ReportData } from "./fee-reports.service";
@@ -217,8 +217,7 @@ export class AttendanceReportsService {
             (a, b) =>
               a.class.orderIndex - b.class.orderIndex ||
               compareNames(a.class.name, b.class.name) ||
-              (a.section?.name ?? "").localeCompare(b.section?.name ?? "") ||
-              compareNames(a.fullName, b.fullName),
+              comparePeople(a, b),
           )
           .map((s) => ({
             id: s.id,
@@ -334,7 +333,13 @@ export class AttendanceReportsService {
               contactMatches(r.student, q),
           )
         : rows;
-
+      // Class by class, A–Z: the order the register itself is in, whatever
+      // order the marks were saved in.
+      const classOf = (r: (typeof rows)[number]) => classById.get(r.classId) ?? "";
+      filtered.sort(
+        (a, b) =>
+          compareNames(classOf(a), classOf(b)) || comparePeople(a.student, b.student),
+      );
 
       return {
         columns: [
@@ -522,7 +527,7 @@ export class AttendanceReportsService {
           { key: "total", label: "Records", align: "right" },
         ],
         rows: [...byGroup.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
+          .sort((a, b) => compareNames(a[0], b[0]))
           .map(([group, v]) => ({
             group,
             rate: pct(v.present, v.total),
@@ -585,6 +590,14 @@ export class AttendanceReportsService {
       ]);
       const classById = new Map(classes.map((c) => [c.id, c.name]));
       const sectionById = new Map(sections.map((s) => [s.id, s.name]));
+      // Newest day first, and each day class by class, A–Z.
+      const classOf = (r: (typeof rows)[number]) => classById.get(r.classId) ?? "";
+      rows.sort(
+        (a, b) =>
+          b.date.getTime() - a.date.getTime() ||
+          compareNames(classOf(a), classOf(b)) ||
+          comparePeople(a.student, b.student),
+      );
 
       return {
         columns: [
@@ -657,7 +670,7 @@ export class AttendanceReportsService {
           { key: "shift", label: "Shift" },
           { key: "status", label: "Status" },
         ],
-        rows: filtered.map((r) => ({
+        rows: byName(filtered, (r) => r.teacher.fullName).map((r) => ({
           teacher: r.teacher.fullName,
           code: r.teacher.code,
           date: r.date.toISOString().slice(0, 10),
@@ -747,7 +760,7 @@ export class AttendanceReportsService {
           { key: "total", label: "Total Days", align: "right" },
           { key: "rate", label: "Attendance %", align: "right" },
         ],
-        rows: entries.map(([id, v]) => {
+        rows: byName(entries, ([id]) => teacherById.get(id)?.fullName ?? "").map(([id, v]) => {
           const t = teacherById.get(id);
           return {
             teacher: t?.fullName ?? "—",

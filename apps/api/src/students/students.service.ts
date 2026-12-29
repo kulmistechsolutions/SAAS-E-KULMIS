@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   BadRequestException,
   ConflictException,
@@ -633,7 +634,7 @@ export class StudentsService {
         },
         orderBy: { fullName: "asc" },
         include: studentInclude,
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
     );
     if (opts.includePhotoUrls === false) {
       return this.withSerials(

@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type {
   PromoteClassInput,
@@ -290,7 +291,7 @@ export class PromotionsService {
           class: { select: { name: true } },
           section: { select: { name: true } },
         },
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
     );
   }
 }

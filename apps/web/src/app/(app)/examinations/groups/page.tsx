@@ -19,6 +19,7 @@ import { AcademicYearSelect } from "@/components/academics/academic-year-select"
 import { useAcademicYearSelect } from "@/lib/academics/year-select";
 import { toast } from "@/lib/toast";
 import { ExportMenu } from "@/components/export/export-menu";
+import { compareNames } from "@ekulmis/shared";
 
 export default function ExamGroupsPage() {
   const t = useT();
@@ -81,7 +82,7 @@ export default function ExamGroupsPage() {
     for (const e of groupExams) map.set(e.classId, e.className);
     return [...map.entries()]
       .map(([classId, className]) => ({ classId, className }))
-      .sort((a, b) => a.className.localeCompare(b.className));
+      .sort((a, b) => compareNames(a.className, b.className));
   }, [groupExams]);
 
   function openManage(groupId: string) {

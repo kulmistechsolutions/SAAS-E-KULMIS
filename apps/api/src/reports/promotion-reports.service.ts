@@ -1,3 +1,4 @@
+import { compareNames, comparePeople } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -115,6 +116,14 @@ export class PromotionReportsService {
         const sec = sectionId ? sectionNameOf.get(sectionId) : undefined;
         return sec ? `${cls} ${sec}` : cls;
       };
+
+      // Class by class, A–Z.
+      records.sort(
+        (a, b) =>
+          compareNames(label(a.fromClassId, null), label(b.fromClassId, null)) ||
+          comparePeople(a.student, b.student) ||
+          b.promotedAt.getTime() - a.promotedAt.getTime(),
+      );
 
       if (slug === "graduated") {
         return {

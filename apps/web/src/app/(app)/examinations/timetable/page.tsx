@@ -52,6 +52,7 @@ import {
   printTimetable,
   type SeatStudentInfo,
 } from "@/lib/exam-schedule/print";
+import { compareNames } from "@ekulmis/shared";
 
 type Tab = "timetable" | "rooms" | "seating";
 
@@ -121,7 +122,7 @@ export default function ExamTimetablePage() {
     [mounted, year, academics.classes],
   );
   const subjects = useMemo(
-    () => [...new Set((academics.subjects ?? []).map((s) => s.name))].sort(),
+    () => [...new Set((academics.subjects ?? []).map((s) => s.name))].sort(compareNames),
     [academics.subjects],
   );
 

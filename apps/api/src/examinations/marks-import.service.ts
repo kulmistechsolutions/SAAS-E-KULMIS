@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   BadRequestException,
   Injectable,
@@ -118,7 +119,7 @@ export class MarksImportService {
             },
             orderBy: [{ fullName: "asc" }, { code: "asc" }],
             select: { id: true, code: true, altCode: true, fullName: true },
-          }),
+          }).then((rows) => byName(rows, (r) => r.fullName)),
         );
         return { exam, students };
       }),

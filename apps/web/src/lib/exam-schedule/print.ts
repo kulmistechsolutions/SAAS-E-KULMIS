@@ -3,6 +3,7 @@
 import { PRINT_HEADER_CSS, escapeHtml, printHeaderHtml } from "@/lib/print/header";
 import type { ExamRoom, ExamTimetable, TimetableEntry } from "./api";
 import { seatLabel } from "./seating";
+import { comparePeople } from "@ekulmis/shared";
 
 export interface SeatStudentInfo {
   id: string;
@@ -162,7 +163,7 @@ export function printDoorLists(
         .flatMap((row, r) => row.map((id, c) => ({ id, seat: seatLabel(r, c) })))
         .filter((x) => x.id && students.get(x.id))
         .map((x) => ({ ...students.get(x.id!)!, seat: x.seat }))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+        .sort(comparePeople);
       const rows = list
         .map(
           (s, i) =>

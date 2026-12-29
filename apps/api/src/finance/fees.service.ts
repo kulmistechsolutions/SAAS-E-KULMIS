@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   forwardRef,
   Inject,
@@ -2421,7 +2422,7 @@ export class FeesService {
         class: { select: { name: true } },
       },
       orderBy: { fullName: "asc" },
-    });
+    }).then((rows) => byName(rows, (r) => r.fullName));
 
     const already = await tx.feeCharge.findMany({
       where: { extraFeeId: id, kind: "EXTRA" },

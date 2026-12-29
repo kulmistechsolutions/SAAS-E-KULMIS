@@ -10,6 +10,7 @@ import {
   mapApiEmployee,
 } from "./api";
 import type { EmployeesState, StaffEmployee, StaffEmployeeInput } from "./types";
+import { byName } from "@ekulmis/shared";
 
 const EMPTY: EmployeesState = { employees: [] };
 
@@ -18,7 +19,7 @@ let loaded = false;
 const listeners = new Set<() => void>();
 
 function setState(next: EmployeesState) {
-  state = next;
+  state = { ...next, employees: byName(next.employees, (e) => e.fullName) };
   listeners.forEach((l) => l());
 }
 

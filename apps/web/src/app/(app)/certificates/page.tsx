@@ -68,6 +68,7 @@ import {
   certificateType,
   type CertificateType,
 } from "@/lib/certificates/designs";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 const TYPE_ICON: Record<CertificateType, typeof Award> = {
   GRADUATION: GraduationCap,
@@ -215,7 +216,7 @@ export default function CertificatesPage() {
       ...employeesState.employees
         .filter((e) => e.status === "ACTIVE")
         .map((e) => ({ id: `e:${e.id}`, code: e.code, fullName: e.fullName, className: e.position, academicYear: year || activeAcademicYear() })),
-    ].sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    ].sort(comparePeople),
     [teachersState.teachers, employeesState.employees, year],
   );
   const staffShown = useMemo(() => {
@@ -256,7 +257,7 @@ export default function CertificatesPage() {
       all
         .filter((st) => (!year || st.academicYear === year) && (klass === ALL_CLASSES ? true : st.className === klass))
         .filter((st) => !section || st.section === section)
-        .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.fullName.localeCompare(b.fullName)),
+        .sort((a, b) => compareNames(a.className, b.className) || comparePeople(a, b)),
     [all, year, klass, section],
   );
 

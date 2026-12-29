@@ -31,7 +31,7 @@ import { SmsService } from "../sms/sms.service";
 import { SmsAutoService } from "../sms/sms-auto.service";
 import { StorageService } from "../storage/storage.service";
 import { studentInClassWhere } from "../students/student-class.util";
-import { compareNames } from "../common/names";
+import { byName, compareNames } from "../common/names";
 import { inNameOrder } from "../students/roster";
 import { combinedRows, examRows } from "./result-rows";
 import { removeSubjectsFromExam } from "./exam-subject-removal";
@@ -439,7 +439,7 @@ export class ExaminationsService {
           submissionStatus: s.submissionStatus,
           marksEntered: bySubject.get(s.subjectId) ?? 0,
         }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => compareNames(a.name, b.name));
     });
   }
 
@@ -758,7 +758,7 @@ export class ExaminationsService {
           },
           select: { id: true, code: true, fullName: true },
           orderBy: { fullName: "asc" },
-        });
+        }).then((rows) => byName(rows, (r) => r.fullName));
 
         const rows = classRows.get(cohort.className) ?? [];
         for (const student of students) {
@@ -801,7 +801,8 @@ export class ExaminationsService {
           row.result = subjectPercents.length > 0 ? (total >= cfg.passingPercentage ? "Pass" : "Fail") : "—";
           rows.push(row);
         }
-        classRows.set(cohort.className, rows);
+        // A–Z over the whole class: the section is a column, not a second list.
+        classRows.set(cohort.className, byName(rows, (r) => String(r.name)));
       }
 
       return { group, exams, classSubjects, classRows };
@@ -822,7 +823,7 @@ export class ExaminationsService {
     });
 
     const buildColumns = (className: string) => {
-      const subjectList = [...classSubjects.get(className)!].sort();
+      const subjectList = [...classSubjects.get(className)!].sort(compareNames);
       return [
         { key: "section", label: "Section" },
         { key: "code", label: "Student ID" },
@@ -894,7 +895,7 @@ export class ExaminationsService {
       await this.computeGroupResultsData(schoolId, examGroupId, classId);
 
     const className = [...classRows.keys()][0] ?? exams[0].class.name;
-    const subjectList = [...(classSubjects.get(className) ?? [])].sort();
+    const subjectList = [...(classSubjects.get(className) ?? [])].sort(compareNames);
     const columns = [
       { key: "section", label: "Section", width: 50 },
       { key: "code", label: "Student ID", width: 70 },
@@ -2233,7 +2234,10 @@ export class ExaminationsService {
             return a.grade.localeCompare(b.grade) * dir;
           case "name":
           default:
-            return compareNames(a.studentName, b.studentName) * dir;
+            return (
+              (compareNames(a.studentName, b.studentName) ||
+                compareNames(a.studentCode, b.studentCode)) * dir
+            );
         }
       });
 
@@ -2375,7 +2379,10 @@ export class ExaminationsService {
             return a.grade.localeCompare(b.grade) * dir;
           case "name":
           default:
-            return compareNames(a.studentName, b.studentName) * dir;
+            return (
+              (compareNames(a.studentName, b.studentName) ||
+                compareNames(a.studentCode, b.studentCode)) * dir
+            );
         }
       });
 

@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { BadRequestException } from "@nestjs/common";
 import type { PrismaService } from "../prisma/prisma.service";
 
@@ -106,7 +107,7 @@ export async function studentSheets(
       parent: { select: { name: true, phone: true } },
     },
     orderBy: { fullName: "asc" },
-  });
+  }).then((rows) => byName(rows, (r) => r.fullName));
   if (students.length === 0) return [];
 
   const records = await tx.studentAttendance.findMany({

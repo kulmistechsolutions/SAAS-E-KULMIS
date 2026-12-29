@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
@@ -1118,8 +1119,8 @@ export class StudentAttendanceService {
         },
         registers: registers.sort(
           (a, b) =>
-            a.className.localeCompare(b.className, undefined, { numeric: true }) ||
-            a.section.localeCompare(b.section),
+            compareNames(a.className, b.className) ||
+            compareNames(a.section, b.section),
         ),
         trend: [...byDay.entries()].map(([d, v]) => ({
           date: d,

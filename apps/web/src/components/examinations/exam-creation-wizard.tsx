@@ -57,6 +57,7 @@ import { loadTeacherMe } from "@/lib/teachers/session";
 import type { TeacherMe } from "@/lib/teachers/api";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { compareNames } from "@ekulmis/shared";
 
 const STEPS = [
   { id: "info", label: "examinationsExamCreationWizard.examInfo", icon: BookOpen },
@@ -387,7 +388,7 @@ export function ExamCreationWizard({
     }
     return [...m.entries()]
       .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => compareNames(a.name, b.name));
   }, [preview]);
 
   function goBack() {

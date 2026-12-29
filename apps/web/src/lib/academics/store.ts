@@ -49,6 +49,7 @@ import type {
   SubjectInput,
   SubjectRow,
 } from "./types";
+import { compareNames } from "@ekulmis/shared";
 
 const EMPTY: AcademicsState = {
   academicYears: [],
@@ -447,7 +448,7 @@ export function classesForYear(
     .sort((a, b) => {
       const orderDiff = (a.orderIndex || 0) - (b.orderIndex || 0);
       if (orderDiff !== 0) return orderDiff;
-      return a.name.localeCompare(b.name, undefined, { numeric: true });
+      return compareNames(a.name, b.name);
     });
 }
 
@@ -631,7 +632,7 @@ export function classByName(
 export function sectionsForClass(classId: string): Section[] {
   return ensure()
     .sections.filter((s) => s.classId === classId && s.status === "ACTIVE")
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareNames(a.name, b.name));
 }
 
 export function subjectsForClass(classId: string): Subject[] {
@@ -641,7 +642,7 @@ export function subjectsForClass(classId: string): Subject[] {
   );
   return s.subjects
     .filter((sub) => subjectIds.has(sub.id))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareNames(a.name, b.name));
 }
 
 // ---------- Integration helpers ----------

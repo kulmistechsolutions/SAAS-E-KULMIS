@@ -18,6 +18,7 @@ import { examTypeLabel, shortDate } from "@/lib/examinations/format";
 import type { Exam } from "@/lib/examinations/types";
 import { toast } from "@/lib/toast";
 import { ExportMenu } from "@/components/export/export-menu";
+import { compareNames } from "@ekulmis/shared";
 
 export default function ExaminationsManagePage() {
   const t = useT();
@@ -40,7 +41,7 @@ export default function ExaminationsManagePage() {
   );
   const classes = useMemo(() => {
     const scoped = yearFilter ? exams.filter((e) => e.academicYear === yearFilter) : exams;
-    return [...new Set(scoped.map((e) => e.className))].sort();
+    return [...new Set(scoped.map((e) => e.className))].sort(compareNames);
   }, [exams, yearFilter]);
 
   useOnDivisionChange(() => setClassFilter(""));

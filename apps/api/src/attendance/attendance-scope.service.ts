@@ -1,3 +1,4 @@
+import { byName, compareNames } from "../common/names";
 import {
   BadRequestException,
   ForbiddenException,
@@ -113,7 +114,7 @@ export function expandAcrossShifts<G extends GrantLike>(
   return out.sort(
     (a, b) =>
       a.class.orderIndex - b.class.orderIndex ||
-      (a.section?.name ?? "").localeCompare(b.section?.name ?? "") ||
+      compareNames(a.section?.name ?? "", b.section?.name ?? "") ||
       (order.get(a.shiftId ?? "") ?? -1) - (order.get(b.shiftId ?? "") ?? -1),
   );
 }
@@ -609,7 +610,7 @@ export class AttendanceScopeService {
         where: { role: "ATTENDANCE_OFFICER" },
         select: { id: true, fullName: true, username: true, status: true },
         orderBy: { fullName: "asc" },
-      });
+      }).then((rows) => byName(rows, (r) => r.fullName || r.username));
       if (officers.length === 0) {
         return { from: fromStr, to: toStr, schoolDays: 0, officers: [] };
       }
@@ -697,7 +698,7 @@ export class AttendanceScopeService {
           createdAt: true,
         },
         orderBy: { fullName: "asc" },
-      });
+      }).then((rows) => byName(rows, (r) => r.fullName || r.username));
       if (users.length === 0) return [];
 
       const grants = await tx.attendanceAssignment.findMany({

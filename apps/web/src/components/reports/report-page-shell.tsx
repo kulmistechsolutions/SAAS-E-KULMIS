@@ -67,6 +67,7 @@ import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ensureVillagesLoaded, useVillagesState } from "@/lib/villages/store";
 import { ensureDistrictsLoaded, useDistrictsState } from "@/lib/districts/store";
+import { compareNames } from "@ekulmis/shared";
 
 const ReportBarChart = dynamic(
   () => import("./report-chart").then((m) => m.ReportBarChart),
@@ -623,7 +624,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
     return [...data.rows].sort((a, b) => {
       const av = a[sortKey];
       const bv = b[sortKey];
-      const cmp = String(av).localeCompare(String(bv), undefined, { numeric: true });
+      const cmp = compareNames(String(av), String(bv));
       return sortDir === "asc" ? cmp : -cmp;
     });
   }, [data.rows, sortKey, sortDir]);

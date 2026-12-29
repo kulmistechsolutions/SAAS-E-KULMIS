@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api";
-import { isMoneyToCents, MONEY_CENTS_MESSAGE } from "@ekulmis/shared";
+import { isMoneyToCents, MONEY_CENTS_MESSAGE, compareNames } from "@ekulmis/shared";
 import { activeAcademicYear as getActiveAcademicYear } from "@/lib/academics/store";
 import { apiFinanceDashboard, type ApiFinanceDashboard } from "@/lib/fees/api";
 import {
@@ -352,7 +352,7 @@ export function listExpenses(opts?: {
   rows.sort((a, b) => {
     let cmp = 0;
     if (key === "amount") cmp = a.amount - b.amount;
-    else if (key === "category") cmp = a.categoryName.localeCompare(b.categoryName);
+    else if (key === "category") cmp = compareNames(a.categoryName, b.categoryName);
     else if (key === "title") cmp = a.title.localeCompare(b.title);
     else cmp = a.expenseDate.localeCompare(b.expenseDate);
     return dir === "asc" ? cmp : -cmp;

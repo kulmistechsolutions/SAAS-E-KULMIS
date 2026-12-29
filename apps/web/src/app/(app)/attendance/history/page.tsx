@@ -41,6 +41,7 @@ import { useT } from "@/lib/i18n/provider";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
+import { compareNames } from "@ekulmis/shared";
 
 type Show = "all" | "absent" | "low" | "none";
 type SortKey = "name" | "className" | "present" | "late" | "absent" | "excused" | "total" | "rate";
@@ -130,7 +131,7 @@ export default function AttendanceHistoryPage() {
       if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
       return typeof x === "number" && typeof y === "number"
         ? (x - y) * dir
-        : String(x).localeCompare(String(y), undefined, { numeric: true }) * dir;
+        : compareNames(String(x), String(y)) * dir;
     });
   }, [rows, search, show, sort]);
 

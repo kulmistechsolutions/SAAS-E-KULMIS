@@ -17,6 +17,7 @@ import type { StudentPosition } from "@/lib/fees/api";
 import { listStudentFees, useFeesState } from "@/lib/fees/store";
 import { useCachedResource } from "@/lib/cached-resource";
 import type { FeeDashboardSummary } from "@/lib/fees/types";
+import { compareNames } from "@ekulmis/shared";
 
 /**
  * The rows behind a number on the fee dashboard.
@@ -172,11 +173,7 @@ export function FeeMetricBreakdownDialog({
         }
         return true;
       })
-      .sort((a, b) =>
-        metric === "expectedMonthlyIncome"
-          ? b.expected - a.expected
-          : b.outstanding - a.outstanding || a.name.localeCompare(b.name),
-      );
+      .sort((a, b) => compareNames(a.name, b.name));
   }, [metric, month, positions]);
 
   const payments = useMemo(() => {

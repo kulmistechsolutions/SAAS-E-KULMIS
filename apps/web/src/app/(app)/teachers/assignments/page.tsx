@@ -30,6 +30,7 @@ import { useShifts } from "@/lib/teachers/shifts";
 import type { TeacherAssignment } from "@/lib/teachers/types";
 import { toast } from "@/lib/toast";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames } from "@ekulmis/shared";
 
 
 export default function TeacherAssignmentsPage() {
@@ -79,7 +80,12 @@ export default function TeacherAssignmentsPage() {
         if (!hay.includes(q)) return false;
       }
       return true;
-    });
+    }).sort(
+      (a, b) =>
+        compareNames(teacherMap.get(a.teacherId)?.fullName ?? "", teacherMap.get(b.teacherId)?.fullName ?? "") ||
+        compareNames(a.className, b.className) ||
+        compareNames(a.subject, b.subject),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read through the store
   }, [assignments, search, year, klass, teacherMap, division]);
 

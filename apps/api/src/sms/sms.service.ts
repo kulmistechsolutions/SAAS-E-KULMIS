@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import { SmsCategory, SmsDeliveryStatus } from "@prisma/client";
 import {
   BadRequestException,
@@ -2177,7 +2178,7 @@ export class SmsService {
           }
         }
 
-        let entries = [...byParent.values()];
+        let entries = byName([...byParent.values()], (e) => e.parent.name);
         if (input.studentIds?.length) {
           const allow = new Set(input.studentIds);
           entries = entries.filter((e) => [...e.studentIds].some((id) => allow.has(id)));
@@ -2260,7 +2261,7 @@ export class SmsService {
           },
         });
       }
-      return out;
+      return byName(out, (r) => r.name ?? "");
     });
   }
 

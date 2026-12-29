@@ -13,6 +13,7 @@ import { assignmentShiftLabel } from "@/lib/teachers/format";
 import { shiftName, useShifts } from "@/lib/teachers/shifts";
 import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 function downloadCsv(
   rows: TeacherMeAssignment[],
@@ -113,14 +114,14 @@ export default function MyAssignmentsPage() {
   const classes = useMemo(
     () =>
       me
-        ? [...new Set(me.assignments.map((a) => a.class.name))].sort()
+        ? [...new Set(me.assignments.map((a) => a.class.name))].sort(compareNames)
         : [],
     [me],
   );
   const subjects = useMemo(
     () =>
       me
-        ? [...new Set(me.assignments.map((a) => a.subject.name))].sort()
+        ? [...new Set(me.assignments.map((a) => a.subject.name))].sort(compareNames)
         : [],
     [me],
   );
@@ -146,11 +147,11 @@ export default function MyAssignmentsPage() {
         return hay.includes(needle);
       })
       .sort((a, b) => {
-        const y = a.academicYear.name.localeCompare(b.academicYear.name);
+        const y = compareNames(a.academicYear.name, b.academicYear.name);
         if (y) return y;
-        const c = a.class.name.localeCompare(b.class.name);
+        const c = compareNames(a.class.name, b.class.name);
         if (c) return c;
-        return a.subject.name.localeCompare(b.subject.name);
+        return compareNames(a.subject.name, b.subject.name);
       });
   }, [me, q, year, klass, subject, shiftF]);
 

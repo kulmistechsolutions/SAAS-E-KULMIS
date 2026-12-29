@@ -1,3 +1,4 @@
+import { byName, compareNames, comparePeople } from "../common/names";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { MarkSpecialAttendanceInput, SaveSpecialGroupInput } from "@ekulmis/shared";
 import type { AuthUser } from "../auth/auth.types";
@@ -142,7 +143,7 @@ export class SpecialGroupsService {
         canManage: manager,
         staff: g.staff.map((s) => ({ id: s.user.id, name: s.user.fullName || s.user.username })),
         sessions: g.sessions.map(sessionOf),
-        students: g.members.map((m) => studentOf(m.student)),
+        students: byName(g.members, (m) => m.student.fullName).map((m) => studentOf(m.student)),
       };
     });
   }
@@ -154,7 +155,7 @@ export class SpecialGroupsService {
         where: { status: "ACTIVE", role: { notIn: ["PARENT", "STUDENT"] } },
         select: { id: true, username: true, fullName: true, role: true, customRoleId: true },
         orderBy: { fullName: "asc" },
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName || r.username)),
     );
     const may = new Map<string, boolean>();
     for (const u of users) {
@@ -187,6 +188,12 @@ export class SpecialGroupsService {
         },
         orderBy: [{ class: { orderIndex: "asc" } }, { fullName: "asc" }],
       });
+      rows.sort(
+        (a, b) =>
+          a.class.orderIndex - b.class.orderIndex ||
+          compareNames(a.class.name, b.class.name) ||
+          comparePeople(a, b),
+      );
       return rows.map((s) => ({
         id: s.id,
         code: s.code,
@@ -479,7 +486,7 @@ export class SpecialGroupsService {
         where: { id: { in: [...new Set([...inGroup, ...records.map((r) => r.studentId)])] } },
         select: STUDENT,
         orderBy: { fullName: "asc" },
-      });
+      }).then((rows) => byName(rows, (r) => r.fullName));
       const byStudent = new Map<string, typeof records>();
       for (const r of records) {
         const list = byStudent.get(r.studentId);

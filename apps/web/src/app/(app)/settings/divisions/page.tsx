@@ -15,6 +15,7 @@ import { activeAcademicYear, refreshAcademics, useAcademicsState } from "@/lib/a
 import type { SchoolClass } from "@/lib/academics/types";
 import { useT } from "@/lib/i18n/provider";
 import { toast } from "@/lib/toast";
+import { compareNames } from "@ekulmis/shared";
 
 /**
  * Divisions ("waaxyo"): a school that runs, say, a primary school and a Quran
@@ -67,7 +68,7 @@ function AssignClasses() {
       (a, b) =>
         Number(b.academicYear === year) - Number(a.academicYear === year) ||
         (a.orderIndex || 0) - (b.orderIndex || 0) ||
-        a.name.localeCompare(b.name, undefined, { numeric: true }),
+        compareNames(a.name, b.name),
     );
   }, [classes]);
 

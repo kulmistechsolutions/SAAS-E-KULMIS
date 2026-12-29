@@ -1,3 +1,4 @@
+import { byName, compareNames, comparePeople } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -109,10 +110,6 @@ export class StudentReportsService {
     const students = await this.prisma.forTenant(schoolId, (tx) =>
       tx.student.findMany({
         where: this.studentWhere(slug, filters),
-        orderBy:
-          slug === "registration"
-            ? [{ registrationDate: "desc" }]
-            : [{ class: { name: "asc" } }, { fullName: "asc" }],
         select: {
           code: true,
           fullName: true,
@@ -143,7 +140,7 @@ export class StudentReportsService {
 
     return {
       columns,
-      rows: students.map((s) => ({
+      rows: classByClass(students).map((s) => ({
         code: s.code,
         name: s.fullName,
         gender: s.gender,
@@ -195,7 +192,7 @@ export class StudentReportsService {
         { key: "total", label: "Total", align: "right" as const },
       ],
       rows: [...groups.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
+        .sort((a, b) => compareNames(a[0], b[0]))
         .map(([group, g]) => ({
           group,
           male: g.male,
@@ -248,7 +245,7 @@ export class StudentReportsService {
     const all = students.length;
     const share = (n: number) => (all ? `${((n / all) * 100).toFixed(1)}%` : "0%");
     const ranked = [...groups.entries()].sort(
-      (a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]),
+      (a, b) => b[1].total - a[1].total || compareNames(a[0], b[0]),
     );
     const rows: Record<string, string | number>[] = ranked.map(([group, g], i) => ({
       rank: i + 1,
@@ -303,7 +300,6 @@ export class StudentReportsService {
       Promise.all([
         tx.student.findMany({
           where: this.studentWhere("list", filters),
-          orderBy: [{ village: { name: "asc" } }, { class: { name: "asc" } }, { fullName: "asc" }],
           select: {
             code: true,
             fullName: true,
@@ -337,7 +333,7 @@ export class StudentReportsService {
         { key: "status", label: "Status" },
       ],
       // The page and the printout number the rows themselves.
-      rows: students.map((s) => ({
+      rows: classByClass(students, (s) => s.village?.name ?? "\uffff").map((s) => ({
         code: s.code,
         name: s.fullName,
         gender: s.gender,
@@ -395,7 +391,7 @@ export class StudentReportsService {
         { key: "email", label: "Email" },
         { key: "children", label: "Children", align: "right" },
       ],
-      rows: parents.map((p) => ({
+      rows: byName(parents, (p) => p.name).map((p) => ({
         code: p.code,
         name: p.name,
         phone: p.phone,
@@ -416,7 +412,6 @@ export class StudentReportsService {
           status: "ACTIVE",
           ...classWhere(filters),
         },
-        orderBy: [{ class: { name: "asc" } }, { fullName: "asc" }],
         select: {
           code: true,
           fullName: true,
@@ -435,7 +430,7 @@ export class StudentReportsService {
         { key: "parent", label: "Parent" },
         { key: "phone", label: "Parent Phone" },
       ],
-      rows: students.map((s) => ({
+      rows: classByClass(students).map((s) => ({
         code: s.code,
         name: s.fullName,
         className: `${s.class?.name ?? ""} ${s.section?.name ?? ""}`.trim(),
@@ -445,4 +440,17 @@ export class StudentReportsService {
       summary: [{ label: "Students", value: String(students.length) }],
     };
   }
+}
+
+/** Class by class and A–Z in each, or under another heading first. */
+function classByClass<T extends { fullName: string; code: string; class: { name: string } | null }>(
+  rows: T[],
+  heading: (r: T) => string = () => "",
+): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      compareNames(heading(a), heading(b)) ||
+      compareNames(a.class?.name ?? "", b.class?.name ?? "") ||
+      comparePeople(a, b),
+  );
 }

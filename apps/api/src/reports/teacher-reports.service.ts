@@ -1,4 +1,4 @@
-import { compareNames } from "../common/names";
+import { byName, compareNames } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { formatMoney } from "@ekulmis/shared";
@@ -91,7 +91,7 @@ export class TeacherReportsService {
           shiftLinks: { select: { shift: { select: { name: true } } } },
           status: true,
         },
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
     );
     return {
       columns: [
@@ -136,7 +136,7 @@ export class TeacherReportsService {
           status: true,
           salary: true,
         },
-      }),
+      }).then((rows) => byName(rows, (r) => r.fullName)),
     );
     return {
       columns: [
@@ -224,7 +224,7 @@ export class TeacherReportsService {
           .map(([code, e]) => ({
             code,
             name: e.name,
-            values: [...e.values].sort().join(", "),
+            values: [...e.values].sort(compareNames).join(", "),
             count: e.values.size,
           })),
         summary: [{ label: "Teachers", value: String(byTeacher.size) }],
@@ -252,8 +252,8 @@ export class TeacherReportsService {
         .sort(
           (a, b) =>
             compareNames(a.name, b.name) ||
-            a.className.localeCompare(b.className) ||
-            a.subject.localeCompare(b.subject),
+            compareNames(a.className, b.className) ||
+            compareNames(a.subject, b.subject),
         ),
       summary: [{ label: "Assignments", value: String(rows.length) }],
     };

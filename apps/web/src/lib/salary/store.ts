@@ -29,6 +29,7 @@ import type {
   SalaryPayment,
   SalaryState,
 } from "./types";
+import { compareNames } from "@ekulmis/shared";
 
 const EMPTY: SalaryState = {
   employees: [],
@@ -310,7 +311,7 @@ export function payrollRows(opts?: {
       };
     })
     .filter((r): r is PayrollRow => r !== null)
-    .sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+    .sort((a, b) => compareNames(a.employeeName, b.employeeName));
 }
 
 export function employeePayrollHistory(employeeId: string): PayrollRecord[] {

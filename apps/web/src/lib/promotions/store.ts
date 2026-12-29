@@ -29,6 +29,7 @@ import {
   explainEmptyPromotion,
   nextAcademicYear,
   planPromotions,
+  compareNames,
 } from "@ekulmis/shared";
 import { plainClassName } from "@ekulmis/shared";
 import { isFinalClass, money, nextClassName } from "./format";
@@ -255,7 +256,7 @@ function allOrderedClassNames(year?: string): string[] {
       const na = gradeOf.get(a) ?? NaN;
       const nb = gradeOf.get(b) ?? NaN;
       if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
-      return a.localeCompare(b, undefined, { numeric: true });
+      return compareNames(a, b);
     });
 }
 
@@ -275,7 +276,7 @@ export function sectionsForClassName(className: string, year?: string): string[]
   return s.sections
     .filter((sec) => sec.classId === cls.id && sec.status === "ACTIVE")
     .map((sec) => sec.name)
-    .sort();
+    .sort(compareNames);
 }
 
 function alreadyPromotedThisYear(studentId: string, fromYear: string): boolean {
@@ -354,7 +355,7 @@ export function buildPreview(opts: {
 
   const candidates = students
     .map((s) => evaluateStudent(s))
-    .sort((a, b) => a.studentName.localeCompare(b.studentName));
+    .sort((a, b) => compareNames(a.studentName, b.studentName) || compareNames(a.studentCode, b.studentCode));
 
   const graduating = classIsFinal(fromClass, academicYear);
   const eligible = candidates.filter((c) => c.eligible).length;
@@ -641,7 +642,7 @@ export function graduatedStudents(opts?: {
         r.parentName.toLowerCase().includes(q),
     );
   }
-  return rows.sort((a, b) => a.studentName.localeCompare(b.studentName));
+  return rows.sort((a, b) => compareNames(a.studentName, b.studentName) || compareNames(a.studentCode, b.studentCode));
 }
 
 export function getAuditLog(): PromotionsState["audit"] {

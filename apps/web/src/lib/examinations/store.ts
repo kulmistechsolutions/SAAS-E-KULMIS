@@ -60,6 +60,7 @@ import type {
   StudentFinalResult,
   SubmissionStatus,
 } from "./types";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 const EMPTY: ExaminationsState = {
   examGroups: [],
@@ -364,7 +365,7 @@ export function subjectsForClassSection(
   return a.subjects
     .filter((s) => subjectIds.has(s.id))
     .map((s) => s.name)
-    .sort();
+    .sort(compareNames);
 }
 
 function subjectIdsForClassSection(
@@ -409,7 +410,7 @@ function studentsInExam(exam: Exam): Student[] {
         s.className === exam.className &&
         (s.section ?? "") === exam.section,
     )
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort(comparePeople);
 }
 
 function isExamEditable(exam: Exam): boolean {

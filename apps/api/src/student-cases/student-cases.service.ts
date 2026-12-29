@@ -1,3 +1,4 @@
+import { comparePeople } from "../common/names";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { CreateStudentCaseInput } from "@ekulmis/shared";
 import type { Prisma } from "@prisma/client";
@@ -71,6 +72,11 @@ export class StudentCasesService {
           student: { select: { code: true, fullName: true } },
         },
       });
+      // Newest day first, and each day A–Z.
+      cases.sort(
+        (a, b) =>
+          b.date.getTime() - a.date.getTime() || comparePeople(a.student, b.student),
+      );
       return cases.map((c) => ({
         id: c.id,
         studentId: c.studentId,

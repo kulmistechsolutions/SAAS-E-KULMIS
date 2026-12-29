@@ -72,6 +72,7 @@ import {
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
+import { compareNames, comparePeople } from "@ekulmis/shared";
 
 type SortKey = "serial" | "fullName" | "code" | "registrationDate" | "className";
 type SortDir = "asc" | "desc";
@@ -214,18 +215,16 @@ export default function StudentsPage() {
       let cmp = 0;
       if (sortKey === "serial")
         cmp =
-          a.className.localeCompare(b.className, undefined, { numeric: true }) ||
+          compareNames(a.className, b.className) ||
           (a.serialNo ?? Number.MAX_SAFE_INTEGER) - (b.serialNo ?? Number.MAX_SAFE_INTEGER);
-      else if (sortKey === "fullName") cmp = a.fullName.localeCompare(b.fullName);
+      else if (sortKey === "fullName") cmp = comparePeople(a, b);
       else if (sortKey === "code") cmp = a.code.localeCompare(b.code);
       else if (sortKey === "registrationDate")
         cmp =
           new Date(a.registrationDate).getTime() -
           new Date(b.registrationDate).getTime();
       else if (sortKey === "className")
-        cmp = a.className.localeCompare(b.className, undefined, {
-          numeric: true,
-        });
+        cmp = compareNames(a.className, b.className);
       return sortDir === "asc" ? cmp : -cmp;
     });
     return rows;

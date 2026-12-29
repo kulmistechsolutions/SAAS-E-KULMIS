@@ -1,3 +1,4 @@
+import { byName } from "../common/names";
 import {
   ForbiddenException,
   Injectable,
@@ -61,7 +62,7 @@ export class ParentPortalService {
           class: { select: { name: true, academicYear: { select: { name: true } } } },
           section: { select: { name: true } },
         },
-      }),
+      }).then((rows) => byName(rows, (s) => s.fullName)),
     );
   }
 

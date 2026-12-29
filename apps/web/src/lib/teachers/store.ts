@@ -36,6 +36,7 @@ import type {
   TeacherInput,
   TeachersState,
 } from "./types";
+import { byName, compareNames } from "@ekulmis/shared";
 
 const EMPTY: TeachersState = { teachers: [], assignments: [], teacherSeq: 0 };
 
@@ -63,7 +64,7 @@ let loaded = false;
 const listeners = new Set<() => void>();
 
 function setState(next: TeachersState) {
-  state = next;
+  state = { ...next, teachers: byName(next.teachers, (t) => t.fullName) };
   listeners.forEach((l) => l());
 }
 
@@ -233,7 +234,7 @@ export function teacherAssignedClasses(
         )
         .map((a) => a.className),
     ),
-  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  ].sort(compareNames);
 }
 
 /** Distinct section labels for a teacher + class.
@@ -262,14 +263,14 @@ export function teacherAssignedSections(
       return academics.sections
         .filter((s) => s.classId === cls.id && s.status === "ACTIVE")
         .map((s) => s.name)
-        .sort();
+        .sort(compareNames);
     }
   }
   return [
     ...new Set(
       rows.map((a) => a.section).filter((s): s is string => Boolean(s)),
     ),
-  ].sort();
+  ].sort(compareNames);
 }
 
 /** Distinct subjects for a teacher + class (+ optional section). */
@@ -296,7 +297,7 @@ export function teacherAssignedSubjects(
         })
         .map((a) => a.subject),
     ),
-  ].sort();
+  ].sort(compareNames);
 }
 
 /** Group a teacher's assignments by year → class → section for display. */
@@ -336,16 +337,14 @@ export function groupTeacherAssignments(teacherId: string): {
   return [...map.values()]
     .map((g) => ({
       ...g,
-      subjects: g.subjects.sort(),
+      subjects: g.subjects.sort(compareNames),
     }))
     .sort((a, b) => {
       const y = b.academicYear.localeCompare(a.academicYear);
       if (y) return y;
-      const c = a.className.localeCompare(b.className, undefined, {
-        numeric: true,
-      });
+      const c = compareNames(a.className, b.className);
       if (c) return c;
-      return (a.section ?? "").localeCompare(b.section ?? "");
+      return compareNames(a.section ?? "", b.section ?? "");
     });
 }
 
