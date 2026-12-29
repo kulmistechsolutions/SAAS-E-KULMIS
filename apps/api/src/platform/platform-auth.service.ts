@@ -1,10 +1,11 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes } from "node:crypto";
 import type { PlatformAdmin } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { verifyPassword } from "../auth/password.util";
+import { LoginAttemptsService } from "../auth/login-attempts.service";
 import type { PlatformJwtPayload } from "./platform.types";
 
 function parseDurationMs(value: string): number {
@@ -18,20 +19,71 @@ function parseDurationMs(value: string): number {
 /** Authentication for platform Super Admins (separate from school users). */
 @Injectable()
 export class PlatformAuthService {
+  private readonly logger = new Logger(PlatformAuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly attempts: LoginAttemptsService,
   ) {}
 
-  async login(username: string, password: string) {
+  async login(
+    username: string,
+    password: string,
+    ctx: { ip?: string | null; userAgent?: string | null } = {},
+  ) {
+    const account = `platform:${username}`;
+    try {
+      this.attempts.assertAllowed(account, ctx.ip);
+    } catch (e) {
+      await this.recordLogin("LOGIN_FAILED", null, username, ctx, "too many wrong passwords");
+      throw e;
+    }
     const admin = await this.prisma.platformAdmin.findUnique({
       where: { username },
     });
     if (!admin || !(await verifyPassword(password, admin.passwordHash))) {
+      this.attempts.failed(account, ctx.ip);
+      await this.recordLogin(
+        "LOGIN_FAILED",
+        admin?.id ?? null,
+        username,
+        ctx,
+        admin ? "wrong password" : "unknown user",
+      );
       throw new UnauthorizedException("Invalid credentials");
     }
+    this.attempts.succeeded(account, ctx.ip);
+    await this.recordLogin("LOGIN", admin.id, admin.username, ctx);
     return this.issueTokens(admin);
+  }
+
+  /** Every sign-in to the console, right or wrong. Never stops the sign-in. */
+  private async recordLogin(
+    action: "LOGIN" | "LOGIN_FAILED",
+    adminId: string | null,
+    username: string,
+    ctx: { ip?: string | null; userAgent?: string | null },
+    reason?: string,
+  ): Promise<void> {
+    try {
+      await this.prisma.platformAuditLog.create({
+        data: {
+          adminId: adminId ?? "unknown",
+          username: username.slice(0, 100),
+          module: "auth",
+          action,
+          newValue: {
+            ip: ctx.ip ?? null,
+            userAgent: ctx.userAgent?.slice(0, 300) ?? null,
+            ...(reason ? { reason } : {}),
+          },
+        },
+      });
+    } catch (e) {
+      this.logger.warn(`Failed to record platform sign-in: ${String(e)}`);
+    }
   }
 
   async refresh(refreshToken: string) {

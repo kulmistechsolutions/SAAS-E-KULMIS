@@ -11,6 +11,7 @@ import { PlatformService } from "./platform.service";
 import { DataHealthService } from "./data-health.service";
 import { SystemHealthService } from "./system-health.service";
 import { PlatformGuard } from "./platform.guard";
+import { LoginAttemptsService } from "../auth/login-attempts.service";
 import { PlatformRolesGuard } from "./platform-roles.guard";
 import { PlatformPromptsService } from "../platform-prompts/platform-prompts.service";
 import {
@@ -40,6 +41,7 @@ import {
   ],
   providers: [DataHealthService, SystemHealthService, 
     PlatformAuthService,
+    LoginAttemptsService,
     SchoolsService,
     SchoolSignInService,
     PlatformService,

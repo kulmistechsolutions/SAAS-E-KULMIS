@@ -30,7 +30,13 @@ export default function StudentPortalLoginPage() {
       await apiStudentPortalLogin(studentCode.trim(), password);
       router.push("/student-portal");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t("studentPortalLogin.signInFailedPleaseTryAgain"));
+      setError(
+        err instanceof ApiError
+          ? err.status === 429
+            ? t("auth.tooManyAttempts")
+            : err.message
+          : t("studentPortalLogin.signInFailedPleaseTryAgain"),
+      );
     } finally {
       setLoading(false);
     }

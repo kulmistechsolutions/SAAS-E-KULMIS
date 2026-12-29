@@ -10,6 +10,7 @@ import { JwtService } from "@nestjs/jwt";
 import type { AuthUser, JwtPayload } from "./auth.types";
 import { IS_PUBLIC_KEY } from "./public.decorator";
 import { BILLING_SCOPE_KEY } from "./billing-scope.decorator";
+import { LIBRARY_SCOPE_KEY } from "./library-scope.decorator";
 import type { TenantRequest } from "../tenant/tenant-request";
 
 interface AuthedRequest extends TenantRequest {
@@ -51,6 +52,13 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Invalid or expired token");
     }
 
+    // The platform console signs its tokens with the same key but they belong
+    // to no school. Without a school id a query would have nothing to scope
+    // itself by, so such a token never gets past this point.
+    if (!payload.sid || (payload as { platform?: boolean }).platform) {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+
     // A renewal token opens the billing routes and nothing else. Checked
     // before `req.user` is attached, so a route that never considered this
     // case cannot receive a caller it would treat as an ordinary signed-in
@@ -68,6 +76,19 @@ export class JwtAuthGuard implements CanActivate {
       }
     }
 
+    // A library token was given for a student ID alone, with no password.
+    if (payload.scope === "LIBRARY") {
+      const allowed = this.reflector.getAllAndOverride<boolean>(
+        LIBRARY_SCOPE_KEY,
+        [ctx.getHandler(), ctx.getClass()],
+      );
+      if (!allowed) {
+        throw new ForbiddenException(
+          "This session can only read the library. Sign in to the student portal with your password.",
+        );
+      }
+    }
+
     req.user = {
       userId: payload.sub,
       schoolId: payload.sid,
@@ -80,8 +101,12 @@ export class JwtAuthGuard implements CanActivate {
       scope: payload.scope,
       impersonatedBy: payload.imp,
     };
-    // Ensure tenant scoping for token-authenticated requests.
-    req.tenant ??= { schoolId: payload.sid, subdomain: "" };
+    // The token decides the school, never the address or a header the caller
+    // sends: a token of one school with another school's name on the request
+    // must not reach the other school.
+    if (req.tenant?.schoolId !== payload.sid) {
+      req.tenant = { schoolId: payload.sid, subdomain: "" };
+    }
     return true;
   }
 }

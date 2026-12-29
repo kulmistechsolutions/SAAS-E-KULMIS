@@ -12,6 +12,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { AuditService } from "../audit/audit.service";
 import { hashPassword, verifyPassword } from "./password.util";
+import { LoginAttemptsService } from "./login-attempts.service";
 import { PasswordPolicyService } from "../settings/password-policy.service";
 import type { JwtPayload } from "./auth.types";
 
@@ -44,6 +45,7 @@ export class AuthService {
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditService,
     private readonly passwordPolicy: PasswordPolicyService,
+    private readonly attempts: LoginAttemptsService,
   ) {}
 
   /**
@@ -109,10 +111,24 @@ export class AuthService {
   ) {
     // System-level lookup (runs as the privileged connection, bypassing RLS).
     const user = await this.findLoginUser(schoolId, username);
+    // Counted against the account that was found, so an email and a code for
+    // one teacher share one count; an unknown name is counted as typed.
+    const account = `${schoolId}:${user?.id ?? username}`;
+    try {
+      this.attempts.assertAllowed(account, ctx.ip);
+    } catch (e) {
+      await this.recordLoginFailure(schoolId, username, ctx, {
+        reason: "too many wrong passwords",
+        userId: user?.id,
+        role: user?.role,
+      });
+      throw e;
+    }
     if (!user || user.status !== "ACTIVE") {
       await this.recordLoginFailure(schoolId, username, ctx, {
         reason: user ? `account ${user.status}` : "unknown user",
       });
+      this.attempts.failed(account, ctx.ip);
       throw new UnauthorizedException("Invalid credentials");
     }
     const ok = await verifyPassword(password, user.passwordHash);
@@ -122,8 +138,10 @@ export class AuthService {
         userId: user.id,
         role: user.role,
       });
+      this.attempts.failed(account, ctx.ip);
       throw new UnauthorizedException("Invalid credentials");
     }
+    this.attempts.succeeded(account, ctx.ip);
     // Checked after the password so a wrong password can never reveal a
     // school's billing state.
     //

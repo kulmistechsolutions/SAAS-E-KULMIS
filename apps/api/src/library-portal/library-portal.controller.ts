@@ -10,7 +10,9 @@ import {
 import type { Response } from "express";
 import { libraryPortalLoginSchema, UserRole } from "@ekulmis/shared";
 import { LibraryPortalService } from "./library-portal.service";
+import { Throttle } from "@nestjs/throttler";
 import { Public } from "../auth/public.decorator";
+import { LibraryScope } from "../auth/library-scope.decorator";
 import { Roles } from "../auth/roles.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { CurrentTenant } from "../tenant/current-tenant.decorator";
@@ -23,11 +25,14 @@ import { contentDispositionHeader } from "../common/content-disposition.util";
  * controller (ADMINISTRATOR/LIBRARIAN) — this is the read-only side students
  * reach with just their Student ID, no password.
  */
+@LibraryScope()
 @Controller("library-portal")
 export class LibraryPortalController {
   constructor(private readonly portal: LibraryPortalService) {}
 
+  /** Asks for an ID and nothing more, so walking the whole range is slowed. */
   @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
   @Post("login")
   login(@CurrentTenant() tenant: TenantContext, @Body() body: unknown) {
     const parsed = libraryPortalLoginSchema.safeParse(body);

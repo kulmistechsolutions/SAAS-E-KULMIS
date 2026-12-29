@@ -12,7 +12,7 @@ import type { NextConfig } from "next";
  * and keep a school's own URLs — which carry student and payment ids — out of
  * the Referer header sent to anywhere they link.
  *
- * No Content-Security-Policy yet: this app inlines styles and scripts that a
+ * The Content-Security-Policy says nothing about scripts yet: this app inlines styles and scripts that a
  * useful policy would have to allow anyway, so a policy written today would be
  * permissive enough to be theatre. It belongs in its own change, tested.
  */
@@ -31,6 +31,9 @@ const SECURITY_HEADERS = [
     // in could.
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
+  // The two parts of a policy that cost this app nothing: no other site may
+  // frame it, and injected markup cannot redirect its relative links.
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'" },
 ];
 
 const nextConfig: NextConfig = {
@@ -47,7 +50,11 @@ const nextConfig: NextConfig = {
       {
         // Asked about again on every visit otherwise: a hundred questions each time.
         source: "/schools-logos/:file*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }],
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" },
+          // The middleware, which says this for every page, skips these files.
+          { key: "X-Robots-Tag", value: "noindex" },
+        ],
       },
     ];
   },

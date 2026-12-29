@@ -23,8 +23,11 @@ export interface JwtPayload {
    * for nothing else: JwtAuthGuard refuses it on every route that has not
    * explicitly opted in with @BillingScope(). Deny by default, because the
    * alternative is a credential that quietly works somewhere nobody checked.
+   *
+   * "LIBRARY" is the same idea for the library portal, which asks for a
+   * student ID and no password: see @LibraryScope().
    */
-  scope?: "BILLING";
+  scope?: "BILLING" | "LIBRARY";
   /**
    * The platform administrator who signed in to this school for support.
    *
@@ -49,8 +52,8 @@ export interface AuthUser {
    * uses this; nothing should reach for `role` to answer "may they".
    */
   permissionRole: string;
-  /** Set when this request carries a renewal-only token. */
-  scope?: "BILLING";
+  /** Set when this request carries a renewal-only or a library-only token. */
+  scope?: "BILLING" | "LIBRARY";
   /** The platform administrator signed in as this school, when one did. */
   impersonatedBy?: string;
 }

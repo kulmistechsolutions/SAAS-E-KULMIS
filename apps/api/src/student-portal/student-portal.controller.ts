@@ -1,5 +1,6 @@
-import { BadRequestException, Body, Controller, Get, Post, Res } from "@nestjs/common";
-import type { Response } from "express";
+import { BadRequestException, Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import type { Request, Response } from "express";
 import { studentPortalLoginSchema, UserRole } from "@ekulmis/shared";
 import type { TenantContext } from "@ekulmis/shared";
 import { StudentPortalService } from "./student-portal.service";
@@ -17,12 +18,18 @@ import type { AuthUser } from "../auth/auth.types";
 export class StudentPortalController {
   constructor(private readonly portal: StudentPortalService) {}
 
+  /** Sixty a minute: a whole class signs in from one school address at once. */
   @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
   @Post("login")
-  login(@CurrentTenant() tenant: TenantContext, @Body() body: unknown) {
+  login(
+    @CurrentTenant() tenant: TenantContext,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
     const parsed = studentPortalLoginSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return this.portal.login(tenant.schoolId, parsed.data);
+    return this.portal.login(tenant.schoolId, parsed.data, req.ip ?? null);
   }
 
   @Roles(UserRole.STUDENT)

@@ -16,6 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: brand ? name : BRAND.pageTitle,
     description: brand ? name : BRAND.description,
     applicationName: name,
+    // Search engines list the front page only, which says so for itself.
+    robots: { index: false, follow: false },
     manifest: "/manifest.webmanifest",
     appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
     icons: {

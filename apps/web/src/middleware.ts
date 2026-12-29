@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { HIDE_FROM_SEARCH, maySearchEnginesList } from "@/lib/search-engines";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN ?? "ekulmis.local";
 
@@ -8,6 +9,14 @@ const ROOT_DOMAIN = process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN ?? "ekulmis.local";
  * tenant. Per-tenant branding is loaded from this subdomain (Phase 1 Settings).
  */
 export function middleware(req: NextRequest) {
+  const res = route(req);
+  if (!maySearchEnginesList(req.headers.get("host") ?? "", req.nextUrl.pathname)) {
+    res.headers.set("X-Robots-Tag", HIDE_FROM_SEARCH);
+  }
+  return res;
+}
+
+function route(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
   const subdomain = extractSubdomain(host);

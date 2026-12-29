@@ -27,6 +27,7 @@ import { useT, type Translate } from "@/lib/i18n/provider";
  */
 function friendlyLoginError(e: unknown, t: Translate): string {
   if (e instanceof ApiError) {
+    if (e.status === 429) return t("auth.tooManyAttempts");
     const m = e.message.toLowerCase();
     if (m.includes("invalid credentials")) {
       return t("auth.wrongCredentials");

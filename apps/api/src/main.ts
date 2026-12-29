@@ -97,6 +97,12 @@ async function bootstrap() {
     }),
   );
 
+  // Nothing the API serves belongs in a search engine, pictures included.
+  app.use((_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
+
   // Only this app's own origins may call the API with credentials.
   // exposedHeaders lets the browser read Content-Disposition on file-download
   // responses (PDF/Excel exports) — without it, the app and API are on

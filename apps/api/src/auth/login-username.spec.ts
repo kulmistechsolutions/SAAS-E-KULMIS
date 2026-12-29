@@ -28,7 +28,7 @@ function service(users: U[]) {
           .slice(0, take),
     },
   };
-  const svc = new AuthService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+  const svc = new AuthService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
   return (s: string, name: string) =>
     (svc as unknown as { findLoginUser: (s: string, n: string) => Promise<U | null> }).findLoginUser(s, name);
 }

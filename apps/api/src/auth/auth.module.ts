@@ -5,6 +5,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { SubscriptionsModule } from "../subscriptions/subscriptions.module";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { LoginAttemptsService } from "./login-attempts.service";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import { RolesGuard } from "./roles.guard";
 import { PermissionsGuard } from "./permissions.guard";
@@ -28,6 +29,7 @@ import { PermissionsGuard } from "./permissions.guard";
   controllers: [AuthController],
   providers: [
     AuthService,
+    LoginAttemptsService,
     // Global auth + RBAC. JwtAuthGuard runs first, then RolesGuard.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

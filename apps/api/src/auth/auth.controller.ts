@@ -20,11 +20,13 @@ import { Public } from "./public.decorator";
 import { CurrentTenant } from "../tenant/current-tenant.decorator";
 import type { AuthUser } from "./auth.types";
 
-/** Real client address behind Traefik, falling back to the socket address. */
+/**
+ * Real client address. `trust proxy` makes Express take it from the one proxy
+ * in front of us; reading the header by hand took whatever the caller wrote
+ * first in it, so an attacker could sign the audit trail with any address.
+ */
 function clientIp(req: Request): string | null {
-  const fwd = req.headers["x-forwarded-for"];
-  const first = Array.isArray(fwd) ? fwd[0] : fwd?.split(",")[0];
-  return (first ?? req.ip ?? null)?.trim() || null;
+  return req.ip?.trim() || null;
 }
 
 @Controller("auth")
@@ -91,6 +93,8 @@ export class AuthController {
     return { ...user, sessionTimeoutMinutes, fullName };
   }
 
+  /** Limited like sign-in: it too answers whether a password is right. */
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post("change-password")
   @HttpCode(200)
   async changePassword(@CurrentUser() user: AuthUser, @Body() body: unknown) {

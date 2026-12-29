@@ -371,6 +371,8 @@ const curated: PartialDictionary = {
     noSchoolLinked:
       "صفحة الدخول هذه غير مرتبطة بمدرسة. افتح عنوان مدرستك (مثل yourschool.ekulmis.com) وسجّل الدخول من هناك.",
     loginFailed: "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.",
+    tooManyAttempts:
+      "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى. إذا نسيت كلمة المرور فاسأل مكتب المدرسة.",
   },
   attendanceTimeRules: {
     title: "أوقات الحضور للفصول",

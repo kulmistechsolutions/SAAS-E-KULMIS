@@ -9,6 +9,7 @@ import { StudentsModule } from "../students/students.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
+import { LoginAttemptsService } from "../auth/login-attempts.service";
 
 @Module({
   imports: [
@@ -29,6 +30,6 @@ import { StudentPortalService } from "./student-portal.service";
     }),
   ],
   controllers: [StudentPortalController],
-  providers: [StudentPortalService],
+  providers: [StudentPortalService, LoginAttemptsService],
 })
 export class StudentPortalModule {}

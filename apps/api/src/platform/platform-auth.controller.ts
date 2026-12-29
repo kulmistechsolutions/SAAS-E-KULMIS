@@ -5,8 +5,11 @@ import {
   Get,
   HttpCode,
   Post,
+  Req,
   UseGuards,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import type { Request } from "express";
 import { loginSchema } from "@ekulmis/shared";
 import { PlatformAuthService } from "./platform-auth.service";
 import { PlatformGuard } from "./platform.guard";
@@ -20,11 +23,16 @@ import { Public } from "../auth/public.decorator";
 export class PlatformAuthController {
   constructor(private readonly auth: PlatformAuthService) {}
 
+  /** Opens every school at once, so it is held to the strictest limit there is. */
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post("login")
-  async login(@Body() body: unknown) {
+  async login(@Body() body: unknown, @Req() req: Request) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return this.auth.login(parsed.data.identifier, parsed.data.password);
+    return this.auth.login(parsed.data.identifier, parsed.data.password, {
+      ip: req.ip ?? null,
+      userAgent: req.headers["user-agent"] ?? null,
+    });
   }
 
   @Post("refresh")

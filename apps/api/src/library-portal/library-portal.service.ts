@@ -46,6 +46,8 @@ export class LibraryPortalService {
       sid: schoolId,
       role: "STUDENT",
       username: student.code,
+      // No password was asked for, so this opens the library and nothing else.
+      scope: "LIBRARY",
     };
     const accessToken = await this.jwt.signAsync(payload, { expiresIn: "24h" });
 

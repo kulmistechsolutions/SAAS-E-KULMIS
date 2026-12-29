@@ -376,6 +376,8 @@ const curated: PartialDictionary = {
     noSchoolLinked:
       "Boggan gelitaanku dugsi kuma xidhna. Fur cinwaanka dugsigaaga (tusaale ahaan dugsigaaga.ekulmis.com) oo halkaas ka gal.",
     loginFailed: "Gelitaanku wuu fashilmay. Fadlan mar kale isku day.",
+    tooManyAttempts:
+      "Isku dayo badan ayaa la sameeyay. Dhowr daqiiqo sug, kadib mar kale isku day. Haddii aad password-ka ilowday, weydii xafiiska dugsiga.",
   },
   attendanceTimeRules: {
     title: "Waqtiyada Xaadirinta Fasallada",

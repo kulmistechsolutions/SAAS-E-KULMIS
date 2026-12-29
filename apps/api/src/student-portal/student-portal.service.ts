@@ -13,6 +13,7 @@ import { QuizService } from "../quiz/quiz.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { StudentsService } from "../students/students.service";
 import { verifyPassword } from "../auth/password.util";
+import { LoginAttemptsService } from "../auth/login-attempts.service";
 import type { JwtPayload } from "../auth/auth.types";
 import { whereStudentCode } from "../students/student-code";
 
@@ -37,9 +38,12 @@ export class StudentPortalService {
     private readonly quiz: QuizService,
     private readonly students: StudentsService,
     private readonly notificationsService: NotificationsService,
+    private readonly attempts: LoginAttemptsService,
   ) {}
 
-  async login(schoolId: string, dto: StudentPortalLoginInput) {
+  async login(schoolId: string, dto: StudentPortalLoginInput, ip: string | null = null) {
+    const account = `${schoolId}:${dto.studentCode}`;
+    this.attempts.assertAllowed(account, ip);
     const school = await this.prisma.school.findUnique({
       where: { id: schoolId },
       select: { studentPortalEnabled: true },
@@ -69,8 +73,10 @@ export class StudentPortalService {
       !student.portalPasswordHash ||
       !(await verifyPassword(dto.password, student.portalPasswordHash))
     ) {
+      this.attempts.failed(account, ip);
       throw new UnauthorizedException("Invalid Student ID or password");
     }
+    this.attempts.succeeded(account, ip);
 
     const payload: JwtPayload = {
       sub: student.id,

@@ -46,7 +46,7 @@ describe("the renewal token is refused by default", () => {
 
   it("carries the scope onto the request so a handler can see it", () => {
     expect(guard).toContain("scope: payload.scope,");
-    expect(types).toContain('scope?: "BILLING";');
+    expect(types).toContain('scope?: "BILLING" | "LIBRARY";');
   });
 });
 

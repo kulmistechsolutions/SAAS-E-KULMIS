@@ -377,6 +377,8 @@ const core = {
     noSchoolLinked:
       "This sign-in page isn't linked to a school. Open your school's own address (e.g. yourschool.ekulmis.com) and sign in there.",
     loginFailed: "Login failed. Please try again.",
+    tooManyAttempts:
+      "Too many tries. Wait a few minutes, then try again. If you forgot the password, ask the school office.",
   },
   attendanceTimeRules: {
     title: "Attendance Time Rules",
