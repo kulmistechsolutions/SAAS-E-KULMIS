@@ -80,6 +80,17 @@ describe("top students", () => {
     expect(asked.every((w) => w.schoolId === "s")).toBe(true);
   });
 
+  it("gives one place to equal totals however the tenths were added", async () => {
+    const { svc } = make(
+      [exam("e", "G", { subjects: [subject("a"), subject("b"), subject("c")] })],
+      [student("p", "G"), student("q", "G")],
+      [["e", "p", "a", 0.1], ["e", "p", "b", 0.2], ["e", "p", "c", 0.3], ["e", "q", "a", 0.3], ["e", "q", "b", 0.2], ["e", "q", "c", 0.1]],
+    );
+    const g = (await svc.top("s", { academicYearId: "y" })).groups[0]!;
+    expect(places(g)).toEqual(["1:p", "1:q"]);
+    expect(g.students.map((s) => s.total)).toEqual([0.6, 0.6]);
+  });
+
   it("stops at tenth place", async () => {
     const all = Array.from({ length: 15 }, (_, i) => student(`S${i}`, "G"));
     const { svc } = make([exam("e", "G")], all, all.map((s, i) => ["e", s.id, "math", 50 - i]));

@@ -56,6 +56,9 @@ export function examRows(
       }
     }
 
+    // Adding tenths leaves a tail (153.39999999999998) that would print, and
+    // could part two students who scored the same.
+    totalObtained = Math.round(totalObtained * 100) / 100;
     const totalMax = subjects.length * maxMarks;
     const average = totalMax ? Math.round((totalObtained / totalMax) * 1000) / 10 : 0;
     return finish(st, { subjectMarks, missingSubjects, totalObtained, totalMax, average }, markedCount, cfg);
