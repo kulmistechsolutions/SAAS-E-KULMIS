@@ -45,5 +45,5 @@ function extractSubdomain(host: string): string | null {
 
 export const config = {
   // Run on everything except Next internals and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|schools-logos/|favicon.ico).*)"],
 };

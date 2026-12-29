@@ -1,15 +1,17 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element --
-   The pictures here are already the right size and format; Next's resizer
-   would only add a slow first request to each. */
+   The pictures here are already made in the right sizes; Next's resizer would
+   only add a slow first request to each. */
 
-import { useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import localFont from "next/font/local";
 import { Menu } from "lucide-react";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { LogoMarquee } from "@/components/landing/logo-marquee";
 import { LANDING, type LandingContent } from "@/components/landing/content";
+import mark from "@/components/landing/pictures/mark.webp";
+import { fetchPictures, picture, type PictureName } from "@/components/landing/pictures";
 import { useI18n } from "@/lib/i18n/provider";
 import s from "./landing.module.css";
 
@@ -27,10 +29,8 @@ const WHATSAPP_URL = "https://wa.me/252613945791";
 const PHONE = "+252 61 3945791";
 const CONTACT_EMAIL = "info@ekulmis.com";
 
-const shot = (name: string) => `/landing/${name}.webp`;
-
 /** One screen for each service, or several phones. Same order as `services` in content.ts. */
-const SERVICE_SHOTS: readonly (string | readonly string[])[] = [
+const SERVICE_SHOTS: readonly (PictureName | readonly PictureName[])[] = [
   "ardayda",
   "macallin",
   "waxb",
@@ -101,10 +101,10 @@ function Hexagon() {
   );
 }
 
-function Phone({ src, alt = "", className = "", style }: { src: string; alt?: string; className?: string; style?: React.CSSProperties }) {
+function Phone({ src, alt = "", className = "", style }: { src: PictureName; alt?: string; className?: string; style?: React.CSSProperties }) {
   return (
     <div className={`${s.phone} ${className}`} style={style}>
-      <img src={shot(src)} alt={alt} width={640} height={1385} decoding="async" />
+      <img {...picture(src)} alt={alt} />
     </div>
   );
 }
@@ -153,7 +153,7 @@ function Day({ c }: { c: LandingContent }) {
       </div>
     </div>,
     <div key="2" className={`${s.thing} ${s.payment}`} style={{ "--t": "-2deg" } as React.CSSProperties}>
-      <img src={shot("pay")} alt={c.day[2][0]} width={900} height={856} loading="lazy" decoding="async" />
+      <img {...picture("pay")} alt={c.day[2][0]} />
     </div>,
     <Phone key="3" src="t4" alt={c.day[3][0]} className={s.thing} style={{ "--t": "2deg" } as React.CSSProperties} />,
     <Phone key="4" src="w4" alt={c.day[4][0]} className={s.thing} />,
@@ -188,7 +188,7 @@ function Services({ c }: { c: LandingContent }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<HTMLDivElement>(null);
   const service = c.services[active]!;
-  const picture = SERVICE_SHOTS[active]!;
+  const shown = SERVICE_SHOTS[active]!;
 
   function choose(i: number) {
     setActive(i);
@@ -236,10 +236,10 @@ function Services({ c }: { c: LandingContent }) {
           </div>
           <div role="tabpanel" id="service-panel" aria-labelledby={`service-${active}`}>
             <div className={s.view}>
-              {typeof picture === "string" ? (
-                <img key={picture} src={shot(picture)} alt={service.name} width={1500} height={844} decoding="async" />
+              {typeof shown === "string" ? (
+                <img key={shown} {...picture(shown)} alt={service.name} />
               ) : (
-                picture.map((p, i) => (
+                shown.map((p, i) => (
                   <Phone key={p} src={p} style={{ insetInlineStart: `${4 + i * 24}%`, top: i % 2 ? "20%" : "9%" }} />
                 ))
               )}
@@ -347,6 +347,22 @@ export function LandingPage({ rootDomain }: { rootDomain: string }) {
   const c = LANDING[lang];
   const tilt = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
+  const [settled, setSettled] = useState(false);
+
+  // What is on screen comes first. Everything further down is fetched once
+  // that has arrived, so it is ready before anyone scrolls or clicks to it.
+  useEffect(() => {
+    const rest = () => {
+      setSettled(true);
+      fetchPictures();
+    };
+    if (document.readyState === "complete") {
+      rest();
+      return;
+    }
+    window.addEventListener("load", rest, { once: true });
+    return () => window.removeEventListener("load", rest);
+  }, []);
 
   const links = [
     { href: "#day", text: c.nav.day },
@@ -368,7 +384,7 @@ export function LandingPage({ rootDomain }: { rootDomain: string }) {
       <header className={s.header}>
         <div className={s.wrap}>
           <a className={s.logo} href="#home">
-            <img src="/landing/mark-w.png" alt="" width={317} height={300} />
+            <img src={mark.src} alt="" width={mark.width} height={mark.height} />
             eKulmis
           </a>
           <nav className={s.nav}>
@@ -418,16 +434,16 @@ export function LandingPage({ rootDomain }: { rootDomain: string }) {
           </div>
           <div className={s.stage} aria-hidden>
             <div className={s.tilt} ref={tilt}>
-              <img className={s.dashboard} src={shot("dash")} alt="" width={1800} height={1013} fetchPriority="high" />
+              <img className={s.dashboard} {...picture("dash")} alt="" fetchPriority="high" />
               <Phone src="w4" />
-              <img className={s.idCard} src={shot("id1")} alt="" width={520} height={828} />
+              <img className={s.idCard} {...picture("id1")} alt="" />
             </div>
           </div>
         </section>
 
         <section className={s.schools}>
           <h2>{c.schools}</h2>
-          <LogoMarquee />
+          <LogoMarquee all={settled} />
         </section>
 
         <Day c={c} />
@@ -448,11 +464,11 @@ export function LandingPage({ rootDomain }: { rootDomain: string }) {
               </dl>
             </div>
             <div className={s.fan} aria-hidden>
-              <img className={s.certificate} src={shot("cert")} alt="" width={1300} height={918} loading="lazy" decoding="async" />
-              <img className={s.report} src={shot("rcard")} alt="" width={900} height={860} loading="lazy" decoding="async" />
-              <img className={s.card1} src={shot("id1")} alt="" width={520} height={828} loading="lazy" decoding="async" />
-              <img className={s.card3} src={shot("id3")} alt="" width={520} height={828} loading="lazy" decoding="async" />
-              <img className={s.card2} src={shot("id2")} alt="" width={520} height={828} loading="lazy" decoding="async" />
+              <img className={s.certificate} {...picture("cert")} alt="" loading="lazy" />
+              <img className={s.report} {...picture("rcard")} alt="" loading="lazy" />
+              <img className={s.card1} {...picture("id1")} alt="" loading="lazy" />
+              <img className={s.card3} {...picture("id3")} alt="" loading="lazy" />
+              <img className={s.card2} {...picture("id2")} alt="" loading="lazy" />
             </div>
           </div>
         </section>
@@ -527,7 +543,7 @@ export function LandingPage({ rootDomain }: { rootDomain: string }) {
       <footer className={s.footer}>
         <div className={s.wrap}>
           <a className={s.logo} href="#home">
-            <img src="/landing/mark-w.png" alt="" width={317} height={300} loading="lazy" />
+            <img src={mark.src} alt="" width={mark.width} height={mark.height} />
             eKulmis
           </a>
           <span>{c.madeBy}</span>

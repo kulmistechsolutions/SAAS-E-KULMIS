@@ -42,7 +42,14 @@ const nextConfig: NextConfig = {
   // Naming the framework and its version helps nobody but an attacker.
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      {
+        // Asked about again on every visit otherwise: a hundred questions each time.
+        source: "/schools-logos/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }],
+      },
+    ];
   },
   experimental: {
     // Type-safe env / server actions defaults are fine; extend as needed.
