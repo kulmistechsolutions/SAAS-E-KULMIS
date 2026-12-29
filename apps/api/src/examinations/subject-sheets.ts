@@ -51,6 +51,9 @@ const SIGN = 44;
 /** A row a mark can be written in, and the shortest that still is one. */
 const ROW_MAX = 23;
 const ROW_MIN = 14;
+const WORD_ROW_MIN = 13.5;
+/** Smaller than this a letterhead cannot be read. */
+const BANNER_MIN = 62;
 const INK = "#111827";
 const LINE = "#334155";
 const SHADE = "#eef2f7";
@@ -60,6 +63,16 @@ export function bannerSize(b: DocxImage, wantedHeight = 0): { w: number; h: numb
   const ratio = b.width / b.height;
   const h = Math.min(wantedHeight > 0 ? wantedHeight : W / ratio, W / ratio, PAGE.h * 0.2);
   return { w: h * ratio, h };
+}
+
+/**
+ * The same picture for one sheet: a little smaller when that, and only that,
+ * keeps the class on a single page. `room` is what the picture and the rows share.
+ */
+export function bannerFor(b: DocxImage, wantedHeight: number | undefined, room: number, students: number, row = ROW_MIN) {
+  const full = bannerSize(b, wantedHeight);
+  const left = room - students * row;
+  return left >= full.h || left < BANNER_MIN ? full : bannerSize(b, left);
 }
 
 /**
@@ -146,9 +159,9 @@ export function subjectSheetsPdf(
     const banner = open(head.banner);
     const logo = open(head.logo);
 
-    const letterhead = (): number => {
+    const letterhead = (room: number, students: number): number => {
       if (banner && head.banner) {
-        const { w, h } = bannerSize(head.banner, head.bannerHeight);
+        const { w, h } = bannerFor(head.banner, head.bannerHeight, room, students);
         doc.image(banner, M + (W - w) / 2, M, { width: w, height: h });
         return M + h + 8;
       }
@@ -167,14 +180,14 @@ export function subjectSheetsPdf(
       const sign = opts.signatures.length ? SIGN : 0;
 
       doc.addPage();
-      let y = letterhead();
+      const boxH = facts.length * FACT_ROW + 8;
+      let y = letterhead(PAGE.h - M * 2 - sign - boxH - HEAD_ROW - 48, sheet.students.length);
       doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.75).strokeColor(LINE).stroke();
       y += 22;
       t.line(opts.title, M + 110, y, { width: W - 220, size: 15, bold: true, align: "center" });
       t.line(`Date: ${opts.date}`, M + W - 110, y, { width: 110, size: 9, align: "right" });
       y += 10;
 
-      const boxH = facts.length * FACT_ROW + 8;
       doc.rect(M, y, W, boxH).lineWidth(1).strokeColor(LINE).stroke();
       facts.forEach((r, i) =>
         r.forEach((f, k) => {
@@ -265,7 +278,6 @@ export function subjectSheetsDocx(sheets: SubjectSheet[], head: SheetLetterhead,
   // Only measuring; nothing is drawn on it.
   const ruler = new PdfText(new PDFDocument({ size: "A4", autoFirstPage: false }));
   const images: DocxImage[] = [];
-  const b = head.banner ? bannerSize(head.banner, head.bannerHeight) : null;
   if (head.banner) images.push(head.banner);
   else if (head.logo) images.push(head.logo);
 
@@ -293,9 +305,13 @@ export function subjectSheetsDocx(sheets: SubjectSheet[], head: SheetLetterhead,
     const cols = planColumns(sheet, opts.remarks, (s, bold) => ruler.width(s, 10, bold));
     const facts = factRows(sheet);
     const newPage = n > 0;
+    // Word rounds every row to its own grid, so a little is kept back.
+    const room = PAGE.h - M * 2 - 12 - (opts.signatures.length ? SIGN + 2 : 0) - HEAD_ROW;
+    const boxH = facts.length * (FACT_ROW + 2) + 8;
     let top: string;
     let used: number;
-    if (b) {
+    if (head.banner) {
+      const b = bannerFor(head.banner, head.bannerHeight, room - boxH - 33, sheet.students.length, WORD_ROW_MIN);
       top = para(picture("rId10", b.w, b.h), { align: "center", newPage, after: 4 });
       used = b.h + 8;
     } else {
@@ -344,11 +360,9 @@ export function subjectSheetsDocx(sheets: SubjectSheet[], head: SheetLetterhead,
       })),
       { borders: "box" },
     );
-    used += facts.length * (FACT_ROW + 2) + 8;
+    used += boxH;
 
-    // Word rounds every row to its own grid, so a little is kept back.
-    const room = PAGE.h - M * 2 - 12 - (opts.signatures.length ? SIGN + 2 : 0) - HEAD_ROW;
-    const plan = planRows(sheet.students.length, room - used, room, 13.5);
+    const plan = planRows(sheet.students.length, room - used, room, WORD_ROW_MIN);
     const rows = [
       { height: HEAD_ROW, cells: cols.map((c) => cell(c.width, c.label, 10, { bold: true, align: c.align, shade: hex(SHADE) })) },
       ...sheet.students.map((s) => ({

@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { textRuns } from "../documents/pdf-text";
-import { planRows, subjectSheetsDocx, subjectSheetsPdf, type SubjectSheet } from "./subject-sheets";
+import { bannerFor, planRows, subjectSheetsDocx, subjectSheetsPdf, type SubjectSheet } from "./subject-sheets";
 import { SubjectSheetsService, subjectSheetsSchema } from "./subject-sheets.service";
 
 const text = (s: string) => textRuns(s).map((r) => r.text);
@@ -56,6 +56,16 @@ function unzip(buf: Buffer, name: string): string {
   }
   throw new Error(`${name} is not in the file`);
 }
+
+describe("a tall letterhead", () => {
+  const b = { data: Buffer.alloc(0), type: "png" as const, width: 470, height: 100 };
+  const full = bannerFor(b, 0, 700, 10);
+  it("keeps its size unless a smaller one saves the page", () => {
+    expect(full.w).toBeCloseTo(539.28);
+    expect(bannerFor(b, 0, 640, 40).h).toBe(80);
+    expect(bannerFor(b, 0, 640, 60)).toEqual(full);
+  });
+});
 
 describe("the files", () => {
   it("give every subject its own page in the PDF", async () => {
