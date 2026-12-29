@@ -77,7 +77,7 @@ export async function reopenBatch(
       )
       .map((s) => [s.studentId, s]),
   );
-  // In register order, which is the order they were generated in.
+  // A–Z, as the register is.
   const students = register.students
     .filter((s) => issued.has(s.id))
     .map((s) => {

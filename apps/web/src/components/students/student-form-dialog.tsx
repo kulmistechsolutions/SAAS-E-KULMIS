@@ -142,7 +142,6 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
   // the register and the ID their family and teachers already know. Either can
   // be turned off — a school may want a fresh ID, or the newcomer at the end.
   const [keepCode, setKeepCode] = useState(true);
-  const [keepSerial, setKeepSerial] = useState(true);
   const settings = useSettingsState();
   const academics = useAcademicsState();
   const years = useMemo(
@@ -235,7 +234,6 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
       // The newcomer starts in the departing student's class and section;
       // everything about the person is theirs to fill in.
       setKeepCode(true);
-      setKeepSerial(true);
       setForm({
         ...empty(replacing.academicYear, replacing.className),
         section: replacing.section ?? "",
@@ -416,11 +414,6 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
                 replace: {
                   studentId: replacing.id,
                   keepCode,
-                  // A place in a class register means nothing in another one.
-                  keepSerial:
-                    keepSerial &&
-                    form.className === replacing.className &&
-                    form.academicYear === replacing.academicYear,
                 },
               }
             : {}),
@@ -511,29 +504,6 @@ export function StudentFormDialog({ open, onClose, student, replacing, onSaved }
                   className="h-4 w-4 accent-primary"
                 />
                 {t("studentReplace.keepCode").replace("{code}", replacing.code)}
-              </label>
-              <label
-                className={cn(
-                  "flex items-center gap-2",
-                  (form.className !== replacing.className ||
-                    form.academicYear !== replacing.academicYear) &&
-                    "opacity-50",
-                )}
-              >
-                <input
-                  type="checkbox"
-                  checked={keepSerial}
-                  onChange={(e) => setKeepSerial(e.target.checked)}
-                  disabled={
-                    form.className !== replacing.className ||
-                    form.academicYear !== replacing.academicYear
-                  }
-                  className="h-4 w-4 accent-primary"
-                />
-                {t("studentReplace.keepSerial").replace(
-                  "{sn}",
-                  String(replacing.serialNo ?? "—"),
-                )}
               </label>
             </div>
             <p className="text-xs text-muted-foreground">

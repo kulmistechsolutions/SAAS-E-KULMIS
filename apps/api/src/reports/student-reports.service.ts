@@ -112,7 +112,7 @@ export class StudentReportsService {
         orderBy:
           slug === "registration"
             ? [{ registrationDate: "desc" }]
-            : [{ class: { name: "asc" } }, { code: "asc" }],
+            : [{ class: { name: "asc" } }, { fullName: "asc" }],
         select: {
           code: true,
           fullName: true,
@@ -303,7 +303,7 @@ export class StudentReportsService {
       Promise.all([
         tx.student.findMany({
           where: this.studentWhere("list", filters),
-          orderBy: [{ village: { name: "asc" } }, { class: { name: "asc" } }, { code: "asc" }],
+          orderBy: [{ village: { name: "asc" } }, { class: { name: "asc" } }, { fullName: "asc" }],
           select: {
             code: true,
             fullName: true,
@@ -416,7 +416,7 @@ export class StudentReportsService {
           status: "ACTIVE",
           ...classWhere(filters),
         },
-        orderBy: [{ class: { name: "asc" } }, { code: "asc" }],
+        orderBy: [{ class: { name: "asc" } }, { fullName: "asc" }],
         select: {
           code: true,
           fullName: true,

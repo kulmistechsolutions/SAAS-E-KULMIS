@@ -241,7 +241,7 @@ export class CardIssuesService {
     const [issues, saved] = await this.prisma.forTenant(schoolId, async (tx) => [
       await tx.cardIssue.findMany({
         where: { batchId, status: { not: "CANCELLED" } },
-        orderBy: { studentCode: "asc" },
+        orderBy: { studentName: "asc" },
         select: {
           studentId: true, className: true, section: true, academicYear: true,
           cardType: true, styleId: true, orientation: true, createdAt: true,
@@ -409,7 +409,7 @@ export class CardIssuesService {
           class: { select: { name: true } },
           section: { select: { name: true } },
         },
-        orderBy: [{ code: "asc" }],
+        orderBy: [{ fullName: "asc" }, { code: "asc" }],
       }),
       // One distinct query instead of a per-student lookup — a school with
       // thousands of students would otherwise be thousands of round trips.

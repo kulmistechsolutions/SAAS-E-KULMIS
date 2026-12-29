@@ -263,7 +263,7 @@ export async function apiRegisterStudent(
 export async function apiReplaceStudent(
   oldId: string,
   input: RegisterStudentApiInput,
-  keep: { keepCode: boolean; keepSerial: boolean },
+  keep: { keepCode: boolean },
 ): Promise<{
   student: Student;
   parent: Parent;

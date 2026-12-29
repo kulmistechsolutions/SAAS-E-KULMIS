@@ -265,8 +265,7 @@ export async function loadStudentMarkingRows(
 
   try {
     const res = await apiStudentRoster(classId, date, sectionId, shiftId);
-    // Already in register order from the server; sorting by name here put
-    // the sheet out of step with the students page.
+    // Already A–Z and numbered from the server.
     const rows = res.roster
       .map((s) => ({
         studentId: s.id,

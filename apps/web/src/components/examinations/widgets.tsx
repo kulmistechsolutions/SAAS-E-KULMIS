@@ -4,6 +4,7 @@
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
   ArrowRight,
   BarChart3,
@@ -21,6 +22,7 @@ import {
   UploadCloud,
   Users,
   type LucideIcon,
+  Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MonitoringRow } from "@/lib/examinations/types";
@@ -111,6 +113,7 @@ const NAV: { label: TranslationKey | string; href: string; icon: LucideIcon }[] 
   { label: "nav.examSheets", href: "/examinations/sheets", icon: FileSpreadsheet },
   { label: "Timetable & Rooms", href: "/examinations/timetable", icon: CalendarClock },
   { label: "examinationsWidgets.publishResults", href: "/examinations/results", icon: UploadCloud },
+  { label: "nav.topStudents", href: "/examinations/top-students", icon: Trophy },
   { label: "examinationsWidgets.monitoring", href: "/examinations/monitoring", icon: BarChart3 },
   { label: "examinationsWidgets.reports", href: "/examinations/reports", icon: FileText },
 ];
@@ -119,6 +122,12 @@ const NAV: { label: TranslationKey | string; href: string; icon: LucideIcon }[] 
 export function ExamNavBar() {
   const t = useT();
   const path = usePathname();
+  const active = useRef<HTMLAnchorElement>(null);
+  // On a narrow screen the page you are on may be past the edge of the bar.
+  // (Braces matter: newer browsers return a promise here, which is no cleanup.)
+  useEffect(() => {
+    active.current?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [path]);
   return (
     <nav className="flex gap-1 overflow-x-auto rounded-2xl border bg-card/90 p-1.5 shadow-sm backdrop-blur scrollbar-slim">
       {NAV.map((n) => {
@@ -127,6 +136,7 @@ export function ExamNavBar() {
         return (
           <Link
             key={n.href}
+            ref={on ? active : undefined}
             href={n.href}
             className={cn(
               "inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition",

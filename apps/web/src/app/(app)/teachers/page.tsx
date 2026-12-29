@@ -92,8 +92,8 @@ export default function TeachersPage() {
   const [year, setYear] = useState("");
   const [shift, setShift] = useState("");
   const [status, setStatus] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("registrationDate");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortKey, setSortKey] = useState<SortKey>("fullName");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);
   // How many rows at once. A list of thirteen pages is thirteen clicks
   // to read, and reading all of it is usually why it was opened.

@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import { formatMinutes, WEEKDAY_NAMES } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
+import { printsAnyName } from "../documents/pdf-text";
 import { printImage } from "../documents/print-image";
 
 interface Cell {
@@ -190,7 +191,7 @@ export class TimetablePdfService {
     teacherGrids: Grid[];
   }): Promise<Buffer> {
     return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: MARGIN, size: "A4", layout: "landscape" });
+      const doc = printsAnyName(new PDFDocument({ margin: MARGIN, size: "A4", layout: "landscape" }));
       const chunks: Buffer[] = [];
       doc.on("data", (c) => chunks.push(c));
       doc.on("end", () => resolve(Buffer.concat(chunks)));

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { DocxImage } from "../documents/docx";
 import { imageMime, printImage } from "../documents/print-image";
 import { PrismaService } from "../prisma/prisma.service";
-import { rosterRanks, sectionRanks } from "../students/roster";
+import { inNameOrder } from "../students/roster";
 import { studentSitsIn } from "../students/student-class.util";
 import { ExaminationsService } from "./examinations.service";
 import { subjectSheetsDocx, subjectSheetsPdf, type SubjectSheet } from "./subject-sheets";
@@ -19,7 +19,6 @@ export const subjectSheetsSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   remarks: z.boolean().default(true),
   signatures: z.boolean().default(true),
-  order: z.enum(["register", "name"]).default("register"),
   items: z
     .array(
       z.object({
@@ -104,7 +103,7 @@ export class SubjectSheetsService {
   }
 
   /** One sheet per class (or section) and subject, in the order asked for. */
-  async sheets(schoolId: string, input: Pick<SubjectSheetsInput, "items" | "order">): Promise<SubjectSheet[]> {
+  async sheets(schoolId: string, input: Pick<SubjectSheetsInput, "items">): Promise<SubjectSheet[]> {
     const classIds = [...new Set(input.items.map((i) => i.classId))];
     const examIds = [...new Set(input.items.flatMap((i) => (i.examId ? [i.examId] : [])))];
     const wanted = [...new Set(input.items.flatMap((i) => i.subjects))];
@@ -143,14 +142,11 @@ export class SubjectSheetsService {
           status: true,
           classId: true,
           sectionId: true,
-          rosterAt: true,
           extraClasses: { select: { classId: true, sectionId: true } },
         },
       }),
     }));
 
-    const inClass = rosterRanks(students);
-    const inSection = sectionRanks(students);
     const subjectName = new Map(subjects.flatMap((s) => [[s.id, s.name] as const, [s.name, s.name] as const]));
 
     return input.items.flatMap((item) => {
@@ -165,23 +161,9 @@ export class SubjectSheetsService {
         throw new BadRequestException(`The exam was not found for ${cls.name}. Reload the page and try again.`);
       }
 
-      const ranks = item.sectionId ? inSection : inClass;
-      const seated = students
-        .filter((s) => s.status === "ACTIVE" && studentSitsIn(s, cls.id, item.sectionId))
-        // Someone here as a second class has no number in this register and goes last.
-        .map((s) => ({ s, no: s.classId === cls.id ? (ranks.get(s.id) ?? Infinity) : Infinity }))
-        .sort((a, b) =>
-          input.order === "name"
-            ? a.s.fullName.trim().localeCompare(b.s.fullName.trim(), undefined, { sensitivity: "base" })
-            : a.no - b.no || a.s.fullName.localeCompare(b.s.fullName),
-        )
-        .map(({ s, no }) => ({ no, code: s.code, name: s.fullName.trim().replace(/\s+/g, " ") }));
-      // Sorted by name the register's numbers would jump about, so the sheet counts for itself.
-      let last = 0;
-      for (const row of seated) {
-        if (input.order === "name" || row.no === Infinity) row.no = last + 1;
-        last = row.no;
-      }
+      const seated = inNameOrder(
+        students.filter((s) => s.status === "ACTIVE" && studentSitsIn(s, cls.id, item.sectionId)),
+      ).map((s) => ({ no: s.serialNo, code: s.code, name: s.fullName.trim().replace(/\s+/g, " ") }));
 
       const facts = [
         { label: "Class", value: cls.name },

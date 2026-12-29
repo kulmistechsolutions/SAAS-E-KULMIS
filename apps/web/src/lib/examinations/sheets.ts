@@ -90,7 +90,6 @@ export interface SheetRequest {
   date: string;
   remarks: boolean;
   signatures: boolean;
-  order: "register" | "name";
   items: { classId: string; sectionId?: string | null; examId?: string; subjects: string[] }[];
 }
 

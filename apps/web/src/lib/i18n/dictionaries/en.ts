@@ -223,6 +223,7 @@ const core = {
     monitoring: "Monitoring",
     examGroups: "Exam Groups",
     examSheets: "Exam Sheets",
+    topStudents: "Top Students",
     examTimetable: "Timetable & Rooms",
     results: "Results",
     blockedStudents: "Blocked Students",

@@ -10,7 +10,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SmsAutoService } from "../sms/sms-auto.service";
 import { safeTimeZone } from "../common/time-zone.util";
 import { studentInClassWhere } from "../students/student-class.util";
-import { inRegisterOrder } from "../students/roster";
+import { inNameOrder } from "../students/roster";
 import { noteFor } from "./student-history";
 import {
   daysInMonth,
@@ -667,12 +667,9 @@ export class StudentAttendanceService {
       });
       const currentYear = cls?.academicYear.isActive ?? true;
       const markedIds = records.map((r) => r.studentId);
-      // In register order with each child's S/N, so the attendance sheet
-      // numbers students exactly as the students page does.
-      const students = await inRegisterOrder(
-        tx,
-        classId,
-        sectionId,
+      // A–Z with each child's S/N, so the attendance sheet numbers students
+      // exactly as the students page does.
+      const students = inNameOrder(
         await tx.student.findMany({
           where: currentYear
             ? { ...studentInClassWhere(classId, sectionId), status: "ACTIVE" }
@@ -746,10 +743,7 @@ export class StudentAttendanceService {
         columns.unshift({ id: null, name: "No shift", startTime: null });
       }
 
-      const students = await inRegisterOrder(
-        tx,
-        classId,
-        sectionId,
+      const students = inNameOrder(
         await tx.student.findMany({
           where: {
             OR: [

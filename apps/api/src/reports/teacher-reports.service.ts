@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { formatMoney } from "@ekulmis/shared";
@@ -79,7 +80,7 @@ export class TeacherReportsService {
     const teachers = await this.prisma.forTenant(schoolId, (tx) =>
       tx.teacher.findMany({
         where: this.teacherWhere(filters),
-        orderBy: [{ code: "asc" }],
+        orderBy: [{ fullName: "asc" }, { code: "asc" }],
         select: {
           code: true,
           fullName: true,
@@ -127,7 +128,7 @@ export class TeacherReportsService {
     const teachers = await this.prisma.forTenant(schoolId, (tx) =>
       tx.teacher.findMany({
         where: this.teacherWhere(filters),
-        orderBy: [{ code: "asc" }],
+        orderBy: [{ fullName: "asc" }, { code: "asc" }],
         select: {
           code: true,
           fullName: true,
@@ -250,7 +251,7 @@ export class TeacherReportsService {
         }))
         .sort(
           (a, b) =>
-            a.code.localeCompare(b.code) ||
+            compareNames(a.name, b.name) ||
             a.className.localeCompare(b.className) ||
             a.subject.localeCompare(b.subject),
         ),

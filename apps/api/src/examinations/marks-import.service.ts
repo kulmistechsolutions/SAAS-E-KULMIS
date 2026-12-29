@@ -116,7 +116,7 @@ export class MarksImportService {
               ...(exam.sectionId ? { sectionId: exam.sectionId } : {}),
               status: "ACTIVE",
             },
-            orderBy: [{ code: "asc" }],
+            orderBy: [{ fullName: "asc" }, { code: "asc" }],
             select: { id: true, code: true, altCode: true, fullName: true },
           }),
         );

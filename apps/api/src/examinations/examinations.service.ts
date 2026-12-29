@@ -31,7 +31,9 @@ import { SmsService } from "../sms/sms.service";
 import { SmsAutoService } from "../sms/sms-auto.service";
 import { StorageService } from "../storage/storage.service";
 import { studentInClassWhere } from "../students/student-class.util";
-import { inRegisterOrder } from "../students/roster";
+import { compareNames } from "../common/names";
+import { inNameOrder } from "../students/roster";
+import { combinedRows, examRows } from "./result-rows";
 import { removeSubjectsFromExam } from "./exam-subject-removal";
 import type { AuthUser } from "../auth/auth.types";
 import { whereStudentCode } from "../students/student-code";
@@ -1315,7 +1317,7 @@ export class ExaminationsService {
   }
 
   /**
-   * Active students in the exam's class + section, in register order with
+   * Active students in the exam's class + section, A–Z with
    * each one's S/N — the number the students page and the attendance sheet
    * show, so a teacher entering marks sees the same order and numbers.
    */
@@ -1323,10 +1325,7 @@ export class ExaminationsService {
     tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
     exam: { classId: string; sectionId: string | null },
   ) {
-    return inRegisterOrder(
-      tx,
-      exam.classId,
-      exam.sectionId,
+    return inNameOrder(
       await tx.student.findMany({
         where: {
           // Same null-vs-undefined distinction as refreshSubmissionStatuses —
@@ -1449,8 +1448,8 @@ export class ExaminationsService {
       })),
       ...(opts.withTotal === false ? [] : [{ key: "total", label: "Total", width: 44 }]),
     ];
-    const rows = students.map((st, i) => ({
-      sn: st.serialNo ?? i + 1,
+    const rows = students.map((st) => ({
+      sn: st.serialNo,
       code: st.code,
       name: st.fullName,
     })) as Record<string, string | number>[];
@@ -1865,7 +1864,7 @@ export class ExaminationsService {
       });
     }
 
-    return result.sort((a, b) => a.className.localeCompare(b.className));
+    return result.sort((a, b) => compareNames(a.className, b.className));
   }
 
   /** Subject-level monitoring for one class with optional section filter. */
@@ -2136,7 +2135,7 @@ export class ExaminationsService {
         });
       }
 
-      return result.sort((a, b) => a.className.localeCompare(b.className));
+      return result.sort((a, b) => compareNames(a.className, b.className));
     });
   }
 
@@ -2202,45 +2201,7 @@ export class ExaminationsService {
         name: es.subject.name,
       }));
 
-      let rows = students.map((st) => {
-        const subjectMarks: Record<string, number | null> = {};
-        const missingSubjects: string[] = [];
-        let totalObtained = 0;
-        let markedCount = 0;
-
-        for (const col of subjectCols) {
-          const val = markMap.get(`${st.id}_${col.subjectId}`) ?? null;
-          subjectMarks[col.subjectId] = val;
-          if (val === null) missingSubjects.push(col.name);
-          else {
-            totalObtained += val;
-            markedCount += 1;
-          }
-        }
-
-        const totalMax = subjectCols.length * exam.maxMarks;
-        const average = totalMax
-          ? Math.round((totalObtained / totalMax) * 1000) / 10
-          : 0;
-        const grade = markedCount ? gradeFromBands(average, cfg.bands) : "—";
-        const passed = markedCount > 0 ? average >= cfg.passingPercentage : false;
-        const complete = missingSubjects.length === 0;
-
-        return {
-          studentId: st.id,
-          studentCode: st.code,
-          studentName: st.fullName,
-          subjectMarks,
-          totalObtained,
-          totalMax,
-          average,
-          grade,
-          passed,
-          remark: !markedCount ? "—" : passed ? "Pass" : "Fail",
-          missingSubjects,
-          complete,
-        };
-      });
+      let rows = examRows(students, subjectCols, exam.maxMarks, markMap, cfg);
 
       // Class position by total, over the whole class or section — searching
       // for one student must not make them 1st.
@@ -2262,7 +2223,7 @@ export class ExaminationsService {
             // 1st first when ascending; ties keep A→Z order.
             return (
               ((positionOf.get(a.studentId) ?? 0) - (positionOf.get(b.studentId) ?? 0)) * dir ||
-              a.studentName.localeCompare(b.studentName)
+              compareNames(a.studentName, b.studentName)
             );
           case "total":
             return (a.totalObtained - b.totalObtained) * dir;
@@ -2272,7 +2233,7 @@ export class ExaminationsService {
             return a.grade.localeCompare(b.grade) * dir;
           case "name":
           default:
-            return a.studentName.localeCompare(b.studentName) * dir;
+            return compareNames(a.studentName, b.studentName) * dir;
         }
       });
 
@@ -2376,64 +2337,13 @@ export class ExaminationsService {
 
       const subjectNames = [
         ...new Set(exams.flatMap((e) => e.subjects.map((es) => es.subject.name))),
-      ].sort();
+      ].sort(compareNames);
       const subjectCols = subjectNames.map((name, i) => ({
         subjectId: `combined-${i}`,
         name,
       }));
 
-      let rows = students.map((st) => {
-        const subjectMarks: Record<string, number | null> = {};
-        const missingSubjects: string[] = [];
-        let sumPercent = 0;
-        let presentCount = 0;
-
-        for (const col of subjectCols) {
-          let weightSum = 0;
-          let weightedPct = 0;
-          let present = false;
-          for (const exam of exams) {
-            const es = exam.subjects.find((s) => s.subject.name === col.name);
-            if (!es) continue;
-            const obtained = markMap.get(`${exam.id}_${st.id}_${es.subjectId}`);
-            if (obtained == null || exam.maxMarks <= 0) continue;
-            present = true;
-            const pct = (obtained / exam.maxMarks) * 100;
-            weightedPct += pct * exam.weightPercent;
-            weightSum += exam.weightPercent;
-          }
-          if (present && weightSum > 0) {
-            const combined = Math.round((weightedPct / weightSum) * 10) / 10;
-            subjectMarks[col.subjectId] = combined;
-            sumPercent += combined;
-            presentCount += 1;
-          } else {
-            subjectMarks[col.subjectId] = null;
-            missingSubjects.push(col.name);
-          }
-        }
-
-        const average =
-          presentCount > 0 ? Math.round((sumPercent / presentCount) * 10) / 10 : 0;
-        const grade = presentCount ? gradeFromBands(average, cfg.bands) : "—";
-        const passed = presentCount > 0 ? average >= cfg.passingPercentage : false;
-        const complete = missingSubjects.length === 0;
-
-        return {
-          studentId: st.id,
-          studentCode: st.code,
-          studentName: st.fullName,
-          subjectMarks,
-          totalObtained: Math.round(sumPercent * 10) / 10,
-          totalMax: subjectCols.length * 100,
-          average,
-          grade,
-          passed,
-          remark: !presentCount ? "—" : passed ? "Pass" : "Fail",
-          missingSubjects,
-          complete,
-        };
-      });
+      let rows = combinedRows(students, subjectCols, exams, markMap, cfg);
 
       // Class position by total, over the whole class or section — searching
       // for one student must not make them 1st.
@@ -2455,7 +2365,7 @@ export class ExaminationsService {
             // 1st first when ascending; ties keep A→Z order.
             return (
               ((positionOf.get(a.studentId) ?? 0) - (positionOf.get(b.studentId) ?? 0)) * dir ||
-              a.studentName.localeCompare(b.studentName)
+              compareNames(a.studentName, b.studentName)
             );
           case "total":
             return (a.totalObtained - b.totalObtained) * dir;
@@ -2465,7 +2375,7 @@ export class ExaminationsService {
             return a.grade.localeCompare(b.grade) * dir;
           case "name":
           default:
-            return a.studentName.localeCompare(b.studentName) * dir;
+            return compareNames(a.studentName, b.studentName) * dir;
         }
       });
 
@@ -3137,7 +3047,7 @@ export class ExaminationsService {
             failed: c.failed,
             passRate: c.n ? round1((c.passed / c.n) * 100) : 0,
           }))
-          .sort((a, b) => a.className.localeCompare(b.className)),
+          .sort((a, b) => compareNames(a.className, b.className)),
       };
     });
   }

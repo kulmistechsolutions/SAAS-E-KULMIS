@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
+import { printsAnyName } from "./pdf-text";
 import { printImage } from "./print-image";
 import { planColumns } from "./table-layout";
 
@@ -73,7 +74,7 @@ export class DocumentsService {
     opts = { ...opts, bannerBuffer, logoBuffer };
     const M = 36;
     // Measured with the faces the table is printed in.
-    const ruler = new PDFDocument({ size: "A4", autoFirstPage: false });
+    const ruler = printsAnyName(new PDFDocument({ size: "A4", autoFirstPage: false }));
     const plan = planColumns(
       {
         head: (t, size) => ruler.font("Helvetica-Bold").fontSize(size).widthOfString(t),
@@ -87,13 +88,15 @@ export class DocumentsService {
       },
     );
     return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({
-        margin: M,
-        size: "A4",
-        layout: plan.landscape ? "landscape" : "portrait",
-        // Page numbers are stamped after the last row, once the total is known.
-        bufferPages: true,
-      });
+      const doc = printsAnyName(
+        new PDFDocument({
+          margin: M,
+          size: "A4",
+          layout: plan.landscape ? "landscape" : "portrait",
+          // Page numbers are stamped after the last row, once the total is known.
+          bufferPages: true,
+        }),
+      );
       const chunks: Buffer[] = [];
       doc.on("data", (c) => chunks.push(c));
       doc.on("end", () => resolve(Buffer.concat(chunks)));

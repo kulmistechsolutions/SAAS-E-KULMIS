@@ -23,12 +23,11 @@ export interface Student {
   id: string;
   code: string;
   /**
-   * Place in the class register: 1 for the first to join the class, a new
-   * student at the end. Computed by the server across the whole class, so a
+   * Place in the class, A–Z. Computed by the server across the whole class, so a
    * filtered list still shows the student's real number.
    */
   serialNo?: number | null;
-  /** The same register order counted from 1 within the student's section. */
+  /** The same A–Z order counted from 1 within the student's section. */
   sectionSerialNo?: number | null;
   fullName: string;
   gender: Gender;

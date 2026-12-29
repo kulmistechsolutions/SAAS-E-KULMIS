@@ -15,7 +15,7 @@ import type {
   UpdateStudentInput,
 } from "@ekulmis/shared";
 import { AuditService } from "../audit/audit.service";
-import { rosterRanks, sectionRanks, spreadTies } from "./roster";
+import { rosterRanks, sectionRanks } from "./roster";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import {
@@ -255,7 +255,6 @@ export class StudentsService {
     replace?: {
       studentId: string;
       keepCode: boolean;
-      keepSerial: boolean;
       by?: { userId: string; username?: string; role?: string };
     },
   ) {
@@ -271,7 +270,6 @@ export class StudentsService {
       fullName: string;
       serialNo: number;
       keptCode: boolean;
-      keptSerial: boolean;
     } | null;
     const registerOnce = () =>
       this.prisma.forTenant(schoolId, async (tx) => {
@@ -284,7 +282,6 @@ export class StudentsService {
           fullName: string;
           classId: string;
           parentId: string;
-          rosterAt: Date;
           photoKey: string | null;
           serialNo: number;
         } | null = null;
@@ -297,40 +294,12 @@ export class StudentsService {
               fullName: true,
               classId: true,
               parentId: true,
-              rosterAt: true,
               photoKey: true,
             },
           });
           if (!row) throw new NotFoundException("The student to replace was not found");
-          // Their S/N is a place in their class; it means nothing in another.
-          if (replace.keepSerial && dto.classId !== row.classId) {
-            throw new BadRequestException(
-              "To keep the S/N, the new student must go into the same class.",
-            );
-          }
           const serials = await this.serialsFor(tx as unknown as PrismaClient, [row.classId]);
           old = { ...row, serialNo: serials.get(row.id) ?? 0 };
-
-          if (replace.keepSerial) {
-            // Students who joined in the same instant (an import) are ordered
-            // by ID; a newcomer with a new ID would sort to the end of that
-            // group. Give each of them a moment of their own first.
-            const tied = await tx.student.findMany({
-              where: { classId: row.classId, rosterAt: row.rosterAt },
-              select: { id: true, code: true },
-            });
-            if (tied.length > 1) {
-              const spread = spreadTies(row.rosterAt, tied);
-              for (const t of tied) {
-                if (t.id === row.id) continue;
-                await tx.student.update({
-                  where: { id: t.id },
-                  data: { rosterAt: spread.get(t.id)! },
-                });
-              }
-              old.rosterAt = spread.get(row.id)!;
-            }
-          }
           await tx.student.delete({ where: { id: row.id } });
         }
 
@@ -462,9 +431,6 @@ export class StudentsService {
             feeStartMode: dto.feeStartMode ?? null,
             feeAgreementAmount: dto.agreementAmount ?? null,
             feeWaived: dto.feeWaived ?? false,
-            // Taking the old student's moment takes their place in the class
-            // register; otherwise the default, now, puts them at the end.
-            ...(old && replace?.keepSerial ? { rosterAt: old.rosterAt } : {}),
           },
           include: studentInclude,
         });
@@ -483,7 +449,6 @@ export class StudentsService {
             fullName: old.fullName,
             serialNo: old.serialNo,
             keptCode: !!replace?.keepCode,
-            keptSerial: !!replace?.keepSerial,
           };
         }
 
@@ -522,7 +487,6 @@ export class StudentsService {
           newCode: result.student.code,
           newName: result.student.fullName,
           keptCode: r.keptCode,
-          keptSerial: r.keptSerial,
         },
       });
     }
@@ -588,12 +552,11 @@ export class StudentsService {
     return this.register(schoolId, dto.student, {
       studentId,
       keepCode: dto.keepCode,
-      keepSerial: dto.keepSerial,
       by,
     });
   }
 
-  /** S/N for every student in these classes, by the class register. */
+  /** S/N for every student in these classes: A–Z within each. */
   private async serialsFor(
     tx: PrismaClient,
     classIds: string[],
@@ -605,7 +568,7 @@ export class StudentsService {
   private rosterRows(tx: PrismaClient, classIds: string[]) {
     return tx.student.findMany({
       where: { classId: { in: classIds } },
-      select: { id: true, classId: true, sectionId: true, rosterAt: true, code: true },
+      select: { id: true, classId: true, sectionId: true, fullName: true, code: true, status: true },
     });
   }
 
@@ -614,7 +577,7 @@ export class StudentsService {
    *
    * Ranked over the whole class, not over the rows asked for: a list filtered
    * to girls, or to one section, must still show each student's number in the
-   * class register rather than their position in the filtered list.
+   * class rather than their position in the filtered list.
    */
   async withSerials<T extends { id: string; classId: string }>(
     schoolId: string,
@@ -631,7 +594,7 @@ export class StudentsService {
           );
     const ranks = rosterRanks(register);
     // A list narrowed to one section numbers that section from 1, in the
-    // same register order; the class S/N stays for the class view.
+    // same A–Z order; the class S/N stays for the class view.
     const inSection = sectionRanks(register);
     return rows.map((r) => ({
       ...r,
@@ -1059,10 +1022,7 @@ export class StudentsService {
           placeOfBirth: dto.placeOfBirth,
           motherName: dto.motherName,
           classId: dto.classId,
-          // Moved into another class on their own, a student joins the end of
-          // its register like any newcomer — not the middle, by the date they
-          // first enrolled, which would renumber everyone after them. Whole
-          // classes moved by a promotion keep their order instead.
+          // When they joined this class. Lists run A–Z, so it moves nobody.
           ...(dto.classId !== undefined && dto.classId !== current.classId
             ? { rosterAt: new Date() }
             : {}),

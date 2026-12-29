@@ -502,9 +502,9 @@ export async function registerStudent(
     photo?: StudentPhotoChange;
     /**
      * Register in the place of this student, who is deleted in the same step.
-     * Keep their ID, their S/N, both or neither.
+     * The new student may keep their ID.
      */
-    replace?: { studentId: string; keepCode: boolean; keepSerial: boolean };
+    replace?: { studentId: string; keepCode: boolean };
   },
 ): Promise<RegisterResult> {
   await ensureAcademicsLoaded();
@@ -591,7 +591,6 @@ export async function registerStudent(
     const res = opts?.replace
       ? await apiReplaceStudent(opts.replace.studentId, body, {
           keepCode: opts.replace.keepCode,
-          keepSerial: opts.replace.keepSerial,
         })
       : await apiRegisterStudent(body);
 

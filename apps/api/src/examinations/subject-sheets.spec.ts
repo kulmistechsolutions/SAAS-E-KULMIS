@@ -112,39 +112,37 @@ function service() {
 describe("who is on a sheet", () => {
   const codes = (s: SubjectSheet) => s.students.map((x) => `${x.no}:${x.code}`);
 
-  it("lists the active students in register order, a second-class student last", async () => {
+  it("lists the active students A–Z, a second-class student among them", async () => {
     const { svc } = service();
     const [maths, english] = await svc.sheets("s", {
-      order: "register",
       items: [{ classId: "c1", sectionId: "a", examId: "e1", subjects: ["Maths", "e"] }],
     });
-    expect(maths!.students.map((x) => x.code)).toEqual(["S1", "S3", "S5"]);
-    expect(new Set(maths!.students.map((x) => x.no)).size).toBe(3);
+    expect(codes(maths!)).toEqual(["1:S3", "2:S1", "3:S5"]);
     expect(maths!.maxMarks).toBe(40);
     expect(english!.subject).toBe("English");
   });
-  it("counts for itself when sorted by name", async () => {
+  it("counts from 1 in that order", async () => {
     const { svc } = service();
-    const [one] = await svc.sheets("s", { order: "name", items: [{ classId: "c1", sectionId: "a", subjects: ["m"] }] });
+    const [one] = await svc.sheets("s", { items: [{ classId: "c1", sectionId: "a", subjects: ["m"] }] });
     expect(codes(one!)).toEqual(["1:S3", "2:S1", "3:S5"]);
   });
   it("can print the students who are in no section", async () => {
     const { svc } = service();
-    const [one] = await svc.sheets("s", { order: "register", items: [{ classId: "c1", sectionId: null, subjects: ["m"] }] });
+    const [one] = await svc.sheets("s", { items: [{ classId: "c1", sectionId: null, subjects: ["m"] }] });
     expect(one!.students.map((x) => x.code)).toEqual(["S4"]);
     const seats = await svc.seats("s");
     expect(seats).toContainEqual({ classId: "c1", sectionId: null, students: 1 });
   });
   it("only ever asks for the school's own records", async () => {
     const { svc, asked, forTenant } = service();
-    await svc.sheets("mine", { order: "register", items: [{ classId: "c1", examId: "e1", subjects: ["m"] }] });
+    await svc.sheets("mine", { items: [{ classId: "c1", examId: "e1", subjects: ["m"] }] });
     expect(forTenant.mock.calls.map((c) => c[0])).toEqual(["mine"]);
     expect(asked).toHaveLength(4);
     expect(asked.every((w) => w.schoolId === "mine")).toBe(true);
   });
   it("refuses what the school does not have", async () => {
     const { svc } = service();
-    const ask = (item: object) => svc.sheets("s", { order: "register", items: [{ classId: "c1", subjects: ["m"], ...item }] });
+    const ask = (item: object) => svc.sheets("s", { items: [{ classId: "c1", subjects: ["m"], ...item }] });
     await expect(ask({ classId: "other" })).rejects.toThrow("not found");
     await expect(ask({ sectionId: "b" })).rejects.toThrow("not found");
     await expect(ask({ examId: "e2" })).rejects.toThrow("not found");

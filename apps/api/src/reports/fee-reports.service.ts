@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { formatMoney } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
@@ -120,7 +121,7 @@ export class FeeReportsService {
         }
         return true;
       })
-      .sort((a, b) => a.code.localeCompare(b.code))
+      .sort((a, b) => compareNames(a.fullName, b.fullName) || a.code.localeCompare(b.code))
       .map((p) => ({
         student: {
           id: p.studentId,

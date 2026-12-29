@@ -222,6 +222,7 @@ const curated: PartialDictionary = {
     monitoring: "Kormeerka",
     examGroups: "Kooxaha Imtixaanka",
     examSheets: "Warqadaha Imtixaanka",
+    topStudents: "Ardayda Ugu Sarreeya",
     examTimetable: "Jadwalka & Qolalka",
     results: "Natiijooyinka",
     blockedStudents: "Ardayda la Xannibay",

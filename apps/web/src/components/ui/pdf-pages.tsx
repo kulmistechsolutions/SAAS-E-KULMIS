@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useT } from "@/lib/i18n/provider";
 
 /**
  * A PDF drawn page by page onto canvases with pdf.js.
@@ -11,6 +12,7 @@ import { Loader2 } from "lucide-react";
  * ourselves looks the same everywhere.
  */
 export function PdfPages({ blob, className }: { blob: Blob | null; className?: string }) {
+  const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
@@ -18,8 +20,8 @@ export function PdfPages({ blob, className }: { blob: Blob | null; className?: s
     const el = host.current;
     if (!blob || !el) return;
     let cancelled = false;
-    setState("loading");
-    el.innerHTML = "";
+    // Pages already on show stay until the new ones are drawn.
+    setState(el.childElementCount ? "ready" : "loading");
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
@@ -46,13 +48,17 @@ export function PdfPages({ blob, className }: { blob: Blob | null; className?: s
           canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
           canvas.style.maxWidth = "100%";
           canvas.className = "mx-auto mb-3 block bg-white shadow-md";
-          el.appendChild(canvas);
           await page.render({ canvasContext: canvas.getContext("2d")!, viewport }).promise;
-          if (n === 1 && !cancelled) setState("ready");
+          if (cancelled) return;
+          if (n === 1) el.replaceChildren(canvas);
+          else el.appendChild(canvas);
+          if (n === 1) setState("ready");
         }
         if (!cancelled) setState("ready");
       } catch {
-        if (!cancelled) setState("error");
+        if (cancelled) return;
+        el.replaceChildren();
+        setState("error");
       }
     })();
     return () => {
@@ -64,12 +70,12 @@ export function PdfPages({ blob, className }: { blob: Blob | null; className?: s
     <div className={`relative overflow-y-auto rounded-xl border bg-muted p-3 ${className ?? ""}`}>
       {state === "loading" && (
         <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-          <Loader2 className="me-2 h-4 w-4 animate-spin" /> Preparing preview…
+          <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t("examinationsSheets.previewLoading")}
         </div>
       )}
       {state === "error" && (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          The preview could not be drawn here. Use Download or Print to open the PDF.
+          {t("examinationsSheets.previewFailed")}
         </p>
       )}
       <div ref={host} />

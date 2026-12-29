@@ -285,7 +285,7 @@ export class PromotionsService {
     return this.prisma.forTenant(schoolId, (tx) =>
       tx.student.findMany({
         where: { status: "GRADUATED" },
-        orderBy: { updatedAt: "desc" },
+        orderBy: { fullName: "asc" },
         include: {
           class: { select: { name: true } },
           section: { select: { name: true } },

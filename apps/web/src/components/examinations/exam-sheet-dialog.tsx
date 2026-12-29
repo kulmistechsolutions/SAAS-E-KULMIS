@@ -12,7 +12,7 @@ import { toast } from "@/lib/toast";
 
 /**
  * The exam sheet of one class as a PDF, on the school's letterhead: every
- * student in register order with a blank column for each subject chosen here,
+ * student A–Z with a blank column for each subject chosen here,
  * for marks written by hand in the hall and typed in later.
  */
 export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose: () => void }) {
@@ -222,7 +222,7 @@ export function ExamSheetDialog({ exam, onClose }: { exam: Exam | null; onClose:
 
         <p className="text-xs text-muted-foreground">
           Printed on the school&apos;s letterhead (banner or logo from Settings), with every active student of
-          the class in register order and signature lines at the bottom.
+          the class A–Z and signature lines at the bottom.
         </p>
       </div>
       )}

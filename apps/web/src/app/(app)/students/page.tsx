@@ -103,9 +103,7 @@ export default function StudentsPage() {
   const [section, setSection] = useState("");
   const [gender, setGender] = useState("");
   const [status, setStatus] = useState("");
-  // The class register by default — each class from S/N 1 up, a new student
-  // at the end of theirs. The list used to open newest-first and number its
-  // rows, so registering a sixth student made the newcomer "1".
+  // Class by class, each A–Z from S/N 1 up.
   const [sortKey, setSortKey] = useState<SortKey>("serial");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);

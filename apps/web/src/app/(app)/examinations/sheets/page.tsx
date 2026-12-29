@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, FileDown, FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react";
+import { FileDown, FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react";
 import { AcademicYearSelect } from "@/components/academics/academic-year-select";
 import { DivisionField } from "@/components/academics/division-select";
 import { ExamNavBar } from "@/components/examinations/widgets";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { PdfPages } from "@/components/ui/pdf-pages";
 import { Select } from "@/components/ui/select";
 import { classesForYear, useAcademicsState } from "@/lib/academics/store";
@@ -51,11 +50,13 @@ export default function ExamSheetsPage() {
   const [subjectsOn, setSubjectsOn] = useState<Set<string> | null>(null);
   const [remarks, setRemarks] = useState(true);
   const [signatures, setSignatures] = useState(true);
-  const [order, setOrder] = useState<"register" | "name">("register");
   const [seats, setSeats] = useState<Seat[] | null>(null);
   const [seatsFailed, setSeatsFailed] = useState(false);
-  const [busy, setBusy] = useState<"" | "preview" | "print" | "pdf" | "docx">("");
+  const [busy, setBusy] = useState<"" | "print" | "pdf" | "docx">("");
   const [preview, setPreview] = useState<Blob | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const loadSeats = useCallback(async () => {
     setSeatsFailed(false);
@@ -110,6 +111,30 @@ export default function ExamSheetsPage() {
   const allSubjects = subjects.length > 0 && subjects.every(isOn);
   const blocked = count === 0 || count > MAX_SHEETS || busy !== "";
 
+  // The preview follows the choices by itself, a moment after the last one.
+  const looked = JSON.stringify({ remarks, signatures, items: firstSheets(items, PREVIEW) });
+  useEffect(() => {
+    const ask = JSON.parse(looked) as Pick<SheetRequest, "remarks" | "signatures" | "items">;
+    setPreviewFailed(false);
+    if (ask.items.length === 0) {
+      setPreview(null);
+      setDrawing(false);
+      return;
+    }
+    let current = true;
+    setDrawing(true);
+    const wait = setTimeout(() => {
+      apiSubjectSheets({ format: "pdf", date: today(), ...ask })
+        .then(({ blob }) => current && setPreview(blob))
+        .catch(() => current && setPreviewFailed(true))
+        .finally(() => current && setDrawing(false));
+    }, 500);
+    return () => {
+      current = false;
+      clearTimeout(wait);
+    };
+  }, [looked, attempt]);
+
   const toggleGroup = (key: string) =>
     setGroupsOn((prev) => {
       const next = new Set(prev);
@@ -123,7 +148,7 @@ export default function ExamSheetsPage() {
       return next;
     });
 
-  async function run(action: "preview" | "print" | "pdf" | "docx") {
+  async function run(action: "print" | "pdf" | "docx") {
     // Opened during the click itself; a browser blocks it once we have waited.
     const tab = action === "print" ? window.open("", "_blank") : null;
     if (action === "print" && !tab) return toast(t("examinationsSheets.popup"), "error");
@@ -134,10 +159,8 @@ export default function ExamSheetsPage() {
         date: today(),
         remarks,
         signatures,
-        order,
-        items: action === "preview" ? firstSheets(items, PREVIEW) : items,
+        items,
       });
-      if (action === "preview") return setPreview(blob);
       const url = URL.createObjectURL(blob);
       if (tab) {
         tab.location.href = url;
@@ -161,7 +184,7 @@ export default function ExamSheetsPage() {
 
   if (!mounted) return null;
 
-  const icon = (action: typeof busy, Icon: typeof Eye) =>
+  const icon = (action: typeof busy, Icon: typeof Printer) =>
     busy === action ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Icon className="me-2 h-4 w-4" />;
   const label = "mb-1 block text-xs font-medium text-muted-foreground";
   const tick = (on: boolean) =>
@@ -185,7 +208,7 @@ export default function ExamSheetsPage() {
 
       <ExamNavBar />
 
-      <div className="grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <span className={label}>{t("examinationsSheets.academicYear")}</span>
           <AcademicYearSelect value={year} onChange={setYear} />
@@ -203,13 +226,6 @@ export default function ExamSheetsPage() {
             ))}
           </Select>
         </label>
-        <label>
-          <span className={label}>{t("examinationsSheets.order")}</span>
-          <Select value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
-            <option value="register">{t("examinationsSheets.orderRegister")}</option>
-            <option value="name">{t("examinationsSheets.orderName")}</option>
-          </Select>
-        </label>
       </div>
 
       {seatsFailed && (
@@ -221,39 +237,39 @@ export default function ExamSheetsPage() {
         </p>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Panel
-          title={`${t("examinationsSheets.classes")} (${chosen.length}/${groups.length})`}
-          action={allGroups ? t("examinationsSheets.clearAll") : t("examinationsSheets.selectAll")}
-          onAction={() => setGroupsOn(allGroups ? new Set() : new Set(groups.map((g) => g.key)))}
-          empty={
-            groups.length > 0
-              ? ""
-              : academics.academicYears.length === 0
-                ? t("academicsAcademicYearSelect.loading")
-                : t("examinationsSheets.noClasses")
-          }
-        >
-          {groups.map((g) => (
-            <label key={g.key} className={tick(groupsOn.has(g.key))}>
-              <input type="checkbox" className={box} checked={groupsOn.has(g.key)} onChange={() => toggleGroup(g.key)} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium" title={g.className} dir="auto">
-                  {g.className}
-                  {g.sectionName ? ` — ${g.sectionName}` : ""}
-                  {g.sectionId === null ? ` — ${t("examinationsSheets.noSection")}` : ""}
-                </span>
-                {g.students !== null && (
-                  <span className="block text-xs text-muted-foreground">
-                    {fill(t("examinationsSheets.students"), { n: g.students })}
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
-        </Panel>
-
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="space-y-6">
+          <Panel
+            title={`${t("examinationsSheets.classes")} (${chosen.length}/${groups.length})`}
+            action={allGroups ? t("examinationsSheets.clearAll") : t("examinationsSheets.selectAll")}
+            onAction={() => setGroupsOn(allGroups ? new Set() : new Set(groups.map((g) => g.key)))}
+            empty={
+              groups.length > 0
+                ? ""
+                : academics.academicYears.length === 0
+                  ? t("academicsAcademicYearSelect.loading")
+                  : t("examinationsSheets.noClasses")
+            }
+          >
+            {groups.map((g) => (
+              <label key={g.key} className={tick(groupsOn.has(g.key))}>
+                <input type="checkbox" className={box} checked={groupsOn.has(g.key)} onChange={() => toggleGroup(g.key)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium" title={g.className} dir="auto">
+                    {g.className}
+                    {g.sectionName ? ` — ${g.sectionName}` : ""}
+                    {g.sectionId === null ? ` — ${t("examinationsSheets.noSection")}` : ""}
+                  </span>
+                  {g.students !== null && (
+                    <span className="block text-xs text-muted-foreground">
+                      {fill(t("examinationsSheets.students"), { n: g.students })}
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </Panel>
+
           <Panel
             title={`${t("examinationsSheets.subjects")} (${subjects.filter(isOn).length}/${subjects.length})`}
             action={allSubjects ? t("examinationsSheets.clearAll") : t("examinationsSheets.selectAll")}
@@ -295,6 +311,41 @@ export default function ExamSheetsPage() {
             </div>
           </div>
         </div>
+
+        <section className="rounded-2xl border bg-card p-4 shadow-sm lg:sticky lg:top-4">
+          <div className="mb-3 flex min-h-6 items-center justify-between gap-3">
+            <h2 className="font-semibold">{t("examinationsSheets.preview")}</h2>
+            {drawing ? (
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            ) : (
+              preview &&
+              count > PREVIEW && (
+                <span className="text-end text-xs text-muted-foreground">
+                  {fill(t("examinationsSheets.previewFirst"), { n: PREVIEW, total: count })}
+                </span>
+              )
+            )}
+          </div>
+          {previewFailed ? (
+            <div className="rounded-xl border border-dashed px-4 py-16 text-center text-sm text-muted-foreground">
+              {t("examinationsSheets.failed")}{" "}
+              <button
+                type="button"
+                className="font-semibold text-primary underline"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t("examinationsSheets.retry")}
+              </button>
+            </div>
+          ) : count === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-20 text-center text-sm text-muted-foreground">
+              <FileText className="h-10 w-10 opacity-40" />
+              {t("examinationsSheets.previewEmpty")}
+            </div>
+          ) : (
+            <PdfPages blob={preview} className="h-[70vh] lg:h-[calc(100vh-14rem)]" />
+          )}
+        </section>
       </div>
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3 shadow-lg sm:px-5">
@@ -310,11 +361,7 @@ export default function ExamSheetsPage() {
               ? fill(t("examinationsSheets.tooMany"), { n: MAX_SHEETS })
               : fill(t("examinationsSheets.sheetCount"), { n: count })}
         </p>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Button variant="outline" disabled={blocked} onClick={() => void run("preview")}>
-            {icon("preview", Eye)}
-            {t("examinationsSheets.preview")}
-          </Button>
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
           <Button variant="outline" disabled={blocked} onClick={() => void run("print")}>
             {icon("print", Printer)}
             {t("examinationsSheets.print")}
@@ -329,18 +376,6 @@ export default function ExamSheetsPage() {
           </Button>
         </div>
       </div>
-
-      <Dialog
-        open={!!preview}
-        onClose={() => setPreview(null)}
-        title={t("examinationsSheets.preview")}
-        description={
-          count > PREVIEW ? fill(t("examinationsSheets.previewFirst"), { n: PREVIEW, total: count }) : undefined
-        }
-        className="max-w-4xl"
-      >
-        <PdfPages blob={preview} className="h-[72vh]" />
-      </Dialog>
     </div>
   );
 }

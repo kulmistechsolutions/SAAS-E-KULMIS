@@ -98,7 +98,14 @@ export class PdfText {
     text: string,
     x: number,
     y: number,
-    opts: { width: number; size: number; bold?: boolean; align?: "left" | "center" | "right"; color?: string },
+    opts: {
+      width: number;
+      size: number;
+      bold?: boolean;
+      align?: "left" | "center" | "right";
+      /** null keeps the colour the document is already drawing in. */
+      color?: string | null;
+    },
   ): void {
     const bold = opts.bold ?? false;
     let shown = text;
@@ -117,10 +124,72 @@ export class PdfText {
     let at = x + (opts.align === "center" ? spare / 2 : opts.align === "right" ? spare : 0);
     for (const { run, width } of m.runs) {
       const o = this.use(run, size, bold);
-      this.doc
-        .fillColor(opts.color ?? "#111827")
-        .text(run.text, at, y, { ...o, lineBreak: false, baseline: "alphabetic" });
+      if (opts.color !== null) this.doc.fillColor(opts.color ?? "#111827");
+      this.doc.text(run.text, at, y, { ...o, lineBreak: false, baseline: "alphabetic" });
       at += width + m.gap;
     }
   }
+}
+
+/**
+ * Makes a document that writes in Helvetica able to print any name.
+ *
+ * Helvetica holds only Western letters, so an Arabic name came out as a row of
+ * odd signs. Text it can write is still written exactly as before; the rest
+ * goes through PdfText, in the size, weight and colour already set.
+ */
+export function printsAnyName(doc: PDFKit.PDFDocument): PDFKit.PDFDocument {
+  const inner = doc as unknown as { _font: { name: string }; _fontSize: number };
+  const write = doc.text.bind(doc) as (...a: unknown[]) => PDFKit.PDFDocument;
+  const measure = doc.widthOfString.bind(doc);
+  const pdf = new PdfText(doc);
+  let busy = false;
+
+  /** Do it with PdfText, then put the font back as it was. */
+  const own = <T>(run: (size: number, bold: boolean) => T): T => {
+    const { name } = inner._font;
+    const size = inner._fontSize;
+    busy = true;
+    try {
+      return run(size, /bold/i.test(name));
+    } finally {
+      busy = false;
+      doc.font(name).fontSize(size);
+    }
+  };
+
+  doc.widthOfString = ((text: string, options?: PDFKit.Mixins.TextOptions) =>
+    busy || PLAIN.test(text)
+      ? measure(text, options)
+      : own((size, bold) => pdf.width(text, size, bold))) as typeof doc.widthOfString;
+
+  doc.text = ((text: string, x?: unknown, y?: unknown, options?: PDFKit.Mixins.TextOptions) => {
+    if (busy || typeof x !== "number" || typeof y !== "number" || PLAIN.test(text.replace(/\s/g, " "))) {
+      return write(text, x, y, options);
+    }
+    return own((size, bold) => {
+      const width = options?.width ?? doc.page.width - doc.page.margins.right - x;
+      const align = options?.align === "justify" ? "left" : (options?.align as "left" | "center" | "right" | undefined);
+      const oneLine = options?.lineBreak === false || options?.ellipsis;
+      const lines = oneLine ? [text] : text.split("\n").flatMap((l) => wrap(l, width, (t) => pdf.width(t, size, bold)));
+      lines.forEach((l, i) =>
+        // Helvetica's letters stand 0.718 of the size above the line.
+        pdf.line(l, x, y + size * (0.718 + 1.2 * i), { width, size, bold, align, color: null }),
+      );
+      doc.x = x;
+      doc.y = y + size * 1.2 * lines.length;
+      return doc;
+    });
+  }) as typeof doc.text;
+  return doc;
+}
+
+function wrap(text: string, width: number, measure: (t: string) => number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && measure(`${last} ${word}`) <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
 }

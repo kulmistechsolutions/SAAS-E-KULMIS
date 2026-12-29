@@ -1,3 +1,4 @@
+import { compareNames } from "../common/names";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ReportData } from "./fee-reports.service";
@@ -215,9 +216,9 @@ export class AttendanceReportsService {
           .sort(
             (a, b) =>
               a.class.orderIndex - b.class.orderIndex ||
-              a.class.name.localeCompare(b.class.name) ||
+              compareNames(a.class.name, b.class.name) ||
               (a.section?.name ?? "").localeCompare(b.section?.name ?? "") ||
-              a.fullName.localeCompare(b.fullName),
+              compareNames(a.fullName, b.fullName),
           )
           .map((s) => ({
             id: s.id,
@@ -417,6 +418,13 @@ export class AttendanceReportsService {
         const s = studentById.get(id);
         return s ? s.fullName.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) : false;
       });
+      // Class by class, A–Z.
+      const whose = (id: string) => studentById.get(id);
+      entries.sort(
+        ([a], [b]) =>
+          compareNames(whose(a)?.class.name ?? "", whose(b)?.class.name ?? "") ||
+          compareNames(whose(a)?.fullName ?? "", whose(b)?.fullName ?? ""),
+      );
 
       const totalRate =
         entries.length > 0
