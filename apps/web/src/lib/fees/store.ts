@@ -373,11 +373,22 @@ export function studentCharges(
 }
 
 /** What a student has actually paid across the months up to and including one. */
-function paidUpTo(studentId: string, upToMonth: string): number {
-  const s = ensure();
-  return s.charges
-    .filter((c) => c.studentId === studentId && c.monthKey <= upToMonth)
-    .reduce((sum, c) => sum + c.amountPaid, 0);
+/**
+ * Whether any one month, up to this one, is itself part-paid.
+ *
+ * The same question the engine asks. "Has this family paid anything" is a
+ * different one: the day MAANKAAB set January up, 87 families who had paid
+ * December in full were counted as Partial because December's money was there
+ * and January's was not.
+ */
+function hasPartPaidMonth(studentId: string, upToMonth: string): boolean {
+  return studentCharges(studentId).some(
+    (c) =>
+      c.status !== "INACTIVE" &&
+      c.monthKey <= upToMonth &&
+      c.amountPaid > 0 &&
+      c.balance > 0,
+  );
 }
 
 export function getFeeBillingMode(): "MONTHLY" | "ACADEMIC_YEAR" {
@@ -440,8 +451,7 @@ export function aggregateStudentStatus(
 
   const outstanding = outstandingBalance(studentId, monthKeyArg);
   if (outstanding > 0) {
-    const charge = studentCharges(studentId).find((c) => c.monthKey === monthKeyArg);
-    if (charge && charge.amountPaid > 0) return { status: "PARTIAL" };
+    if (hasPartPaidMonth(studentId, monthKeyArg)) return { status: "PARTIAL" };
     return { status: "UNPAID" };
   }
 
@@ -933,10 +943,9 @@ export function dashboardSummary(
     const out = outstandingBalance(st.id, month);
     if (adv > 0) advance += 1;
     else if (out === 0) fullyPaid += 1;
-    // "Partial" means some money came in. Someone who has paid nothing is
-    // unpaid, and lumping the two together made the dashboard say a school had
-    // no unpaid families while a hundred owed it everything.
-    else if (paidUpTo(st.id, month) > 0) partial += 1;
+    // "Partial" means a month somebody part-paid. A month owed in full is
+    // unpaid, whatever was settled before it.
+    else if (hasPartPaidMonth(st.id, month)) partial += 1;
     else unpaid += 1;
   }
 

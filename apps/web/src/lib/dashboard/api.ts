@@ -24,7 +24,13 @@ export interface AdminDashboardResponse {
   };
   teacherAttendanceToday: { present: number; absent: number };
   fees: {
+    /** Owed on every month the school has set up, next month included. */
     totalOutstanding: number;
+    /** The last month set up, and its own share of that total. */
+    billedMonth?: string | null;
+    billedMonthOutstanding?: number;
+    /** True when that month has not started yet. */
+    billedAhead?: boolean;
     outstandingThisMonth: number;
     collectedToday: number;
     collectedThisMonth: number;

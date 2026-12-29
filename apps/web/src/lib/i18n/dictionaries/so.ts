@@ -254,6 +254,7 @@ const curated: PartialDictionary = {
     totalClasses: "Wadarta Fasallada",
     totalSubjects: "Wadarta Maadooyinka",
     feesOutstanding: "Khidmadaha La Sugayo",
+    earlierMonths: "Bilihii hore",
     totalCollected: "Wadarta La Ururiyay",
     income: "Dakhliga",
     expenses: "Kharashaadka",

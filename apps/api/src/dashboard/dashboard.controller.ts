@@ -11,6 +11,9 @@ import type { AuthUser } from "../auth/auth.types";
 const ZERO_STUDENTS = { total: 0, active: 0, inactive: 0, graduated: 0, newThisMonth: 0 };
 const ZERO_FEES = {
   totalOutstanding: 0,
+  billedMonth: null as string | null,
+  billedMonthOutstanding: 0,
+  billedAhead: false,
   outstandingThisMonth: 0,
   collectedToday: 0,
   collectedThisMonth: 0,

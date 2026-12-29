@@ -128,6 +128,21 @@ export interface SchoolPosition {
   outstanding: number;
   /** Still owed on the live month alone, separate from carried arrears. */
   outstandingThisMonth: number;
+  /**
+   * Everything billed so far, up to the last month the school set up.
+   *
+   * A school that sets January up in late December has two months open at
+   * once. Fee Management follows it into January that same day, while `due`
+   * rightly waits for the first of the month — so a screen that puts one
+   * figure beside the other has to be able to say which months it holds.
+   */
+  billed: {
+    monthKey: string;
+    outstanding: number;
+    /** The part of it that belongs to that last month alone. */
+    outstandingInMonth: number;
+    partial: number;
+  };
   advance: number;
   credit: number;
   collectedThisMonth: number;
@@ -201,6 +216,46 @@ export class BalanceEngineService {
     const y = setup?.year ?? cal.year;
     const m = setup?.month ?? cal.month;
     return { year: y, month: m, monthKey: monthKeyOf(y, m), fromSetup: !!setup };
+  }
+
+  /** The last month this school set up, when that is past the live one. */
+  private async billedThrough(
+    schoolId: string,
+    live: { year: number; month: number },
+  ): Promise<{ ym: number; monthKey: string }> {
+    const latest = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.monthlyFeeActivation.findFirst({
+        orderBy: [{ year: "desc" }, { month: "desc" }],
+        select: { year: true, month: true },
+      }),
+    );
+    const liveYm = live.year * 100 + live.month;
+    const ahead = latest && latest.year * 100 + latest.month > liveYm;
+    const m = ahead ? latest : live;
+    return { ym: m.year * 100 + m.month, monthKey: monthKeyOf(m.year, m.month) };
+  }
+
+  /** What is billed and unpaid up to a month, whether or not it has arrived. */
+  private billedUpTo(
+    positions: Pick<StudentPosition, "free" | "lines">[],
+    through: { ym: number; monthKey: string },
+  ): SchoolPosition["billed"] {
+    let outstanding = 0;
+    let outstandingInMonth = 0;
+    let partial = 0;
+    for (const p of positions) {
+      let part = false;
+      for (const l of p.lines) {
+        if (l.status === "INACTIVE" || l.year * 100 + l.month > through.ym) continue;
+        outstanding = roundMoney(outstanding + l.outstanding);
+        if (l.monthKey === through.monthKey) {
+          outstandingInMonth = roundMoney(outstandingInMonth + l.outstanding);
+        }
+        if (l.paid > 0 && l.paid < l.expected) part = true;
+      }
+      if (part && !p.free) partial += 1;
+    }
+    return { monthKey: through.monthKey, outstanding, outstandingInMonth, partial };
   }
 
   /** Turn a school's raw charge rows into lines, with the rules applied once. */
@@ -523,7 +578,7 @@ export class BalanceEngineService {
           }
         : {};
 
-    const [positions, monthAgg, todayAgg] = await Promise.all([
+    const [positions, monthAgg, todayAgg, through] = await Promise.all([
       this.allPositions(schoolId, within),
       this.prisma.forTenant(schoolId, (tx) =>
         tx.payment.aggregate({
@@ -537,6 +592,7 @@ export class BalanceEngineService {
           where: { paidAt: { gte: todayStart }, ...paidBy },
         }),
       ),
+      this.billedThrough(schoolId, live),
     ]);
 
     // The live month on its own, and everything due. A card headed "expected
@@ -597,6 +653,7 @@ export class BalanceEngineService {
       collected: totals.collected,
       outstanding: totals.outstanding,
       outstandingThisMonth: totals.outstandingThisMonth,
+      billed: this.billedUpTo(positions, through),
       advance: totals.advance,
       credit: totals.credit,
       collectedThisMonth: monthAgg._sum.amount ?? 0,

@@ -249,6 +249,7 @@ const curated: PartialDictionary = {
     totalClasses: "إجمالي الصفوف",
     totalSubjects: "إجمالي المواد",
     feesOutstanding: "الرسوم المستحقة",
+    earlierMonths: "الأشهر السابقة",
     totalCollected: "إجمالي المحصّل",
     income: "الإيرادات",
     expenses: "المصروفات",

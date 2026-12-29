@@ -1,6 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { splitMonthSetup } from "../../../web/src/lib/fees/month-setup";
+
+type Group = { key: string; classId: string; sectionId: string | null };
+// Required, not imported: an import from outside `src` fails the API's build.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { splitMonthSetup } = require("../../../web/src/lib/fees/month-setup") as {
+  splitMonthSetup: (
+    classIds: string[],
+    groups: Group[],
+    excluded: ReadonlySet<string>,
+  ) => { wholeClasses: string[]; sections: Group[]; withoutSection: Group[] };
+};
 
 const g = (classId: string, sectionId: string | null = null) => ({
   key: `${classId}:${sectionId ?? ""}`,

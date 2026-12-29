@@ -572,11 +572,18 @@ export class DashboardService {
         // Straight from the engine, so this page and Fee Management cannot
         // report different debts for the same school on the same morning.
         fees: {
-          totalOutstanding: position.outstanding,
+          // Every month the school has set up, not only the calendar's: once
+          // January is set up in December, Fee Management is already asking
+          // for it, and this page saying $180 beside that one's $901 read as
+          // two systems. The months are named so the total can be taken apart.
+          totalOutstanding: position.billed.outstanding,
+          billedMonth: position.billed.monthKey,
+          billedMonthOutstanding: position.billed.outstandingInMonth,
+          billedAhead: position.billed.monthKey !== position.liveMonth.monthKey,
           outstandingThisMonth: position.outstandingThisMonth,
           collectedToday: position.collectedToday,
           collectedThisMonth: position.collectedThisMonth,
-          partialPayments: position.students.partial,
+          partialPayments: position.billed.partial,
           advancePayments: position.students.advance,
           freeStudents: position.students.free,
         },

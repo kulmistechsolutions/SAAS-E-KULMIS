@@ -31,6 +31,7 @@ import { useSchoolBranding } from "@/lib/settings/use-school-branding";
 import { roleLabel } from "@/lib/users/format";
 import { isRouteAllowedForRole } from "@/lib/rbac/routes";
 import { toast } from "@/lib/toast";
+import { shortMonthLabel } from "@/lib/fees/format";
 import { StatCard, type StatTheme } from "@/components/dashboard/stat-card";
 import { TeacherDashboard } from "@/components/dashboard/teacher-dashboard";
 import {
@@ -148,8 +149,24 @@ function visibleSections(data: AdminDashboardResponse) {
   );
 }
 
+/**
+ * What the outstanding figure is made of. With next month already set up two
+ * months are open at once, and one unexplained total beside Fee Management's
+ * own month reads as a mistake — so each part is named.
+ */
+function outstandingHint(data: AdminDashboardResponse, t: Translate): string {
+  const f = data.fees;
+  if (!f.billedAhead || !f.billedMonth) {
+    return `${f.partialPayments} partial · ${f.freeStudents} free`;
+  }
+  const inMonth = f.billedMonthOutstanding ?? 0;
+  const earlier = Math.max(0, f.totalOutstanding - inMonth);
+  const parts = [`${shortMonthLabel(f.billedMonth)}: ${money(inMonth)}`];
+  if (earlier > 0) parts.push(`${t("dashboard.earlierMonths")}: ${money(earlier)}`);
+  return parts.join(" · ");
+}
+
 function buildStats(data: AdminDashboardResponse, t: Translate) {
-  const outstandingStudents = data.fees.partialPayments;
   const shown = visibleSections(data);
   const cards = [
     {
@@ -205,7 +222,7 @@ function buildStats(data: AdminDashboardResponse, t: Translate) {
       label: "Fees Outstanding",
       labelKey: "dashboard.feesOutstanding" as TranslationKey,
       value: money(data.fees.totalOutstanding),
-      hint: `${outstandingStudents} partial · ${data.fees.freeStudents} free`,
+      hint: outstandingHint(data, t),
       hintTone: "muted" as const,
       icon: "fees" as const,
       theme: "rose" as const,

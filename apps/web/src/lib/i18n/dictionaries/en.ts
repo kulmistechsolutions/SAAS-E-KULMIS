@@ -255,6 +255,7 @@ const core = {
     totalClasses: "Total Classes",
     totalSubjects: "Total Subjects",
     feesOutstanding: "Fees Outstanding",
+    earlierMonths: "Earlier months",
     totalCollected: "Total Collected",
     income: "Income",
     expenses: "Expenses",
