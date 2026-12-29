@@ -17,12 +17,16 @@ import {
   useFeesState,
   type MonthSetupClassGroup,
 } from "@/lib/fees/store";
+import { useAcademicsState } from "@/lib/academics/store";
+import { useStudentsState } from "@/lib/students/store";
 import { MonthBillingSetup } from "@/components/fees/month-billing-setup";
 import { toast } from "@/lib/toast";
 
 export default function MonthlySetupPage() {
   const t = useT();
   const fees = useFeesState();
+  const students = useStudentsState();
+  const academics = useAcademicsState();
   const nextKey = nextMonthKey(fees.activeMonthKey);
   const canActivate = canActivateNextMonth();
   const setupDay = getFeeMonthSetupDay();
@@ -42,9 +46,9 @@ export default function MonthlySetupPage() {
 
   const classGroups = useMemo<MonthSetupClassGroup[]>(
     () => pendingMonthClasses(),
-    // Recomputed each time the fees store refreshes (new active month, etc).
+    // The three arrive in any order; the list is right once all of them are in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fees],
+    [fees, students, academics],
   );
   const includedCount = classGroups.length - excluded.size;
   // A fresh school has no billing periods until it sets a month up — don't

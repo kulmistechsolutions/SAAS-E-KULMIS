@@ -1,6 +1,7 @@
 "use client";
 
 
+import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n/provider";
 import Link from "next/link";
 import { Calendar, ChevronRight } from "lucide-react";
@@ -10,6 +11,7 @@ import { monthLabel } from "@/lib/fees/format";
 import {
   activateNextMonth,
   canActivateNextMonth,
+  getFeeMonthSetupDay,
   nextActivatableMonth,
 } from "@/lib/fees/store";
 import { toast } from "@/lib/toast";
@@ -30,15 +32,26 @@ export function MonthSetupWidget({
     const [y, m] = activeMonthKey.split("-").map(Number);
     return { year: y, month: m };
   })();
-  const activateAfterDay = 25;
+  const activateAfterDay = getFeeMonthSetupDay();
+  const [saving, setSaving] = useState(false);
+  const running = useRef(false);
   const monthName = new Date(year, month - 1, 1).toLocaleString("en", {
     month: "long",
   });
 
   async function handleSetup() {
-    const res = await activateNextMonth();
-    if (!res.ok) toast(res.error ?? "Could not activate month", "error");
-    else toast(`Activated ${monthLabel(nextKey)}`, "success");
+    // One press, one answer: five impatient ones used to stack five messages.
+    if (running.current) return;
+    running.current = true;
+    setSaving(true);
+    try {
+      const res = await activateNextMonth();
+      if (!res.ok) toast(res.error ?? "Could not activate month", "error");
+      else toast(`Activated ${monthLabel(nextKey)}`, "success");
+    } finally {
+      running.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -77,7 +90,7 @@ export function MonthSetupWidget({
 
       <Button
         className="mt-4 h-10 w-full text-sm"
-        disabled={!canActivate}
+        disabled={!canActivate || saving}
         onClick={handleSetup}
       >
         {t("feesMonthSetupWidget.setupNextMonth")}

@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api";
 import {
   getAcademicsState,
   activeAcademicYear as getActiveAcademicYear,
+  subscribeAcademics,
 } from "@/lib/academics/store";
 import { activeDivisionId, classNameInActiveDivision } from "@/lib/academics/store";
 import { shownBy, subscribeShown } from "@/lib/academics/shown";
@@ -18,6 +19,7 @@ import {
   apiListActivatedMonths,
   apiListCharges,
   apiListPayments,
+  apiMonthStatus,
   apiPayFamily,
   apiPayFee,
   apiPrintHistory,
@@ -25,11 +27,13 @@ import {
   apiAllPositions,
   apiSchoolPosition,
   apiReversePayment,
+  apiSetupMonth,
   mapApiCharge,
   mapApiPayment,
   type ApiPrintHistory,
 } from "./api";
 import { monthKey, monthLabel, nextMonthKey, parseMonthKey } from "./format";
+import { splitMonthSetup } from "./month-setup";
 import type {
   ClassFeeSummary,
   FamilyFeeRow,
@@ -187,8 +191,8 @@ function buildBillingPeriods(
 
 /** Load charges and payments from the API. */
 export async function refreshFees(): Promise<void> {
+  watchYear();
   try {
-    const academicYear = activeAcademicYear();
     const [chargeRows, paymentRows, feeSettings, activatedMonths] = await Promise.all([
       apiListCharges(),
       apiListPayments(200),
@@ -204,6 +208,9 @@ export async function refreshFees(): Promise<void> {
         clockOffsetMs: Number.isFinite(parsed) ? parsed - Date.now() : 0,
       };
     }
+    // Read only now: the classes and years load at the same time as this, and
+    // reading it first kept "" for good whenever the fees came back sooner.
+    const academicYear = activeAcademicYear();
     // The engine's totals travel with the rest, so a screen never shows
     // freshly-loaded charges beside a stale set of headline figures.
     void refreshSchoolPosition();
@@ -231,6 +238,33 @@ export async function refreshFees(): Promise<void> {
   } catch {
     /* keep cache */
   }
+}
+
+/**
+ * The school year arrived after the fees did. Without this the year stayed
+ * blank until a reload, no student matched it, and setting up the next month
+ * answered that the school had no classes.
+ */
+function fillInYear(): void {
+  if (!state || state.academicYear) return;
+  const academicYear = activeAcademicYear();
+  if (!academicYear) return;
+  const stamp = <T extends { academicYear: string }>(rows: T[]) =>
+    rows.map((r) => (r.academicYear ? r : { ...r, academicYear }));
+  setState({
+    ...state,
+    academicYear,
+    billingPeriods: stamp(state.billingPeriods),
+    charges: stamp(state.charges),
+    payments: stamp(state.payments),
+  });
+}
+
+let watchingYear = false;
+function watchYear(): void {
+  if (watchingYear || typeof window === "undefined") return;
+  watchingYear = true;
+  subscribeAcademics(fillInYear);
 }
 
 function ensure(): FeesState {
@@ -493,6 +527,22 @@ export async function activateNextMonth(
   user = "Admin User",
   excludedKeys: string[] = [],
 ): Promise<{ ok: boolean; error?: string }> {
+  // Two runs at once could each find a student not billed yet.
+  if (activating) return { ok: false, error: "The month is already being set up. Please wait." };
+  activating = true;
+  try {
+    return await setUpNextMonth(user, excludedKeys);
+  } finally {
+    activating = false;
+  }
+}
+
+let activating = false;
+
+async function setUpNextMonth(
+  user: string,
+  excludedKeys: string[],
+): Promise<{ ok: boolean; error?: string }> {
   if (feeSettingsCache.billingMode === "ACADEMIC_YEAR") {
     return {
       ok: false,
@@ -515,18 +565,39 @@ export async function activateNextMonth(
 
   const { year, month } = parseMonthKey(nextKey);
   const groups = pendingMonthClasses();
-  if (groups.length === 0) {
-    return { ok: false, error: "No classes found for active students." };
-  }
-
   const excluded = new Set(excludedKeys);
-  const included = groups.filter((g) => !excluded.has(g.key));
-  if (included.length === 0) {
-    return { ok: false, error: "Every class was excluded — nothing to charge." };
-  }
 
   try {
-    for (const g of included) {
+    // Which classes there are is the server's answer. Counting them from the
+    // students this browser happens to hold missed any class whose students
+    // had not loaded yet, and that class went unbilled without a word.
+    const { classes } = await apiMonthStatus(year, month);
+    const { wholeClasses, sections, withoutSection } = splitMonthSetup(
+      classes.map((c) => c.id),
+      groups,
+      excluded,
+    );
+    if (withoutSection.length > 0) {
+      const names = [...new Set(withoutSection.map((g) => g.className))].join(", ");
+      return {
+        ok: false,
+        error: `${names}: some students have no section, so they cannot be billed apart from the section you left out. Give them a section, or untick them too.`,
+      };
+    }
+    if (wholeClasses.length === 0 && sections.length === 0) {
+      return {
+        ok: false,
+        error:
+          classes.length === 0 && groups.length === 0
+            ? "This school has no active classes yet."
+            : "Every class was excluded — nothing to charge.",
+      };
+    }
+    // One request for all of them, so the month is set up entirely or not at all.
+    if (wholeClasses.length > 0) {
+      await apiSetupMonth({ year, month, scope: "selected", classIds: wholeClasses });
+    }
+    for (const g of sections) {
       await apiChargeMonth({ classId: g.classId, sectionId: g.sectionId, year, month });
     }
     await refreshFees();

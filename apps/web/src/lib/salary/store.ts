@@ -2,7 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api";
-import { activeAcademicYear as getActiveAcademicYear } from "@/lib/academics/store";
+import {
+  activeAcademicYear as getActiveAcademicYear,
+  ensureAcademicsLoaded,
+} from "@/lib/academics/store";
 import { monthKey as buildMonthKey } from "@/lib/fees/format";
 import { formatMoney } from "@/lib/settings/currency";
 import { getTeachersState, refreshTeachers } from "@/lib/teachers/store";
@@ -69,8 +72,12 @@ function activeAcademicYear(): string {
 
 export async function refreshSalaries(year?: number, month?: number): Promise<void> {
   try {
+    const [rows] = await Promise.all([
+      apiListSalaries(year, month),
+      // The rows are stamped with the year, so it has to be known first.
+      ensureAcademicsLoaded(),
+    ]);
     const academicYear = activeAcademicYear();
-    const rows = await apiListSalaries(year, month);
     const mapped = rows.map((row) => mapApiSalary(row, academicYear));
 
     // A year/month filter narrows what the API returns — merge those rows

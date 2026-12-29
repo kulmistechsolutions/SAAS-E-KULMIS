@@ -3,7 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api";
 import { isMoneyToCents, MONEY_CENTS_MESSAGE, compareNames } from "@ekulmis/shared";
-import { activeAcademicYear as getActiveAcademicYear } from "@/lib/academics/store";
+import {
+  activeAcademicYear as getActiveAcademicYear,
+  ensureAcademicsLoaded,
+} from "@/lib/academics/store";
 import { apiFinanceDashboard, type ApiFinanceDashboard } from "@/lib/fees/api";
 import {
   apiCreateCategory,
@@ -88,11 +91,13 @@ function apiErr(e: unknown, fallback: string): string {
 
 export async function refreshExpenses(): Promise<void> {
   try {
-    const academicYear = activeAcademicYear();
     const [categories, expenseRows] = await Promise.all([
       apiListCategories(),
       apiListExpenses(),
+      // The rows are stamped with the year, so it has to be known first.
+      ensureAcademicsLoaded(),
     ]);
+    const academicYear = activeAcademicYear();
     const expenses = expenseRows.map((e) => mapApiExpense(e, academicYear));
     setState({
       categories,
