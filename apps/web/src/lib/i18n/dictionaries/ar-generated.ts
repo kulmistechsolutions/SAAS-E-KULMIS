@@ -1289,6 +1289,7 @@ export const arGenerated: PartialDictionary = {
     deleteExam: "حذف الامتحان",
   },
   examinationsMarkEntryTable: {
+    noMarksTyped: "لم تُكتب أي درجات بعد. أدخل الدرجات أولاً.",
     section: "— الشعبة",
     max: "· الحد الأقصى",
     excelTemplate: "قالب Excel",
@@ -1491,6 +1492,7 @@ export const arGenerated: PartialDictionary = {
     resultPublications: "نشر النتائج",
   },
   examinationsTeacher: {
+    marksHandedIn: "تم تسليم الدرجات. يمكن للإدارة الآن مراجعتها.",
     retry: "حاول مرة أخرى",
     enterMarks: "إدخال الدرجات",
     selectAcademicYearClassSectionExam: "اختر العام الدراسي ← الصف ← الشعبة ← الامتحان ← المادة. لا يظهر طلاب من شعب مختلفة معًا أبدًا.",

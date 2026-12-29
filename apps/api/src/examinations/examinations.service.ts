@@ -516,6 +516,9 @@ export class ExaminationsService {
           where: { examId },
           data: { submissionStatus: "LOCKED" },
         });
+      } else if (status === "OPEN") {
+        // Left LOCKED, a subject could not be handed in after the unlock.
+        await this.refreshSubmissionStatuses(tx, schoolId, examId);
       }
       return updated;
     });
@@ -1145,6 +1148,12 @@ export class ExaminationsService {
       if (es.submissionStatus === "LOCKED") {
         throw new BadRequestException("Submission is locked");
       }
+      const entered = await tx.examMark.count({
+        where: { examId, subjectId, marks: { not: null } },
+      });
+      if (entered === 0) {
+        throw new BadRequestException("Enter and save the marks before submitting them.");
+      }
       const updated = await tx.examSubject.update({
         where: { id: es.id },
         data: {
@@ -1190,7 +1199,7 @@ export class ExaminationsService {
 
     const examSubjects = await tx.examSubject.findMany({
       where: { examId },
-      select: { id: true, subjectId: true },
+      select: { id: true, subjectId: true, submissionStatus: true, submittedAt: true },
     });
 
     // Count entered marks for all subjects in ONE groupBy, then apply status in
@@ -1208,7 +1217,12 @@ export class ExaminationsService {
     const pendingIds: string[] = [];
     for (const es of examSubjects) {
       const marksCount = countBySubject.get(es.subjectId) ?? 0;
-      if (marksCount >= studentCount) submittedIds.push(es.id);
+      // A teacher may hand in a sheet with blanks: a child who was away. Every
+      // save in the exam comes through here, whoever makes it and whatever the
+      // subject, so handing in is only undone when the sheet is empty again.
+      const handedIn = es.submittedAt !== null && marksCount > 0;
+      if (handedIn && es.submissionStatus === "SUBMITTED") continue;
+      if (handedIn || marksCount >= studentCount) submittedIds.push(es.id);
       else pendingIds.push(es.id);
     }
     if (submittedIds.length) {
@@ -1874,8 +1888,14 @@ export class ExaminationsService {
     classId: string,
     opts: { academicYearId?: string; examId?: string; sectionId?: string },
   ) {
+    const { examId, sectionId } = opts;
     const rows = await this.buildMonitoringRows(schoolId, {
-      examId: opts.examId,
+      examId:
+        examId && sectionId
+          ? await this.prisma.forTenant(schoolId, (tx) =>
+              this.examForSection(tx, examId, sectionId),
+            )
+          : examId,
       academicYearId: opts.academicYearId,
       classId,
       sectionId: opts.sectionId,
@@ -2140,6 +2160,51 @@ export class ExaminationsService {
     });
   }
 
+  /**
+   * The exam that holds a section's marks.
+   *
+   * A test given to five sections is five exams with one name. Asking for
+   * section B while section A's exam is the one open used to answer with B's
+   * students against A's marks: a blank sheet, as if the teacher had handed
+   * nothing in, and one that saved B's marks into A's exam when typed over.
+   */
+  private async examForSection(
+    tx: Parameters<Parameters<PrismaService["forTenant"]>[1]>[0],
+    examId: string,
+    sectionId?: string,
+  ): Promise<string> {
+    if (!sectionId) return examId;
+    const exam = await tx.exam.findFirst({
+      where: { id: examId },
+      select: { name: true, term: true, classId: true, sectionId: true, startDate: true },
+    });
+    // An exam of the whole class holds every section's marks itself.
+    if (!exam || !exam.sectionId || exam.sectionId === sectionId) return examId;
+    const others = await tx.exam.findMany({
+      where: {
+        classId: exam.classId,
+        name: { equals: exam.name, mode: "insensitive" },
+        status: { notIn: ["DRAFT", "ARCHIVED"] },
+        OR: [{ sectionId }, { sectionId: null }],
+      },
+      select: { id: true, sectionId: true, term: true, startDate: true },
+    });
+    const apart = (o: (typeof others)[number]) =>
+      Math.abs(o.startDate.getTime() - exam.startDate.getTime());
+    others.sort(
+      (a, b) =>
+        Number(b.sectionId === sectionId) - Number(a.sectionId === sectionId) ||
+        Number(b.term === exam.term) - Number(a.term === exam.term) ||
+        apart(a) - apart(b),
+    );
+    if (!others[0]) {
+      throw new NotFoundException(
+        `"${exam.name}" was not set for that section. Choose another exam.`,
+      );
+    }
+    return others[0].id;
+  }
+
   /** Student result matrix for one class + exam (+ optional section). */
   async classResultsMatrix(
     schoolId: string,
@@ -2150,12 +2215,17 @@ export class ExaminationsService {
       search?: string;
       sortBy?: string;
       sortDir?: "asc" | "desc";
+      /** Open the chosen section's own exam when another section's is named. */
+      followSection?: boolean;
     },
   ) {
     const cfg = await this.gradingConfig(schoolId);
     return this.prisma.forTenant(schoolId, async (tx) => {
+      const examId = opts.followSection
+        ? await this.examForSection(tx, opts.examId, opts.sectionId)
+        : opts.examId;
       const exam = await tx.exam.findFirst({
-        where: { id: opts.examId, classId: opts.classId },
+        where: { id: examId, classId: opts.classId },
         include: {
           class: { select: { name: true } },
           section: { select: { name: true } },
@@ -2566,7 +2636,10 @@ export class ExaminationsService {
           ...(opts.examId ? { id: opts.examId } : {}),
           ...(opts.academicYearId ? { academicYearId: opts.academicYearId } : {}),
           ...(opts.classId ? { classId: opts.classId } : {}),
-          ...(opts.sectionId ? { sectionId: opts.sectionId } : {}),
+          // An exam of the whole class is this section's exam too.
+          ...(opts.sectionId
+            ? { OR: [{ sectionId: opts.sectionId }, { sectionId: null }] }
+            : {}),
           status: { notIn: ["ARCHIVED", "DRAFT"] },
         },
         include: {
@@ -3466,7 +3539,7 @@ export class ExaminationsService {
     } & ResultSheetOptions,
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
-    const matrix = await this.classResultsMatrix(schoolId, opts);
+    const matrix = await this.classResultsMatrix(schoolId, { ...opts, followSection: true });
     const { school, logoBuffer, bannerBuffer, bannerHeightMm } =
       await this.printBranding(schoolId);
 
@@ -3546,7 +3619,7 @@ export class ExaminationsService {
     },
     preparedBy?: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
-    const matrix = await this.classResultsMatrix(schoolId, opts);
+    const matrix = await this.classResultsMatrix(schoolId, { ...opts, followSection: true });
     const school = await this.prisma.school.findFirst({
       where: { id: schoolId },
       select: { name: true, resultFooter: true },

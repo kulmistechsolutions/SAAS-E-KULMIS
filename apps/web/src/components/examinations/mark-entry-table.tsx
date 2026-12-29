@@ -37,6 +37,8 @@ interface MarkEntryTableProps {
   subjectId?: string;
   enteredBy?: string;
   role?: string;
+  /** Lets the page save what is typed; true once the sheet is stored. */
+  saveRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }
 
 export function MarkEntryTable({
@@ -45,6 +47,7 @@ export function MarkEntryTable({
   subjectId: subjectIdProp,
   enteredBy = "Admin User",
   role = "ADMINISTRATOR",
+  saveRef,
 }: MarkEntryTableProps) {
   const t = useT();
   const isTeacher = role === "TEACHER";
@@ -90,8 +93,13 @@ export function MarkEntryTable({
     [examMarks, exam.id, subject],
   );
 
+  /** The sheet already holds at least one mark. */
+  const hasStored = /:[^|]/.test(serverMarksKey);
+
   const [values, setValues] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
+  /** Whose marks were typed on the open sheet and are not stored yet. */
+  const typed = useRef<{ sheet: string; ids: Set<string> }>({ sheet: "", ids: new Set() });
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -125,8 +133,16 @@ export function MarkEntryTable({
       const m = marks.find((x) => x.studentId === st.id);
       init[st.id] = m?.marks != null ? String(m.marks) : "";
     }
-    setValues(init);
-    setDirty(false);
+    // The same sheet read again in the background must not wipe what is being
+    // typed on it; only opening another sheet starts afresh.
+    const sheet = `${exam.id}|${subject}`;
+    if (typed.current.sheet !== sheet) typed.current = { sheet, ids: new Set() };
+    const kept = typed.current.ids;
+    setValues((v) => {
+      for (const id of kept) if (id in init && v[id] !== undefined) init[id] = v[id];
+      return init;
+    });
+    setDirty(kept.size > 0);
   }, [students, exam.id, subject, serverMarksKey]);
 
   // Nothing typed here should vanish just because the teacher/admin switches
@@ -134,15 +150,16 @@ export function MarkEntryTable({
   // render's values so the effect below (whose cleanup fires exactly when
   // exam.id/subject are about to change, or on unmount) can auto-save
   // whatever was left unsaved for the sheet being left.
-  const latestRef = useRef({ exam, subject, subjectId, students, values, dirty, enteredBy, role });
+  const latestRef = useRef({ exam, subject, subjectId, students, values, dirty, enteredBy, role, hasStored });
   useEffect(() => {
-    latestRef.current = { exam, subject, subjectId, students, values, dirty, enteredBy, role };
+    latestRef.current = { exam, subject, subjectId, students, values, dirty, enteredBy, role, hasStored };
   });
 
   useEffect(() => {
     return () => {
       const snap = latestRef.current;
       if (!snap.dirty || snap.students.length === 0) return;
+      if (!snap.hasStored && !snap.students.some((st) => snap.values[st.id])) return;
       const entries = snap.students.map((st) => ({
         studentId: st.id,
         marks:
@@ -190,11 +207,19 @@ export function MarkEntryTable({
       const num = Number(raw);
       if (!Number.isNaN(num) && num > exam.maxMarks) return;
     }
+    typed.current.ids.add(studentId);
     setValues((v) => ({ ...v, [studentId]: raw }));
     setDirty(true);
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
+    // An empty sheet is not a result: stored, it looks as if marks were lost.
+    if (!students.some((st) => values[st.id]) && !hasStored) {
+      toast(t("examinationsMarkEntryTable.noMarksTyped"), "error");
+      return false;
+    }
+    const sent = typed.current;
+    const sentIds = [...sent.ids];
     const entries = students.map((st) => ({
       studentId: st.id,
       marks: values[st.id] === "" ? null : Number(values[st.id]),
@@ -205,12 +230,23 @@ export function MarkEntryTable({
       exam,
     });
     setSaving(false);
-    if (!res.ok) toast(res.error ?? "Save failed", "error");
-    else {
-      setDirty(false);
-      toast("Marks saved", "success");
+    if (!res.ok) {
+      toast(res.error ?? "Save failed", "error");
+      return false;
     }
+    for (const id of sentIds) sent.ids.delete(id);
+    setDirty(typed.current.ids.size > 0);
+    toast("Marks saved", "success");
+    return true;
   }
+
+  useEffect(() => {
+    if (!saveRef) return;
+    saveRef.current = () => (dirty ? handleSave() : Promise.resolve(true));
+    return () => {
+      saveRef.current = null;
+    };
+  });
 
   async function handleDownload() {
     if (!subjectId) return toast("Subject not resolved yet.", "error");
@@ -252,6 +288,7 @@ export function MarkEntryTable({
             summary.failed > 0 ? "error" : "success",
           );
           if (summary.errors.length > 0) console.warn(summary.errors);
+          typed.current.ids.clear();
           await loadExamMarks(exam.id);
         } catch (err) {
           toast(err instanceof Error ? err.message : "Import failed", "error");
@@ -306,7 +343,7 @@ export function MarkEntryTable({
                 onChange={handleUpload}
               />
             </label>
-            <Button className="h-9" onClick={handleSave} disabled={saving || busy}>
+            <Button className="h-9" onClick={() => void handleSave()} disabled={saving || busy}>
               {saving ? "Saving…" : "Save Marks"}
             </Button>
           </div>

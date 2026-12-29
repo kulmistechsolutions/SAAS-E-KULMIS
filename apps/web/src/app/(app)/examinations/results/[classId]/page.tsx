@@ -189,12 +189,14 @@ function ClassResultsContent() {
     void request
       .then((res) => {
         setData(res);
+        // The section chosen has an exam of its own, and that is the one open.
+        if (!isCombined) setExamId((now) => (now === examId ? res.exam.id : now));
         setEditMode(false);
         setDraft({});
       })
-      .catch(() => {
+      .catch((err) => {
         setData(null);
-        toast("Could not load results", "error");
+        toast(err instanceof Error ? err.message : "Could not load results", "error");
       })
       .finally(() => setLoading(false));
   }, [classId, examId, isCombined, combinedGroupId, sectionId, search, sortBy, sortDir]);
@@ -265,6 +267,14 @@ function ClassResultsContent() {
     };
   }, [data, cardStudentId]);
 
+  /** An exam of one section brings its section with it. */
+  function chooseExam(id: string) {
+    setExamId(id);
+    const name = classMeta?.exams.find((e) => e.id === id)?.section;
+    const own = name ? sections.find((s) => s.name === name)?.id : undefined;
+    if (own) setSectionId(own);
+  }
+
   function handleMarkDraft(studentId: string, subjectId: string, raw: string) {
     if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
     if (raw !== "" && data && Number(raw) > data.exam.maxMarks) return;
@@ -312,7 +322,7 @@ function ClassResultsContent() {
     }
     setSaving(true);
     try {
-      await apiUpsertMarks({ examId, records });
+      await apiUpsertMarks({ examId: data.exam.id, records });
       toast("Marks saved and totals recalculated", "success");
       loadMatrix();
     } catch (err) {
@@ -625,7 +635,7 @@ function ClassResultsContent() {
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             {t("examinationsResults.exam")}
           </label>
-          <Select value={examId} onChange={(e) => setExamId(e.target.value)}>
+          <Select value={examId} onChange={(e) => chooseExam(e.target.value)}>
             <option value="">{t("examinationsResults.selectExam")}</option>
             {(classMeta?.exams ?? []).map((e) => (
               // The date and the mark count are what tell two same-named

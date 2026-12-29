@@ -1290,6 +1290,7 @@ export const generated = {
     deleteExam: "Delete Exam",
   },
   examinationsMarkEntryTable: {
+    noMarksTyped: "No marks have been typed yet. Enter the marks first.",
     section: "— Section",
     max: "· Max",
     excelTemplate: "Excel Template",
@@ -1492,6 +1493,7 @@ export const generated = {
     resultPublications: "Result Publications",
   },
   examinationsTeacher: {
+    marksHandedIn: "Marks submitted. The office can now check them.",
     retry: "Retry",
     sessionExpiredSignInAgain: "Your session has expired. Redirecting to sign in…",
     enterMarks: "Enter Marks",

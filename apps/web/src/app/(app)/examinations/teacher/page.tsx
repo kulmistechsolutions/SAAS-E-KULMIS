@@ -2,7 +2,7 @@
 
 
 import { useT } from "@/lib/i18n/provider";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { MarkEntryTable } from "@/components/examinations/mark-entry-table";
@@ -227,14 +227,19 @@ export default function TeacherExamPortalPage() {
     };
   }, [storeExam, exams, examId, sectionId, sectionOptions]);
 
+  const saveSheet = useRef<(() => Promise<boolean>) | null>(null);
+
   async function handleSubmit() {
     if (!examId || !subjectId) return;
     setSubmitting(true);
     try {
+      // What is typed but not saved goes in first, or the office would be
+      // handed the sheet without it.
+      if (saveSheet.current && !(await saveSheet.current())) return;
       await apiSubmitExamSubject(examId, subjectId);
-      toast("Marks submitted — editing locked until admin unlocks", "success");
-    } catch {
-      toast("Could not submit marks", "error");
+      toast(t("examinationsTeacher.marksHandedIn"), "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not submit marks", "error");
     } finally {
       setSubmitting(false);
     }
@@ -448,6 +453,7 @@ export default function TeacherExamPortalPage() {
           subjectId={subjectId}
           enteredBy={me?.fullName ?? "Teacher"}
           role="TEACHER"
+          saveRef={saveSheet}
         />
       )}
 

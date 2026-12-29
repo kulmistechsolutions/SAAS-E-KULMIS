@@ -299,6 +299,7 @@ export class ExaminationsController {
       throw new BadRequestException("classId and examId are required");
     }
     return this.exams.classResultsMatrix(me.schoolId, {
+      followSection: true,
       classId,
       examId,
       sectionId,

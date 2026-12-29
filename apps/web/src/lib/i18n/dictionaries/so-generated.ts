@@ -1290,6 +1290,7 @@ export const soGenerated: PartialDictionary = {
     deleteExam: "Tirtir Imtixaanka",
   },
   examinationsMarkEntryTable: {
+    noMarksTyped: "Wali dhibco lama qorin. Marka hore geli dhibcaha.",
     section: "— Qaybta",
     max: "· Ugu badnaan",
     excelTemplate: "Qaabka Excel",
@@ -1492,6 +1493,7 @@ export const soGenerated: PartialDictionary = {
     resultPublications: "Daabacaadda Natiijooyinka",
   },
   examinationsTeacher: {
+    marksHandedIn: "Dhibcaha waa la gudbiyay. Maamulku hadda wuu hubin karaa.",
     retry: "Mar kale isku day",
     enterMarks: "Geli Dhibcaha",
     selectAcademicYearClassSectionExam: "Dooro Sannad-dugsiyeed → Fasal → Qayb → Imtixaan → Maado. Ardayda qaybo kala duwan weligood ma wada muuqdaan.",
