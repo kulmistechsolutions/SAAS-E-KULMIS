@@ -222,6 +222,7 @@ const core = {
     importMarks: "Import Marks",
     monitoring: "Monitoring",
     examGroups: "Exam Groups",
+    examSheets: "Exam Sheets",
     examTimetable: "Timetable & Rooms",
     results: "Results",
     blockedStudents: "Blocked Students",

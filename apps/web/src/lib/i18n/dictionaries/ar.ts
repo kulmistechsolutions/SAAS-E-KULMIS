@@ -216,6 +216,7 @@ const curated: PartialDictionary = {
     importMarks: "استيراد الدرجات",
     monitoring: "المتابعة",
     examGroups: "مجموعات الامتحانات",
+    examSheets: "أوراق رصد الدرجات",
     examTimetable: "الجدول والقاعات",
     results: "النتائج",
     blockedStudents: "الطلاب الممنوعون",

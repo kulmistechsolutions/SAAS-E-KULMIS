@@ -221,6 +221,7 @@ const curated: PartialDictionary = {
     importMarks: "Soo geli Dhibcaha",
     monitoring: "Kormeerka",
     examGroups: "Kooxaha Imtixaanka",
+    examSheets: "Warqadaha Imtixaanka",
     examTimetable: "Jadwalka & Qolalka",
     results: "Natiijooyinka",
     blockedStudents: "Ardayda la Xannibay",

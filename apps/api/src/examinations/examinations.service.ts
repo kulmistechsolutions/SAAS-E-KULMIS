@@ -1344,11 +1344,12 @@ export class ExaminationsService {
    * switched one on in Settings — its own letterhead banner, so a results sheet
    * looks like every other document the school prints.
    */
-  private async printBranding(schoolId: string) {
+  async printBranding(schoolId: string) {
     const school = await this.prisma.school.findFirst({
       where: { id: schoolId },
       select: {
         name: true,
+        motto: true,
         logoKey: true,
         resultFooter: true,
         headerImageKey: true,

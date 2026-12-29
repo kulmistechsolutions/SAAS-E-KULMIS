@@ -171,6 +171,7 @@ const EXAM_CHILDREN: NavChild[] = [
   { label: "nav.importMarks", href: "/examinations/marks-import" },
   { label: "nav.monitoring", href: "/examinations/monitoring" },
   { label: "nav.examGroups", href: "/examinations/groups" },
+  { label: "nav.examSheets", href: "/examinations/sheets" },
   { label: "nav.examTimetable", href: "/examinations/timetable" },
   { label: "nav.results", href: "/examinations/results" },
   { label: "nav.blockedStudents", href: "/examinations/blocked" },
