@@ -46,7 +46,11 @@ export function sheetGroups(input: {
       : null;
 
   return classes.flatMap((c) => {
-    const own = sections.filter((s) => s.classId === c.id && s.status === "ACTIVE");
+    const all = sections.filter((s) => s.classId === c.id);
+    // A section switched off while students still sit in it keeps its sheet.
+    const own = all.some((s) => s.status === "ACTIVE")
+      ? all.filter((s) => s.status === "ACTIVE" || (seated(c.id, s.id) ?? 0) > 0)
+      : [];
     own.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const loose = seated(c.id, null) ?? 0;
     const parts: { id: string | null | undefined; name: string }[] = own.length

@@ -80,7 +80,8 @@ function service() {
     student("s3", "a", { fullName: "Aamina" }),
     student("s1", "a"),
     student("s2", "a", { status: "INACTIVE" }),
-    student("s4", null),
+    // Enrolled a second time in the class they already sit in: still one student.
+    student("s4", null, { extraClasses: [{ classId: "c1", sectionId: null }] }),
     student("s5", "z", { classId: "c9", extraClasses: [{ classId: "c1", sectionId: "a" }] }),
   ];
   const asked: { schoolId?: string }[] = [];

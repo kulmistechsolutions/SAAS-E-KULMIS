@@ -43,7 +43,7 @@ export interface SheetOptions {
 }
 
 const PAGE = { w: 595.28, h: 841.89 };
-const M = 34;
+const M = 28;
 const W = PAGE.w - M * 2;
 const FOOT = 16;
 const HEAD_ROW = 22;
@@ -71,6 +71,7 @@ export function planRows(
   students: number,
   firstRoom: number,
   nextRoom: number,
+  shortest = ROW_MIN,
 ): { height: number; pages: number } {
   const pagesAt = (h: number) => {
     let left = students - Math.floor(firstRoom / h);
@@ -81,9 +82,11 @@ export function planRows(
     }
     return pages;
   };
-  const fewest = pagesAt(ROW_MIN);
+  const fewest = pagesAt(shortest);
   let height = ROW_MAX;
-  while (height > ROW_MIN && pagesAt(height) > fewest) height = Math.round((height - 0.5) * 10) / 10;
+  while (height > shortest && pagesAt(height) > fewest) {
+    height = Math.max(shortest, Math.round((height - 0.5) * 10) / 10);
+  }
   return { height, pages: fewest };
 }
 
@@ -162,7 +165,6 @@ export function subjectSheetsPdf(
       const cols = planColumns(sheet, opts.remarks, (s, bold) => t.width(s, 10, bold));
       const facts = factRows(sheet);
       const sign = opts.signatures.length ? SIGN : 0;
-      const bottom = PAGE.h - M - FOOT;
 
       doc.addPage();
       let y = letterhead();
@@ -186,7 +188,16 @@ export function subjectSheetsPdf(
       );
       y += boxH + 8;
 
-      const plan = planRows(sheet.students.length, bottom - sign - y - HEAD_ROW, bottom - sign - M - 16 - HEAD_ROW);
+      // The page number needs its strip only when there is a second page; a
+      // class of forty fits one page because of it.
+      const planTo = (end: number) =>
+        planRows(sheet.students.length, end - sign - y - HEAD_ROW, end - sign - M - 16 - HEAD_ROW);
+      let bottom = PAGE.h - M;
+      let plan = planTo(bottom);
+      if (plan.pages > 1) {
+        bottom -= FOOT;
+        plan = planTo(bottom);
+      }
 
       const tableHead = (top: number) => {
         doc.rect(M, top, W, HEAD_ROW).lineWidth(0.9).fillAndStroke(SHADE, LINE);
@@ -290,19 +301,30 @@ export function subjectSheetsDocx(sheets: SubjectSheet[], head: SheetLetterhead,
     } else {
       let logo = "";
       if (head.logo) {
-        const k = 48 / Math.max(head.logo.width, head.logo.height);
+        const k = 42 / Math.max(head.logo.width, head.logo.height);
         logo = para(picture("rId10", head.logo.width * k, head.logo.height * k), { align: "center", newPage, after: 2 });
       }
       top =
         logo +
         para(run(head.schoolName, { size: 17, bold: true }), { align: "center", newPage: newPage && !logo, line: 21 }) +
         (head.tagline ? para(run(head.tagline, { size: 9.5, color: "475569" }), { align: "center", line: 13 }) : "");
-      used = (logo ? 54 : 0) + 21 + (head.tagline ? 13 : 0);
+      used = (logo ? 48 : 0) + 21 + (head.tagline ? 13 : 0);
     }
     const title =
-      para(run(opts.title, { size: 15, bold: true }), { align: "center", before: 6, line: 19 }) +
-      para(run(`Date: ${opts.date}`, { size: 9 }), { align: "right", after: 3, line: 12 });
-    used += 6 + 19 + 12 + 3;
+      table(
+        [
+          {
+            height: 22,
+            cells: [
+              { width: 110, content: para("") },
+              { width: W - 220, content: para(run(opts.title, { size: 15, bold: true }), { align: "center" }) },
+              { width: 110, content: para(run(`Date: ${opts.date}`, { size: 9 }), { align: "right" }) },
+            ],
+          },
+        ],
+        { borders: "none" },
+      ) + para("", { line: 3 });
+    used += 22 + 3;
 
     const box = table(
       facts.map((r) => ({
@@ -326,7 +348,7 @@ export function subjectSheetsDocx(sheets: SubjectSheet[], head: SheetLetterhead,
 
     // Word rounds every row to its own grid, so a little is kept back.
     const room = PAGE.h - M * 2 - 12 - (opts.signatures.length ? SIGN + 2 : 0) - HEAD_ROW;
-    const plan = planRows(sheet.students.length, room - used, room);
+    const plan = planRows(sheet.students.length, room - used, room, 13.5);
     const rows = [
       { height: HEAD_ROW, cells: cols.map((c) => cell(c.width, c.label, 10, { bold: true, align: c.align, shade: hex(SHADE) })) },
       ...sheet.students.map((s) => ({

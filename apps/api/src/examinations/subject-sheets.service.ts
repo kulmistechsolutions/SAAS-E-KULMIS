@@ -91,7 +91,9 @@ export class SubjectSheetsService {
     );
     const seats = new Map<string, { classId: string; sectionId: string | null; students: number }>();
     for (const r of rows) {
-      for (const { classId, sectionId } of [r, ...r.extraClasses]) {
+      // Some are also enrolled in the very class and section they already sit in.
+      const places = new Map([r, ...r.extraClasses].map((p) => [`${p.classId}|${p.sectionId ?? ""}`, p]));
+      for (const { classId, sectionId } of places.values()) {
         const key = `${classId}|${sectionId ?? ""}`;
         const seat = seats.get(key) ?? { classId, sectionId, students: 0 };
         seat.students++;
