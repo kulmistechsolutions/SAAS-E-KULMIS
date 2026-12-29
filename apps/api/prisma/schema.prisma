@@ -1056,6 +1056,27 @@ model CardDesign {
   @@map("card_designs")
 }
 
+/// A whole ID card kept by name: template, layout, colour, wording and sheet.
+/// Any division can use it. Locked, it cannot be changed or deleted.
+model SavedCardDesign {
+  id              String    @id @default(cuid())
+  schoolId        String
+  name            String
+  cardType        String
+  styleId         String
+  /// savedDesignSettingsSchema. Validated on write.
+  settings        Json
+  /// The divisions it opens in by itself; empty means all of them.
+  divisionIds     String[]  @default([])
+  lockedAt        DateTime?
+  updatedByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([schoolId, name])
+  @@map("saved_card_designs")
+}
+
 /// One row per card handed to a student, so a school can answer "who has been
 /// issued a card, when, and how many times has it been replaced".
 ///

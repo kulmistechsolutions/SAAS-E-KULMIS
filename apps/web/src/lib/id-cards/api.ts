@@ -3,7 +3,7 @@
 import { api } from "@/lib/api";
 import { withDivision } from "@/lib/academics/store";
 import type { CardBorder, CardDesign, CardElement } from "./elements";
-import type { CardLabels, CustomMeta, ExamCardMeta, PrintLayoutSettings } from "./types";
+import type { CardLabels, CardType, CustomMeta, ExamCardMeta, PrintLayoutSettings } from "./types";
 
 /**
  * Saved card layouts live on the server so every admin in a school sees the
@@ -249,4 +249,63 @@ export async function apiVoidCardIssue(
     method: "POST",
     body: { reason },
   });
+}
+
+// ── Designs kept by name ──────────────────────────────────────────────────
+
+/** The whole card: everything but the date and the exam of one print run. */
+export interface SavedDesignSettings {
+  design: CardDesign;
+  layout: PrintLayoutSettings;
+  accent: string;
+  labels: CardLabels;
+  custom: CustomMeta;
+  examOffice: string;
+}
+
+export interface SavedDesign {
+  id: string;
+  name: string;
+  cardType: CardType;
+  styleId: string;
+  settings: SavedDesignSettings;
+  /** The divisions it opens in by itself; empty means all of them. */
+  divisionIds: string[];
+  locked: boolean;
+  updatedAt: string;
+}
+
+export const apiSavedDesigns = () => api<SavedDesign[]>("/saved-card-designs");
+
+export const apiCreateSavedDesign = (
+  body: Pick<SavedDesign, "name" | "cardType" | "styleId" | "settings" | "divisionIds">,
+) => api<SavedDesign>("/saved-card-designs", { method: "POST", body });
+
+export const apiUpdateSavedDesign = (
+  id: string,
+  body: Partial<Pick<SavedDesign, "name" | "settings" | "divisionIds">>,
+) => api<SavedDesign>(`/saved-card-designs/${id}`, { method: "PATCH", body });
+
+export const apiLockSavedDesign = (id: string, locked: boolean) =>
+  api<SavedDesign>(`/saved-card-designs/${id}/lock`, { method: locked ? "PUT" : "DELETE" });
+
+export const apiDeleteSavedDesign = (id: string) =>
+  api<{ removed: number }>(`/saved-card-designs/${id}`, { method: "DELETE" });
+
+/**
+ * The design a division opens with: its own before one for all of them, and
+ * the one changed last where there are several.
+ */
+export function designForDivision(
+  designs: SavedDesign[],
+  cardType: CardType,
+  divisionId: string | null,
+): SavedDesign | undefined {
+  const newest = designs
+    .filter((d) => d.cardType === cardType)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (
+    newest.find((d) => !!divisionId && d.divisionIds.includes(divisionId)) ??
+    newest.find((d) => d.divisionIds.length === 0)
+  );
 }

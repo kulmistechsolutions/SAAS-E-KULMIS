@@ -21,6 +21,7 @@ import {
   Layers,
   LayoutGrid,
   Loader2,
+  Lock,
   Pencil,
   Printer,
   ScanLine,
@@ -69,10 +70,16 @@ import {
   apiClearanceFor,
   apiRecordCardIssues,
   apiSaveCardDesign,
+  apiSavedDesigns,
+  designForDivision,
   divisionDesignKey,
   toDesignMap,
   type CardBatchSettings,
+  type SavedDesign,
+  type SavedDesignSettings,
 } from "@/lib/id-cards/api";
+import { ConfirmDialog } from "@/components/students/confirm-dialog";
+import { SavedDesigns } from "@/components/id-cards/saved-designs";
 import { MotherNamesDialog } from "@/components/id-cards/mother-names-dialog";
 import { TemplateGallery, TemplateTile } from "@/components/id-cards/template-gallery";
 import { downloadCardsFile, type CardFileKind } from "@/lib/id-cards/export-file";
@@ -127,6 +134,14 @@ const CARD_TYPE_ICONS: Record<CardType, typeof CreditCard> = {
   CUSTOM_CARD: Layers,
 };
 
+/** Keys in one order, so two of these can be compared as text. */
+const asText = (s: SavedDesignSettings) =>
+  JSON.stringify(s, (_, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
+
 type SelectionMode = "INDIVIDUAL" | "CLASS" | "MULTIPLE";
 
 export default function IdCardsPage() {
@@ -157,10 +172,12 @@ export default function IdCardsPage() {
   const [cardTitle, setCardTitle] = useState(DEFAULT_TITLES.STUDENT_ID);
   const [idLabel, setIdLabel] = useState("Student ID");
   const [footerText, setFooterText] = useState("");
-  useEffect(() => {
-    setCardTitle(DEFAULT_TITLES[cardType]);
-    setIdLabel(cardType === "EXAM_CARD" ? "Exam ID" : "Student ID");
-  }, [cardType]);
+  const switchType = (type: CardType) => {
+    if (type === cardType) return;
+    setCardType(type);
+    setCardTitle(DEFAULT_TITLES[type]);
+    setIdLabel(type === "EXAM_CARD" ? "Exam ID" : "Student ID");
+  };
 
   const [accent, setAccent] = useState("");
   const effectiveAccent = accent || template?.accent || "#1d4ed8";
@@ -209,12 +226,14 @@ export default function IdCardsPage() {
     setKlass("");
     setSection("");
     setPicked([]);
-    setAccent("");
-    setCardTitle(DEFAULT_TITLES[cardType]);
-    setFooterText("");
     setExamId("");
     setExamName("");
     setExamDate("");
+    // A saved design brings its own words and colour, so it is safe to carry.
+    if (openDivision()) return;
+    setAccent("");
+    setCardTitle(DEFAULT_TITLES[cardType]);
+    setFooterText("");
     setCustomLine1("");
     setCustomLine2("");
   });
@@ -295,13 +314,55 @@ export default function IdCardsPage() {
   // Type, template and shape change together, so a card is never drawn in a
   // shape it was not made for. The entry card and hall ticket are drawn wide
   // and start in landscape; the office can still turn those.
-  const chooseTemplate = (style: CardStyle) => {
-    setCardType(style.cardType);
+  const chooseTemplate = (style: CardStyle) => leaving(() => {
+    begun.current = true;
+    closeSaved();
+    switchType(style.cardType);
     setTemplateId(style.id);
     const wide = style.id === "exam-entry" || style.id === "exam-hall-ticket";
     const orientation = style.shape ?? (wide ? "LANDSCAPE" : null);
     if (orientation) setLayout((l) => ({ ...l, orientation }));
     setGalleryOpen(false);
+  });
+
+  // ── Designs kept by name ──
+  // While one is open the page shows it and nothing else: edits stay on the
+  // page until they are saved, and a locked one takes none.
+  const [saved, setSaved] = useState<SavedDesign[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [openDesign, setOpenDesign] = useState<CardDesign | null>(null);
+  const [settled, setSettled] = useState("");
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const openSaved = saved.find((d) => d.id === openId) ?? null;
+  const locked = !!openSaved?.locked;
+
+  const openIt = (d: SavedDesign) => {
+    const s = { ...d.settings, layout: { ...DEFAULT_LAYOUT, ...d.settings.layout } };
+    setCardType(d.cardType);
+    setTemplateId(d.styleId);
+    setLayout(s.layout);
+    setAccent(s.accent);
+    setCardTitle(s.labels.cardTitle);
+    setIdLabel(s.labels.idLabel);
+    setFooterText(s.labels.footerText);
+    setCustomLine1(s.custom.line1);
+    setCustomLine2(s.custom.line2);
+    setExamOffice(s.examOffice);
+    setOpenDesign(s.design);
+    setSettled(asText(s));
+    setOpenId(d.id);
+    if (d.locked) setDesignerOpen(false);
+  };
+  const closeSaved = () => {
+    if (!openId) return;
+    setOpenId(null);
+    setOpenDesign(null);
+    setAccent("");
+    setFooterText("");
+    setCustomLine1("");
+    setCustomLine2("");
+    setCardTitle(DEFAULT_TITLES[cardType]);
+    setIdLabel(cardType === "EXAM_CARD" ? "Exam ID" : "Student ID");
   };
 
   // ── The editable design ──
@@ -325,16 +386,71 @@ export default function IdCardsPage() {
 
   const design: CardDesign = useMemo(
     () =>
+      openDesign ??
       designs[designKey] ??
       designs[schoolKey] ??
       presetDesign(templateId, layout.orientation, grid.cardWidth, grid.cardHeight),
-    [designs, designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
+    [openDesign, designs, designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
   );
+
+  const settingsNow = (): SavedDesignSettings => ({
+    design,
+    layout,
+    accent: effectiveAccent,
+    labels: { cardTitle, idLabel, footerText },
+    custom: { line1: customLine1, line2: customLine2 },
+    examOffice,
+  });
+  const dirty = !!openSaved && !locked && asText(settingsNow()) !== settled;
+  /** Go on at once, or ask first when that would lose changes. */
+  const leaving = (go: () => void) => (dirty ? setPendingLeave(() => go) : go());
+
+  // The design this division uses opens by itself, unless somebody has already
+  // begun on another card.
+  const begun = useRef(false);
+  const openDivision = (rows = saved): boolean => {
+    if (dirty) return true;
+    const own = designForDivision(rows, cardType, divisionId);
+    if (openSaved) {
+      // The card being worked with stays, unless it is kept for other divisions
+      // or this one has a card of its own.
+      const { divisionIds } = openSaved;
+      if (!divisionId || divisionIds.includes(divisionId)) return true;
+      if (divisionIds.length === 0 && !own?.divisionIds.length) return true;
+    }
+    if (own) openIt(own);
+    else closeSaved();
+    return !!own;
+  };
+  const latestOpen = useRef(openDivision);
+  latestOpen.current = openDivision;
+  useEffect(() => {
+    void apiSavedDesigns()
+      .then((rows) => {
+        setSaved(rows);
+        if (!begun.current) latestOpen.current(rows);
+      })
+      .catch(() => toast(t("idCards.savedLoadFailed"), "error"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   // Takes an updater and applies it to whatever is current, so two edits in the
   // same tick compose instead of the second discarding the first.
   const saveDesign = useCallback(
     (updater: (prev: CardDesign) => CardDesign) => {
+      begun.current = true;
+      if (locked) return;
+      if (openId) {
+        setOpenDesign((prev) => (prev ? updater(prev) : prev));
+        return;
+      }
       setDesigns((prev) => {
         const base =
           prev[designKey] ??
@@ -347,10 +463,15 @@ export default function IdCardsPage() {
         return { ...prev, [designKey]: next };
       });
     },
-    [designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
+    [locked, openId, designKey, schoolKey, templateId, layout.orientation, grid.cardWidth, grid.cardHeight],
   );
 
   const resetDesign = useCallback(() => {
+    if (openSaved) {
+      // Back to the design as it was last saved.
+      if (!openSaved.locked) setOpenDesign(openSaved.settings.design);
+      return;
+    }
     // A save still waiting would bring the design straight back.
     clearTimeout(saveTimers.get(designKey));
     saveTimers.delete(designKey);
@@ -362,7 +483,7 @@ export default function IdCardsPage() {
     void apiDeleteCardDesign(designKey).catch(() =>
       toast("Could not reset the saved design", "error"),
     );
-  }, [designKey]);
+  }, [designKey, openSaved]);
 
   const savedFor = (key: string) => designs[divisionDesignKey(key, divisionId)] ?? designs[key];
 
@@ -383,7 +504,7 @@ export default function IdCardsPage() {
     );
   };
 
-  const isCustomised = !!designs[designKey];
+  const isCustomised = !openSaved && !!designs[designKey];
 
   // A field with nothing behind it prints as a blank line, which looks like the
   // card is broken. Say which ones, and how many students, before printing.
@@ -619,7 +740,50 @@ export default function IdCardsPage() {
         </Button>
       </div>
 
-      {designerOpen && (
+      <SavedDesigns
+        designs={saved}
+        open={openSaved}
+        dirty={dirty}
+        current={() => ({ cardType, styleId: templateId, settings: settingsNow() })}
+        onOpen={(d) => {
+          begun.current = true;
+          leaving(() => openIt(d));
+        }}
+        onClose={() => leaving(closeSaved)}
+        onChanged={(d, onPage) => {
+          setSaved((rows) =>
+            [...rows.filter((r) => r.id !== d.id), d].sort((a, b) => a.name.localeCompare(b.name)),
+          );
+          if (d.locked) setDesignerOpen(false);
+          if (!onPage) return;
+          setOpenId(d.id);
+          // What was changed while it was being saved stays on the page.
+          setOpenDesign((d) => d ?? design);
+          setAccent((a) => a || effectiveAccent);
+          setSettled(asText(settingsNow()));
+        }}
+        onDeleted={(id) => {
+          closeSaved();
+          setSaved((rows) => rows.filter((r) => r.id !== id));
+        }}
+        thumbnail={(d) => (
+          <FitBox
+            contentWidth={d.settings.design.width * MM}
+            contentHeight={d.settings.design.height * MM}
+            maxScale={1}
+            html={renderCard(
+              {
+                ...(previewCtx ?? PLACEHOLDER_CTX),
+                accent: d.settings.accent,
+                ...d.settings.labels,
+              },
+              d.settings.design,
+              { cutLines: false },
+            )}
+          />
+        )}
+      />
+      {designerOpen && !locked && (
         <Section
           title={t("idCards.designer")}
           right={
@@ -649,7 +813,16 @@ export default function IdCardsPage() {
                   <button
                     key={ct.id}
                     type="button"
-                    onClick={() => setCardType(ct.id)}
+                    onClick={() => {
+                      begun.current = true;
+                      if (ct.id === cardType) return;
+                      leaving(() => {
+                        const own = designForDivision(saved, ct.id, divisionId);
+                        if (own) return openIt(own);
+                        closeSaved();
+                        switchType(ct.id);
+                      });
+                    }}
                     title={ct.description}
                     className={cn(
                       "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center text-xs font-medium transition",
@@ -680,8 +853,14 @@ export default function IdCardsPage() {
                     key={o}
                     type="button"
                     onClick={() => setLayoutField("orientation", o)}
-                    disabled={!!template?.shape && template.shape !== o}
-                    title={template?.shape ? t("idCards.oneShape") : undefined}
+                    disabled={!!openSaved || (!!template?.shape && template.shape !== o)}
+                    title={
+                      openSaved
+                        ? t("idCards.savedShape")
+                        : template?.shape
+                          ? t("idCards.oneShape")
+                          : undefined
+                    }
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
                       layout.orientation === o
@@ -700,7 +879,7 @@ export default function IdCardsPage() {
                 <TemplateTile
                   key={tpl.id}
                   style={tpl}
-                  active={tpl.id === templateId}
+                  active={!openSaved && tpl.id === templateId}
                   onPick={chooseTemplate}
                 >
                   {thumbnail(tpl)}
@@ -873,7 +1052,9 @@ export default function IdCardsPage() {
                 <Field label={t("idCards.examName")} value={examName} onChange={setExamName} />
                 <Field label={t("idCards.examDate")} value={examDate} onChange={setExamDate} type="date" />
                 <Field label={t("idCards.examSession")} value={examSession} onChange={setExamSession} />
-                <Field label={t("idCards.examOffice")} value={examOffice} onChange={setExamOffice} />
+                <fieldset disabled={locked} className="min-w-0">
+                  <Field label={t("idCards.examOffice")} value={examOffice} onChange={setExamOffice} />
+                </fieldset>
               </div>
             </Section>
           )}
@@ -913,15 +1094,15 @@ export default function IdCardsPage() {
 
           {cardType === "CUSTOM_CARD" && (
             <Section title={t("idCards.customDetails")}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <fieldset disabled={locked} className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <Field label={t("idCards.line1")} value={customLine1} onChange={setCustomLine1} />
                 <Field label={t("idCards.line2")} value={customLine2} onChange={setCustomLine2} />
-              </div>
+              </fieldset>
             </Section>
           )}
 
-          <Section title={t("idCards.labels")}>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <Section title={t("idCards.labels")} right={locked && <LockedNote />}>
+            <fieldset disabled={locked} className="grid min-w-0 gap-3 sm:grid-cols-2">
               <Field label={t("idCards.cardTitle")} value={cardTitle} onChange={setCardTitle} />
               <Field label={t("idCards.idLabel")} value={idLabel} onChange={setIdLabel} />
               <Field label={t("idCards.footerText")} value={footerText} onChange={setFooterText} />
@@ -945,11 +1126,12 @@ export default function IdCardsPage() {
                   )}
                 </div>
               </div>
-            </div>
+            </fieldset>
             <p className="mt-2 text-xs text-muted-foreground">{t("idCards.studentIdPermanent")}</p>
           </Section>
 
-          <Section title={`4. ${t("idCards.cardLayoutSettings")}`}>
+          <Section title={`4. ${t("idCards.cardLayoutSettings")}`} right={locked && <LockedNote />}>
+            <fieldset disabled={locked} className="min-w-0">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>{t("idCards.cardsPerA4")}</Label>
@@ -966,7 +1148,7 @@ export default function IdCardsPage() {
                 <Label>{t("idCards.orientation")}</Label>
                 <Select
                   value={layout.orientation}
-                  disabled={!!template?.shape}
+                  disabled={!!openSaved || !!template?.shape}
                   onChange={(e) =>
                     setLayoutField("orientation", e.target.value as PrintLayoutSettings["orientation"])
                   }
@@ -977,14 +1159,14 @@ export default function IdCardsPage() {
               </div>
               <div>
                 <Label>{t("idCards.cardSize")}</Label>
-                <Select value={layout.sizeId} onChange={(e) => setLayoutField("sizeId", e.target.value)}>
+                <Select value={layout.sizeId} disabled={!!openSaved} onChange={(e) => setLayoutField("sizeId", e.target.value)}>
                   {CARD_SIZES.map((s) => (
                     <option key={s.id} value={s.id}>{s.label}</option>
                   ))}
                   <option value="CUSTOM">{t("idCards.customSize")}</option>
                 </Select>
               </div>
-              {layout.sizeId === "CUSTOM" && (
+              {layout.sizeId === "CUSTOM" && !openSaved && (
                 <div className="grid grid-cols-2 gap-2">
                   <NumField
                     label={t("idCards.width")}
@@ -1060,6 +1242,10 @@ export default function IdCardsPage() {
                 />
               </div>
             )}
+            </fieldset>
+            {openSaved && !locked && (
+              <p className="mt-2 text-xs text-muted-foreground">{t("idCards.savedShape")}</p>
+            )}
             {grid.clamped && (
               <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">
                 {t("idCards.cardsDoNotFit")} {grid.capacity}.
@@ -1079,14 +1265,14 @@ export default function IdCardsPage() {
                     {t("idCards.edited")}
                   </span>
                 )}
-                <Button variant="outline" onClick={() => setDesignerOpen((v) => !v)}>
+                <Button variant="outline" disabled={locked} onClick={() => setDesignerOpen((v) => !v)}>
                   <Pencil className="me-2 h-4 w-4" />
                   {designerOpen ? t("idCards.closeDesigner") : t("idCards.editDesign")}
                 </Button>
               </div>
             }
           >
-            <DivisionDesignNote own={isCustomised} className="mb-3" />
+            {!openSaved && <DivisionDesignNote own={isCustomised} className="mb-3" />}
             {previewCtx ? (
               <ScaledCard ctx={previewCtx} design={design} />
             ) : (
@@ -1117,9 +1303,11 @@ export default function IdCardsPage() {
                       <Button onClick={() => setMothersOpen(true)}>
                         {t("idCards.enterMotherNames")}
                       </Button>
-                      <Button variant="outline" onClick={printParentInstead}>
-                        {t("idCards.useRegisteredParent")}
-                      </Button>
+                      {!locked && (
+                        <Button variant="outline" onClick={printParentInstead}>
+                          {t("idCards.useRegisteredParent")}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1245,11 +1433,34 @@ export default function IdCardsPage() {
           <Info label={t("idCards.totalCards")} value={String(contexts.length)} />
         </div>
       </div>
+
+      {/* Last, so it stands above the template gallery. */}
+      <ConfirmDialog
+        open={!!pendingLeave}
+        title={t("idCards.savedLeaveTitle")}
+        message={t("idCards.savedLeaveAsk").replace("{name}", openSaved?.name ?? "")}
+        confirmLabel={t("idCards.savedLeave")}
+        onConfirm={() => {
+          const go = pendingLeave;
+          setPendingLeave(null);
+          go?.();
+        }}
+        onClose={() => setPendingLeave(null)}
+      />
     </div>
   );
 }
 
 // ── Small presentational helpers ──────────────────────────────────────────
+
+function LockedNote() {
+  const t = useT();
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+      <Lock className="h-3 w-3" /> {t("idCards.savedLocked")}
+    </span>
+  );
+}
 
 const PREVIEW_EXTRA_CSS = `
 .idc-cut { outline: 0.2mm dashed #cbd5e1; outline-offset: 1.5mm; }

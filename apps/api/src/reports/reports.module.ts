@@ -16,12 +16,14 @@ import { AttendanceReportsService } from "./attendance-reports.service";
 import { SchoolPeriodService } from "./school-period.service";
 import { CardDesignsController } from "./card-designs.controller";
 import { CardDesignsService } from "./card-designs.service";
+import { SavedCardDesignsController } from "./saved-card-designs.controller";
+import { SavedCardDesignsService } from "./saved-card-designs.service";
 import { CardIssuesController } from "./card-issues.controller";
 import { CardIssuesService } from "./card-issues.service";
 
 @Module({
   imports: [ExaminationsModule, FinanceModule],
-  controllers: [ReportsController, CardDesignsController, CardIssuesController],
+  controllers: [ReportsController, CardDesignsController, SavedCardDesignsController, CardIssuesController],
   providers: [
     ReportsService,
     FeeReportsService,
@@ -35,6 +37,7 @@ import { CardIssuesService } from "./card-issues.service";
     QuizReportsService,
     AttendanceReportsService,
     SchoolPeriodService,
+    SavedCardDesignsService,
     CardDesignsService,
     CardIssuesService,
   ],
