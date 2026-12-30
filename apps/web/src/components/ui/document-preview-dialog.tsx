@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PaperFrame } from "@/components/ui/paper-frame";
 import { Dialog } from "@/components/ui/dialog";
 import { PdfPages } from "@/components/ui/pdf-pages";
 
@@ -79,7 +80,7 @@ export function DocumentPreviewDialog({
       {open && blob ? (
         <PdfPages blob={blob} className="h-[72vh]" />
       ) : open && (
-        <iframe
+        <PaperFrame
           ref={frame}
           title={title}
           {...(html ? { srcDoc: html } : { src: src ?? undefined })}

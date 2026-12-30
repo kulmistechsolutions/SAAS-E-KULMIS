@@ -56,7 +56,7 @@ export default function QuizDashboardPage() {
             {t("quiz.createPublishAndEvaluateDigitalAssessments")}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className="h-9 min-w-[180px]">
             <option value="">{t("quiz.allTeachersAdmin")}</option>
             {teachers.map(([id, name]) => (

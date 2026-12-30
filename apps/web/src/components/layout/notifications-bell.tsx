@@ -54,7 +54,7 @@ export function NotificationsBell() {
       </button>
 
       {open && (
-        <div className="absolute end-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-lg border bg-card shadow-lg">
+        <div className="fixed inset-x-3 top-16 z-50 overflow-hidden sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-80 rounded-lg border bg-card shadow-lg">
           <div className="border-b px-3 py-2 text-sm font-semibold text-foreground">
             {t("topbar.notifications")}
           </div>

@@ -9,6 +9,7 @@ import { TenantNameProvider } from "@/lib/settings/tenant-name";
 import { SettingsBrandingEffect } from "@/components/settings/branding-effect";
 import { ChunkErrorReloader } from "@/components/layout/chunk-error-reloader";
 import { NotificationsSocket } from "@/components/layout/notifications-socket";
+import { ResponsiveTables } from "@/components/layout/responsive-tables";
 import { PwaInstaller } from "@/components/pwa/pwa-installer";
 import { Toaster } from "@/lib/toast";
 
@@ -43,6 +44,7 @@ export function Providers({
           <Toaster />
           {children}
           <PwaInstaller />
+          <ResponsiveTables />
         </AuthProvider>
       </QueryClientProvider>
     </I18nProvider>

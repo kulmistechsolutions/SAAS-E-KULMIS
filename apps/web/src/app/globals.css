@@ -104,7 +104,9 @@
     }
   }
   .animate-fade-up {
-    animation: fade-up 0.4s ease both;
+    /* Not "both": an element left holding its last frame becomes the frame for
+       every pop-up opened inside it, and the pop-up is then cut to the card. */
+    animation: fade-up 0.4s ease backwards;
   }
 
   /* Slim scrollbar used inside the sidebar and scrollable cards. */
@@ -165,4 +167,222 @@
 .quiz-rich sub {
   font-size: 0.75em;
   line-height: 0;
+}
+
+/*
+ * A grid with no column named for small screens gets one as wide as the widest
+ * thing in it — one long name or one table pushed the whole page off the side
+ * of a phone. The column is the screen; what is inside has to fit it.
+ */
+@media screen and (max-width: 1023px) {
+  .grid:not([class*="grid-flow-col"]) {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  fieldset {
+    min-width: 0;
+  }
+}
+
+/*
+ * Phones.
+ *
+ * `data-m*` is set by components/layout/responsive-tables.tsx. `screen` keeps
+ * all of this off paper: a sheet printed from a phone is still a sheet.
+ */
+@media screen and (max-width: 767px) {
+  /* iOS zooms the whole page in on any field with text under 16px, and does
+     not zoom back out when it is left. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+
+  input[type="checkbox"]:not([class*="sr-only"]):not([class*="appearance-none"]),
+  input[type="radio"]:not([class*="sr-only"]):not([class*="appearance-none"]) {
+    min-width: 1.25rem;
+    min-height: 1.25rem;
+  }
+
+  /* ── A wide table, as cards ── */
+  table[data-m="cards"],
+  table[data-m="cards"] > tbody,
+  table[data-m="cards"] > tfoot {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  table[data-m="cards"] > colgroup,
+  table[data-m="cards"] > thead {
+    display: none;
+  }
+  table[data-m="cards"][data-m-head] > thead {
+    display: block;
+    position: static;
+  }
+  table[data-m="cards"] > thead > tr {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    overflow-x: auto;
+    padding: 0.5rem 0.875rem;
+    scrollbar-width: none;
+  }
+  table[data-m="cards"] > thead > tr > th {
+    display: none;
+  }
+  table[data-m="cards"] > thead > tr > th[data-m-press] {
+    display: block;
+    flex: none;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0.25rem 0.5rem !important;
+    position: static !important;
+  }
+  table[data-m="cards"] > * > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.875rem;
+    position: relative;
+    padding: 0.875rem;
+    height: auto !important;
+  }
+  table[data-m="cards"] > * > tr[hidden],
+  table[data-m="cards"] > * > tr.hidden {
+    display: none;
+  }
+  table[data-m="cards"] > tbody > tr:not(:last-child) {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  table[data-m="cards"] > * > tr > td,
+  table[data-m="cards"] > tbody > tr > th {
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    border: 0;
+    position: static !important;
+    text-align: start !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  table[data-m="cards"] > * > tr > td[data-m-label]::before,
+  table[data-m="cards"] > tbody > tr > th[data-m-label]::before {
+    content: attr(data-m-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: hsl(var(--muted-foreground));
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="title"] {
+    grid-column: 1 / -1;
+    order: -1;
+    font-weight: 600;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="wide"] {
+    grid-column: 1 / -1;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="empty"] {
+    display: none;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="check"] {
+    position: absolute !important;
+    top: 0.875rem;
+    inset-inline-end: 0.875rem;
+    z-index: 1;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="serial"] {
+    position: absolute !important;
+    top: 0.875rem;
+    inset-inline-end: 0.875rem;
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="serial"]::before {
+    content: "#";
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="check"] ~ [data-m-cell="serial"] {
+    inset-inline-end: 2.75rem;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="title"] {
+    padding-inline-end: 2.25rem !important;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="check"] ~ [data-m-cell="title"] {
+    padding-inline-end: 4.5rem !important;
+  }
+  /* The page scrolls; a list that scrolls inside it as well traps the thumb. */
+  :has(> table[data-m="cards"]) {
+    max-height: none !important;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="actions"] {
+    grid-column: 1 / -1;
+    order: 99;
+    padding-top: 0.25rem !important;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="actions"] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+  table[data-m="cards"] > * > tr > [data-m-cell="actions"] :is(button, a) {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+  }
+
+  /* A date and its calendar sign both fit half a phone's width. */
+  input[type="date"],
+  input[type="time"] {
+    min-width: 8.25rem;
+    padding-inline: 0.5rem;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    margin-inline-start: 0;
+  }
+
+  /* Words and small signs that act as buttons get a thumb's height. */
+  a:is(.text-xs, .text-sm).inline-flex:not(.rounded-full),
+  button:is(.text-xs, .text-sm):not(.rounded-full, .rounded, .hidden) {
+    min-height: 2rem;
+  }
+  button:is(.p-1, .p-1\.5):not(.hidden) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  /* ── A grid by nature: it scrolls, the names do not ── */
+  table[data-m="scroll"] [data-m-stick] {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    max-width: 9rem;
+    white-space: normal;
+    background-color: hsl(var(--card));
+    box-shadow: 1px 0 0 hsl(var(--border));
+  }
+  [dir="rtl"] table[data-m="scroll"] [data-m-stick] {
+    box-shadow: -1px 0 0 hsl(var(--border));
+  }
+}
+
+/* What only a mouse could uncover is simply shown where there is no mouse. */
+@media (hover: none) {
+  .group-hover\:opacity-100 {
+    opacity: 1 !important;
+  }
+}
+
+/* A pop-up covers the whole window; the spacing between a page's blocks used to
+   push it down and leave a bare strip along the top. */
+.fixed:is(.inset-0, .inset-y-0) {
+  margin: 0 !important;
 }

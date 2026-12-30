@@ -2,7 +2,7 @@
 
 import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Printer,
   Bell,
@@ -26,6 +26,7 @@ import {
   TriangleAlert,
   ArrowLeftRight,
 } from "lucide-react";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 
@@ -81,13 +82,31 @@ const NAV: {
 export function SettingsNav() {
   const t = useT();
   const pathname = usePathname();
+  const router = useRouter();
+  // "/settings/academic" is also the start of "/settings/academic-structure".
+  const isActive = (item: (typeof NAV)[number]) =>
+    pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
 
   return (
-    <nav className="space-y-0.5">
+    <>
+    {/* Twenty-five links stacked above every page is a screen and a half of
+        scrolling on a phone, so there the same list is one box. */}
+    <div className="lg:hidden">
+      <Select
+        aria-label={t("settingsLayout.configuration")}
+        value={NAV.find(isActive)?.href ?? "/settings"}
+        onChange={(e) => router.push(e.target.value)}
+      >
+        {NAV.map((item) => (
+          <option key={item.href} value={item.href}>
+            {t(item.label)}
+          </option>
+        ))}
+      </Select>
+    </div>
+    <nav className="hidden space-y-0.5 lg:block">
       {NAV.map((item) => {
-        const active = item.exact
-          ? pathname === item.href
-          : pathname.startsWith(item.href);
+        const active = isActive(item);
         return (
           <Link
             key={item.href}
@@ -105,5 +124,6 @@ export function SettingsNav() {
         );
       })}
     </nav>
+    </>
   );
 }

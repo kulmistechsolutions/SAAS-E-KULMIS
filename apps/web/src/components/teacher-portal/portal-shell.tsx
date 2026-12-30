@@ -162,9 +162,9 @@ export function TeacherPortalShell({
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <LanguageSwitcher />
-              <div className="text-end text-xs text-muted-foreground">
+              <div className="hidden max-w-[14rem] text-end text-xs text-muted-foreground sm:block">
                 <p>{teacher.code}</p>
-                <p>{shiftsLabel(teacher.shifts)} {t("teacherPortalPortalShell.shift")}</p>
+                <p className="truncate">{shiftsLabel(teacher.shifts)} {t("teacherPortalPortalShell.shift")}</p>
               </div>
             </div>
           </div>

@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PaperFrame } from "@/components/ui/paper-frame";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -396,7 +397,7 @@ export default function DocumentsCenterPage() {
           </div>
         }
       >
-        <iframe title="Document preview" srcDoc={personHtml} className="h-[65vh] w-full rounded-lg border bg-white" />
+        <PaperFrame title="Document preview" srcDoc={personHtml} className="h-[65vh] w-full rounded-lg border bg-white" />
       </Dialog>
     </div>
   );

@@ -59,7 +59,7 @@ export function Toaster() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-4 end-4 z-[100] flex w-full max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col gap-2 sm:start-auto sm:w-full sm:max-w-sm">
       {items.map((t) => {
         const Icon = ICONS[t.tone];
         return (

@@ -204,9 +204,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   </span>
                 </Link>
               )}
-              <div className="text-end text-xs text-muted-foreground">
+              {/* The child is named in the picker below; a long name here pushed
+                  the page wider than a phone. */}
+              <div className="hidden max-w-[14rem] text-end text-xs text-muted-foreground sm:block">
                 <p>{parent.code}</p>
-                <p>{selectedChild?.fullName ?? "Select a child"}</p>
+                <p className="truncate">{selectedChild?.fullName ?? "Select a child"}</p>
               </div>
             </div>
           </div>
@@ -252,7 +254,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-primary">
+                  <p className="line-clamp-2 text-sm font-bold text-primary">
                     {branding.name}
                   </p>
                   <p className="text-[11px] text-muted-foreground">

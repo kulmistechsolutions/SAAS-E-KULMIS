@@ -102,7 +102,7 @@ export function TeacherDashboard({
   return (
     <div className="space-y-6">
       <section className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm">
-        <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-primary/10 text-primary">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10 text-primary">
           {branding.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -114,11 +114,11 @@ export function TeacherDashboard({
             <GraduationCap className="h-7 w-7" />
           )}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[60%]">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {data.school.name || branding.name}
           </p>
-          <h1 className="truncate text-2xl font-bold">
+          <h1 className="text-xl sm:truncate sm:text-2xl font-bold">
             {t("dashboardTeacherDashboard.welcome")} {data.teacher.fullName}
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">

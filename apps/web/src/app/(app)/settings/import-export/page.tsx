@@ -54,7 +54,7 @@ export default function ImportExportSettingsPage() {
         <div className="rounded-xl border bg-card p-5">
           <h2 className="font-semibold">{t("settingsImportExport.importConfiguration")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">{t("settingsImportExport.uploadAPreviouslyExportedSettingsFile")}</p>
-          <input ref={fileRef} type="file" accept="application/json,.json" className="mt-4 text-sm" onChange={(e) => importFile(e.target.files?.[0] ?? null)} />
+          <input ref={fileRef} type="file" accept="application/json,.json" className="mt-4 max-w-full text-sm" onChange={(e) => importFile(e.target.files?.[0] ?? null)} />
         </div>
       </div>
       <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">

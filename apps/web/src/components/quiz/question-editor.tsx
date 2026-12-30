@@ -266,8 +266,8 @@ export function QuestionEditor({
     quizFieldProps(text || q.question, q.direction, quizDirection, q.contentFont, quizFont);
   return (
     <div className="space-y-3 rounded-lg border bg-secondary/20 p-4">
-      <div className="flex items-center justify-between">
-        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="whitespace-nowrap rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
           Q{index + 1} · {TYPE_LABEL[q.questionType]}
         </span>
         <div className="flex items-center gap-2">

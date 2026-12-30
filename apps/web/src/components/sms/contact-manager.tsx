@@ -172,7 +172,7 @@ export function ContactManager({ onGroupsChanged }: Props) {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-[220px_1fr]">
+    <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
       {/* ── Groups ── */}
       <div className="space-y-3">
         <h2 className="font-semibold">Custom Groups</h2>
@@ -276,7 +276,7 @@ export function ContactManager({ onGroupsChanged }: Props) {
                 {groups.find((g) => g.id === activeGroupId)?.name ?? "Contacts"}
               </h2>
               {editingContactId === null && (
-                <Button className="h-8 px-3 text-xs" onClick={startCreateContact}>
+                <Button className="h-8 shrink-0 whitespace-nowrap px-3 text-xs" onClick={startCreateContact}>
                   <Plus className="me-1.5 h-4 w-4" /> Add Contact
                 </Button>
               )}

@@ -6,7 +6,9 @@ export const Select = forwardRef<
   HTMLSelectElement,
   SelectHTMLAttributes<HTMLSelectElement>
 >(({ className, children, ...props }, ref) => (
-  <div className="relative">
+  // A width limit belongs to the box as well, or the arrow stays behind at the
+  // far edge of the row while the field stops short of it.
+  <div className={cn("relative", className?.match(/(?:^|\s)(?:[a-z]+:)*max-w-\S+/g)?.join(" "))}>
     <select
       ref={ref}
       className={cn(

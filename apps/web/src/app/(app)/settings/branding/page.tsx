@@ -55,7 +55,7 @@ export default function BrandingSettingsPage() {
               <input
                 value={draft[key]}
                 onChange={(e) => update({ [key]: e.target.value })}
-                className="flex-1 rounded-md border px-2 py-1.5 text-sm"
+                className="min-w-0 flex-1 rounded-md border px-2 py-1.5 text-sm"
               />
             </div>
           </div>

@@ -146,7 +146,7 @@ export function MonthBillingSetup() {
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Button
-              className="flex-1"
+              className="sm:flex-1"
               disabled={busy || pending.length === 0}
               onClick={() => void runSetup("all")}
             >
@@ -154,7 +154,7 @@ export function MonthBillingSetup() {
             </Button>
             <Button
               variant="outline"
-              className="flex-1"
+              className="sm:flex-1"
               disabled={busy || picked.size === 0}
               onClick={() => void runSetup("selected")}
             >

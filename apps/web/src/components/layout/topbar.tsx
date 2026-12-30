@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, LogOut, Menu, Search, User } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, User, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAuth } from "@/lib/auth";
 import { activeAcademicYear, ensureAcademicsLoaded, useAcademicsState } from "@/lib/academics/store";
@@ -28,6 +28,8 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
   const isTeacher = user?.role === "TEACHER";
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // On a phone the search box opens under the bar instead of living in it.
+  const [searchOpen, setSearchOpen] = useState(false);
   const activeYear =
     academics.academicYears.find((y) => y.status === "ACTIVE")?.name ||
     activeAcademicYear() ||
@@ -39,6 +41,7 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
 
   function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter" && query.trim()) {
+      setSearchOpen(false);
       router.push(`/students?q=${encodeURIComponent(query.trim())}`);
     }
   }
@@ -50,7 +53,7 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur-md sm:gap-3 sm:px-6">
       {/* Mobile menu */}
       <button
         onClick={onMenuClick}
@@ -61,7 +64,7 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
       </button>
 
       {/* Search */}
-      <div className="relative hidden max-w-md flex-1 items-center sm:flex">
+      <div className="relative hidden min-w-0 max-w-md flex-1 items-center sm:flex">
         <Search className="pointer-events-none absolute start-3 h-4 w-4 text-muted-foreground" />
         <input
           type="text"
@@ -84,15 +87,27 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
           onClick={() => toast(`Active academic year: ${activeYear}`, "info")}
           className="hidden items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary md:inline-flex"
         >
-          <span className="text-muted-foreground">
+          <span className="hidden text-muted-foreground xl:inline">
             {t("topbar.academicYear")}
           </span>
-          <span>{activeYear}</span>
+          <span className="whitespace-nowrap">{activeYear}</span>
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </button>
 
+        <button
+          type="button"
+          onClick={() => setSearchOpen((o) => !o)}
+          aria-label={t("common.search")}
+          aria-expanded={searchOpen}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-input text-muted-foreground transition-colors hover:bg-secondary sm:hidden"
+        >
+          {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+        </button>
+
         <LanguageSwitcher />
-        <ThemeToggle />
+        <div className="hidden sm:block">
+          <ThemeToggle />
+        </div>
 
         <NotificationsBell />
 
@@ -106,10 +121,10 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
               {userName.charAt(0).toUpperCase()}
             </span>
             <span className="hidden text-start leading-tight sm:block">
-              <span className="block text-sm font-semibold text-foreground">
+              <span className="block max-w-[7rem] truncate text-sm font-semibold text-foreground lg:max-w-[12rem]">
                 {userName}
               </span>
-              <span className="block text-[11px] text-muted-foreground">
+              <span className="block max-w-[7rem] truncate text-[11px] text-muted-foreground lg:max-w-[12rem]">
                 {userRole}
               </span>
             </span>
@@ -130,6 +145,18 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
                   <p className="truncate text-xs text-muted-foreground">
                     {userRole}
                   </p>
+                </div>
+                {/* What the narrow bar has no room for. */}
+                <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-sm md:hidden">
+                  <span className="min-w-0">
+                    <span className="block text-[11px] text-muted-foreground">
+                      {t("topbar.academicYear")}
+                    </span>
+                    <span className="font-medium">{activeYear}</span>
+                  </span>
+                  <span className="sm:hidden">
+                    <ThemeToggle />
+                  </span>
                 </div>
                 {isTeacher ? (
                   <Link
@@ -164,6 +191,24 @@ export function Topbar({ onMenuClick, userName, userRole }: TopbarProps) {
           )}
         </div>
       </div>
+
+      {searchOpen && (
+        <div className="absolute inset-x-0 top-full border-b bg-background p-3 shadow-sm sm:hidden">
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute start-3 h-4 w-4 text-muted-foreground" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onSearchKey}
+              placeholder={t("topbar.searchPlaceholder")}
+              className="h-11 w-full rounded-lg border border-input bg-card ps-9 pe-3 outline-none placeholder:text-muted-foreground focus:border-primary"
+            />
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -544,7 +544,7 @@ export default function CopilotPage() {
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">
                       {i + 1}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1 sm:truncate">
                       {s.name}
                       <span className="text-xs text-muted-foreground"> · {s.className ?? "—"}</span>
                     </span>
@@ -575,7 +575,7 @@ export default function CopilotPage() {
             <ol className="mt-3 space-y-2">
               {students.needsAttention.map((s) => (
                 <li key={s.studentId} className="flex items-center gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 sm:truncate">
                     {s.name}
                     <span className="text-xs text-muted-foreground"> · {s.className ?? "—"}</span>
                   </span>
@@ -603,7 +603,7 @@ export default function CopilotPage() {
             <ul className="mt-3 space-y-2">
               {risks.lowAttendance.slice(0, 10).map((s) => (
                 <li key={s.code} className="flex items-center gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 sm:truncate">
                     {s.name}
                     <span className="text-xs text-muted-foreground"> · {s.className ?? "—"}</span>
                   </span>
@@ -630,7 +630,7 @@ export default function CopilotPage() {
             <ul className="mt-3 space-y-2">
               {risks.owing.slice(0, 10).map((s) => (
                 <li key={s.code} className="flex items-center gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 sm:truncate">
                     {s.name}
                     <span className="text-xs text-muted-foreground"> · {s.className ?? "—"}</span>
                   </span>

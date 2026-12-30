@@ -315,7 +315,7 @@ function GroupCard({ group }: { group: TopGroup }) {
                 <p className="line-clamp-2 break-words text-sm font-semibold leading-tight" title={s.name}>
                   <bdi>{s.name}</bdi>
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground sm:truncate">
                   {s.code} <Missing student={s} />
                 </p>
               </div>

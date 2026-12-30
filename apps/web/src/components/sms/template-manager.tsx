@@ -130,7 +130,7 @@ export function TemplateManager({ templates, onChanged }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold">{tr("smsTemplateManager.templates")}</h2>
           <p className="text-xs text-muted-foreground">
@@ -138,7 +138,7 @@ export function TemplateManager({ templates, onChanged }: Props) {
           </p>
         </div>
         {editingId === null && (
-          <div className="flex shrink-0 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               className="h-8 px-3 text-xs"
@@ -177,7 +177,7 @@ export function TemplateManager({ templates, onChanged }: Props) {
               >
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
-                    {c.label}
+                    {t(c.label)}
                   </option>
                 ))}
               </Select>

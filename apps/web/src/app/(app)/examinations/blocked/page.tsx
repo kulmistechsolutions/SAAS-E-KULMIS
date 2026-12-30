@@ -232,7 +232,7 @@ export default function BlockedStudentsPage() {
               const st = students.find((s) => s.id === b.studentId);
               const ex = b.examId ? exams.find((e) => e.id === b.examId) : null;
               return (
-                <li key={b.id} className="flex items-center justify-between gap-4 px-5 py-4">
+                <li key={b.id} className="flex items-center justify-between gap-4 px-5 py-4 max-sm:flex-wrap">
                   <div>
                     <p className="font-medium">{st?.fullName ?? "Unknown"}</p>
                     <p className="text-sm text-rose-600">{b.reason}</p>

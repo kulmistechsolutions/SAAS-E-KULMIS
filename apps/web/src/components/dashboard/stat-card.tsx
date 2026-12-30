@@ -54,7 +54,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex h-full flex-col rounded-xl border p-5 shadow-sm",
+        "flex h-full flex-col rounded-xl border p-4 shadow-sm sm:p-5",
         t.card,
       )}
     >
@@ -66,7 +66,7 @@ export function StatCard({
       <div className="mt-auto flex items-end justify-between gap-2 pt-2">
         <p
           className={cn(
-            "min-w-0 text-3xl font-bold tabular-nums xl:text-2xl 2xl:text-3xl",
+            "min-w-0 text-2xl max-sm:break-words font-bold tabular-nums sm:text-3xl xl:text-2xl 2xl:text-3xl",
             t.value,
           )}
         >
@@ -74,7 +74,7 @@ export function StatCard({
         </p>
         <span
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+            "hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:flex",
             t.icon,
           )}
         >

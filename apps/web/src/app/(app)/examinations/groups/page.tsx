@@ -276,7 +276,7 @@ export default function ExamGroupsPage() {
               const isOpen = managingGroupId === g.id;
               return (
                 <li key={g.id} className="px-5 py-4">
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="font-medium">{g.name}</p>
                       <p className="text-sm text-muted-foreground">
@@ -287,7 +287,7 @@ export default function ExamGroupsPage() {
                         <p className="mt-1 text-xs text-muted-foreground">{g.description}</p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         variant="outline"
                         disabled={count === 0 || publishedCount === count || publishingGroupId === g.id}

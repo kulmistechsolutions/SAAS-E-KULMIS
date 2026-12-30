@@ -499,8 +499,8 @@ function EntryDialog({
           <Input list="tt-subjects" value={e.subject} onChange={(ev) => setE({ ...e, subject: ev.target.value })} placeholder="e.g. Mathematics" />
           <datalist id="tt-subjects">{subjects.map((s) => <option key={s} value={s} />)}</datalist>
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          <div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="max-sm:col-span-2">
             <Label>Date</Label>
             <Input type="date" value={e.date} onChange={(ev) => setE({ ...e, date: ev.target.value })} />
           </div>

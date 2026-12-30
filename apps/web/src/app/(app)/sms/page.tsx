@@ -1375,7 +1375,7 @@ function SendSteps({
   ];
 
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border bg-card px-5 py-4 shadow-sm sm:flex-nowrap">
+    <ol className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border bg-card px-5 py-4 shadow-sm lg:flex-nowrap">
       {steps.map((s, i) => {
         const done = s.n < current;
         const active = s.n === current;
@@ -1423,7 +1423,7 @@ function SendSteps({
               // of them stay evenly spread however long the labels translate to.
               <li
                 aria-hidden
-                className={`hidden h-0.5 min-w-4 flex-1 rounded-full sm:block ${
+                className={`hidden h-0.5 min-w-4 flex-1 rounded-full lg:block ${
                   s.n < current ? "bg-primary" : "bg-border"
                 }`}
               />

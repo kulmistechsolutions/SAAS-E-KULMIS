@@ -110,7 +110,7 @@ export default function PlatformAiSettingsPage() {
       </div>
 
       <div className="space-y-5 rounded-xl border bg-card p-6 shadow-sm">
-        <div className="flex items-center justify-between rounded-lg border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <div className="flex items-center gap-2 text-sm">
             {connected ? (
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />

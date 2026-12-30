@@ -40,6 +40,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PaperFrame } from "@/components/ui/paper-frame";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
@@ -1291,7 +1292,7 @@ export function ReportPageShell({ categoryId, categoryLabel, report }: Props) {
         {/* An iframe, because the sheet carries its own page styles and must
             not inherit the app's — a preview that renders differently from
             the printout is worse than no preview. */}
-        <iframe
+        <PaperFrame
           title="Report preview"
           srcDoc={previewHtml}
           className="h-[65vh] w-full rounded-lg border bg-white"

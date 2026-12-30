@@ -70,7 +70,7 @@ export default function ParentProfilePage() {
           {fields.map(([label, value]) => (
             <div key={label} className="rounded-lg border bg-secondary/30 px-4 py-3">
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-0.5 font-medium">{value}</dd>
+              <dd className="mt-0.5 break-words font-medium">{value}</dd>
             </div>
           ))}
         </dl>

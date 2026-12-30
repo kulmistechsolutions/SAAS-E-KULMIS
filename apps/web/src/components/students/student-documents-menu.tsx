@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PaperFrame } from "@/components/ui/paper-frame";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -366,7 +367,7 @@ export function StudentDocumentsMenu({
               </div>
             </div>
           )}
-          <iframe title="Document preview" srcDoc={html} className="h-[62vh] w-full rounded-lg border bg-white" />
+          <PaperFrame title="Document preview" srcDoc={html} className="h-[62vh] w-full rounded-lg border bg-white" />
         </div>
       </Dialog>
     </>

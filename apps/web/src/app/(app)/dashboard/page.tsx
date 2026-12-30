@@ -613,7 +613,7 @@ function AdminDashboard() {
               <div
                 role="menu"
                 onClick={(e) => e.stopPropagation()}
-                className="absolute end-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border bg-card shadow-lg"
+                className="absolute start-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] sm:end-0 sm:start-auto overflow-hidden rounded-xl border bg-card shadow-lg"
               >
                 <p className="border-b px-3 py-2 text-xs text-muted-foreground">
                   {tr("dashboard.quickActionsHint")}
@@ -644,7 +644,7 @@ function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((s) => (
           <StatCard
             key={s.key}

@@ -148,7 +148,7 @@ export default function PublicResultsPage() {
               }}
               onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
             />
-            <Button onClick={() => void handleSearch()} disabled={loading}>
+            <Button className="shrink-0 whitespace-nowrap" onClick={() => void handleSearch()} disabled={loading}>
               <Search className="me-2 h-4 w-4" />
               {loading ? "Loading…" : "View Results"}
             </Button>

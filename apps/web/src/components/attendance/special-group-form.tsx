@@ -183,7 +183,7 @@ export function SpecialGroupForm({
                       onChange={(e) => change(x.key, { name: e.target.value })}
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="w-28 max-sm:min-w-[8.25rem] max-sm:flex-1">
                     <Label className="mb-1 block text-xs">{t("specialGroups.start")}</Label>
                     <Input
                       type="time"
@@ -191,7 +191,7 @@ export function SpecialGroupForm({
                       onChange={(e) => change(x.key, { startTime: e.target.value })}
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="w-28 max-sm:min-w-[8.25rem] max-sm:flex-1">
                     <Label className="mb-1 block text-xs">{t("specialGroups.end")}</Label>
                     <Input
                       type="time"
