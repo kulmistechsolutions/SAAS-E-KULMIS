@@ -14,7 +14,7 @@ import {
 } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashPassword } from "../auth/password.util";
-import { revealIssuedPassword } from "../auth/password-reveal.util";
+import { READABLE_ROLES, answerPassword, keepChosenPassword } from "../auth/chosen-password";
 import { PasswordPolicyService } from "../settings/password-policy.service";
 
 function pad(n: number): string {
@@ -191,7 +191,7 @@ export class UsersService {
   async viewPassword(
     schoolId: string,
     id: string,
-    actor: { userId?: string; username?: string },
+    actor: { userId?: string; username?: string; role?: string },
   ) {
     const user = await this.prisma.forTenant(schoolId, (tx) =>
       tx.user.findFirst({
@@ -203,10 +203,14 @@ export class UsersService {
     if (actor.userId) {
       this.guardOwner(await this.findOne(schoolId, id), actor.userId, "password");
     }
-    const result = await revealIssuedPassword(user.passwordHash, [
-      "12345",
-      user.username,
-    ]);
+    const result = await answerPassword(
+      this.prisma,
+      schoolId,
+      { userId: id },
+      user.passwordHash,
+      ["12345", user.username],
+      actor.role,
+    );
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.auditLog.create({
         data: {
@@ -229,7 +233,8 @@ export class UsersService {
     newPassword: string,
     actorId: string,
   ) {
-    this.guardOwner(await this.findOne(schoolId, id), actorId, "password");
+    const target = await this.findOne(schoolId, id);
+    this.guardOwner(target, actorId, "password");
     await this.passwordPolicy.assertAllowed(schoolId, newPassword);
     const passwordHash = await hashPassword(newPassword);
     await this.prisma.forTenant(schoolId, (tx) =>
@@ -240,6 +245,9 @@ export class UsersService {
       where: { userId: id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (READABLE_ROLES.includes(target.role)) {
+      await keepChosenPassword(this.prisma, schoolId, { userId: id }, newPassword);
+    }
     return { success: true };
   }
 

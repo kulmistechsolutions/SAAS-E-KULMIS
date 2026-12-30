@@ -11,6 +11,7 @@ import type { User } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { AuditService } from "../audit/audit.service";
+import { READABLE_ROLES, keepChosenPassword } from "./chosen-password";
 import { hashPassword, verifyPassword } from "./password.util";
 import { LoginAttemptsService } from "./login-attempts.service";
 import { PasswordPolicyService } from "../settings/password-policy.service";
@@ -364,7 +365,7 @@ export class AuthService {
     userId: string,
     currentPassword: string,
     newPassword: string,
-  ): Promise<void> {
+  ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || user.status !== "ACTIVE") {
       throw new UnauthorizedException("Invalid credentials");
@@ -383,6 +384,12 @@ export class AuthService {
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (READABLE_ROLES.includes(user.role)) {
+      await keepChosenPassword(this.prisma, user.schoolId, { userId }, newPassword);
+    }
+    // Every other device is signed out; this one goes on. Without a session of
+    // its own it was thrown to the sign-in page a few minutes later.
+    return this.issueTokens(user);
   }
 
   private hashToken(raw: string): string {

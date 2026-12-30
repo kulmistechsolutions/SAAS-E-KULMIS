@@ -1385,27 +1385,6 @@ export async function deleteParent(
   }
 }
 
-export function changeParentPassword(
-  id: string,
-  _current: string,
-  next: string,
-): { ok: boolean; error?: string } {
-  const st = ensure();
-  if (!st.parents.some((p) => p.id === id)) {
-    return { ok: false, error: "Parent not found." };
-  }
-  if (next.length < 6) {
-    return { ok: false, error: "New password must be at least 6 characters." };
-  }
-  setState({
-    ...st,
-    parents: st.parents.map((p) =>
-      p.id === id ? { ...p, password: next } : p,
-    ),
-  });
-  return { ok: true };
-}
-
 export function resetStudents() {
   void refreshStudents();
 }

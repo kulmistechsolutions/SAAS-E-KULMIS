@@ -10,7 +10,7 @@ import type { Prisma } from "@prisma/client";
 import type { RegisterTeacherInput, UpdateTeacherInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashPassword } from "../auth/password.util";
-import { revealIssuedPassword } from "../auth/password-reveal.util";
+import { answerPassword, dropChosenPassword, keepChosenPassword } from "../auth/chosen-password";
 import { PasswordPolicyService } from "../settings/password-policy.service";
 import { normalizeName, normalizePhone } from "../common/person-identity.util";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
@@ -392,23 +392,27 @@ export class TeachersService {
     });
   }
 
-  /** The login password, if it is still the one the school issued. */
+  /** The login password: the issued one, or for the Super Administrator the chosen one. */
   async viewPassword(
     schoolId: string,
     id: string,
-    actor?: { userId?: string; username?: string },
+    actor?: { userId?: string; username?: string; role?: string },
   ) {
     const teacher = await this.prisma.forTenant(schoolId, (tx) =>
       tx.teacher.findFirst({
         where: { id },
-        select: { code: true, user: { select: { passwordHash: true } } },
+        select: { code: true, userId: true, user: { select: { passwordHash: true } } },
       }),
     );
     if (!teacher) throw new NotFoundException("Teacher not found");
-    const result = await revealIssuedPassword(teacher.user?.passwordHash, [
-      DEFAULT_TEACHER_PASSWORD,
-      teacher.code,
-    ]);
+    const result = await answerPassword(
+      this.prisma,
+      schoolId,
+      { userId: teacher.userId },
+      teacher.user?.passwordHash,
+      [DEFAULT_TEACHER_PASSWORD, teacher.code],
+      actor?.role,
+    );
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.auditLog.create({
         data: {
@@ -439,6 +443,9 @@ export class TeachersService {
       where: { userId: teacher.userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    const owner = { userId: teacher.userId };
+    if (newPassword === DEFAULT_TEACHER_PASSWORD) await dropChosenPassword(this.prisma, schoolId, owner);
+    else await keepChosenPassword(this.prisma, schoolId, owner, newPassword);
     return { success: true };
   }
 }

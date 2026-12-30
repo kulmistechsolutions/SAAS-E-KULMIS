@@ -20,6 +20,7 @@ import { Roles } from "../auth/roles.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/auth.types";
 import { RequirePermission } from "../auth/require-permission.decorator";
+import { refuseTeacher } from "./refuse-teacher";
 
 // Class-subject-teacher scheduling data is only relevant to whoever manages
 // the teacher directory (admin/academic manager) or the teacher themself
@@ -37,6 +38,7 @@ export class TeacherAssignmentsController {
   @RequirePermission("teachers.update", "academics.update")
   @Post()
   create(@CurrentUser() me: AuthUser, @Body() body: unknown) {
+    refuseTeacher(me, "Only the school office assigns subjects to teachers");
     const parsed = createAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.assignments.create(me.schoolId, parsed.data);
@@ -46,6 +48,7 @@ export class TeacherAssignmentsController {
   @RequirePermission("teachers.update", "academics.update")
   @Post("bulk")
   createBulk(@CurrentUser() me: AuthUser, @Body() body: unknown) {
+    refuseTeacher(me, "Only the school office assigns subjects to teachers");
     const parsed = bulkCreateAssignmentsSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.assignments.createBulk(me.schoolId, parsed.data);
@@ -98,6 +101,7 @@ export class TeacherAssignmentsController {
   @RequirePermission("teachers.delete", "academics.update")
   @Delete(":id")
   remove(@CurrentUser() me: AuthUser, @Param("id") id: string) {
+    refuseTeacher(me, "Only the school office assigns subjects to teachers");
     return this.assignments.remove(me.schoolId, id);
   }
 }

@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   ClipboardList,
   FileText,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -33,6 +34,7 @@ const NAV: {
   { href: "/student-portal/attendance", label: "studentPortalPortalShell.attendance", icon: CalendarCheck },
   { href: "/student-portal/fees", label: "studentPortalPortalShell.fees", icon: Wallet },
   { href: "/student-portal/announcements", label: "studentPortalPortalShell.announcements", icon: Megaphone },
+  { href: "/student-portal/password", label: "auth.password", icon: KeyRound },
 ];
 
 export function StudentPortalShell({

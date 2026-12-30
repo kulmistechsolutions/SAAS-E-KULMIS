@@ -2,43 +2,17 @@
 
 
 import { useT } from "@/lib/i18n/provider";
-import { useState } from "react";
 import { KeyRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { usePortal, usePortalAudit } from "@/components/parent-portal/portal-context";
-import { portalChangePassword } from "@/lib/parent-portal/store";
+import { ChangePasswordForm } from "@/components/users/change-password-form";
+import { apiChangePassword } from "@/lib/teachers/api";
 import { longDate, statusLabel } from "@/lib/students/format";
-import { toast } from "@/lib/toast";
 
 export default function ParentProfilePage() {
   const t = useT();
   const { parent } = usePortal();
   usePortalAudit("PROFILE_VIEWED");
-
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  function handlePasswordChange() {
-    if (next !== confirm) {
-      toast("New passwords do not match", "error");
-      return;
-    }
-    setSaving(true);
-    const result = portalChangePassword(parent.id, current, next);
-    setSaving(false);
-    if (!result.ok) {
-      toast(result.error ?? "Failed to change password", "error");
-      return;
-    }
-    toast("Password updated successfully", "success");
-    setCurrent("");
-    setNext("");
-    setConfirm("");
-  }
 
   const fields = [
     ["Parent ID", parent.code],
@@ -81,23 +55,11 @@ export default function ParentProfilePage() {
           <KeyRound className="h-4 w-4 text-primary" />
           <h2 className="font-semibold">{t("parentPortalProfile.changePassword")}</h2>
         </div>
-        <div className="grid max-w-md gap-3">
-          <div>
-            <label className="mb-1 block text-sm">{t("parentPortalProfile.currentPassword")}</label>
-            <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm">{t("parentPortalProfile.newPassword")}</label>
-            <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm">{t("parentPortalProfile.confirmNewPassword")}</label>
-            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          </div>
-          <Button onClick={handlePasswordChange} disabled={saving || !current || !next}>
-            {saving ? "Updating…" : "Update password"}
-          </Button>
-        </div>
+        <ChangePasswordForm
+          onSubmit={(currentPassword, newPassword) =>
+            apiChangePassword({ currentPassword, newPassword })
+          }
+        />
       </div>
     </div>
   );

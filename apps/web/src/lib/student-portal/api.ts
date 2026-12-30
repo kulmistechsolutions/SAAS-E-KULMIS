@@ -87,6 +87,16 @@ export async function apiStudentPortalLogin(studentCode: string, password: strin
   return res.student;
 }
 
+export async function apiStudentPortalChangePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await studentApi("/student-portal/change-password", {
+    method: "POST",
+    body: { currentPassword, newPassword, confirmPassword: newPassword },
+  });
+}
+
 export function studentPortalLogout(): void {
   setStudentPortalToken(null);
 }

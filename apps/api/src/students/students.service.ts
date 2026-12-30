@@ -28,7 +28,7 @@ import {
 import { FeesService } from "../finance/fees.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { hashPassword } from "../auth/password.util";
-import { revealIssuedPassword } from "../auth/password-reveal.util";
+import { answerPassword, dropChosenPassword, keepChosenPassword } from "../auth/chosen-password";
 import { PasswordPolicyService } from "../settings/password-policy.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SmsAutoService } from "../sms/sms-auto.service";
@@ -1478,11 +1478,11 @@ export class StudentsService {
    * session is a single 24h access token (see StudentPortalService), so an
    * old token stays valid until it naturally expires even after this runs.
    */
-  /** The portal password, if it is still the one the school issued. */
+  /** The portal password: the issued one, or for the Super Administrator the chosen one. */
   async viewPortalPassword(
     schoolId: string,
     id: string,
-    actor?: { userId?: string; username?: string },
+    actor?: { userId?: string; username?: string; role?: string },
   ) {
     const student = await this.prisma.forTenant(schoolId, (tx) =>
       tx.student.findFirst({
@@ -1491,10 +1491,14 @@ export class StudentsService {
       }),
     );
     if (!student) throw new NotFoundException("Student not found");
-    const result = await revealIssuedPassword(student.portalPasswordHash, [
-      student.code,
-      "12345",
-    ]);
+    const result = await answerPassword(
+      this.prisma,
+      schoolId,
+      { studentId: id },
+      student.portalPasswordHash,
+      [student.code, "12345"],
+      actor?.role,
+    );
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.auditLog.create({
         data: {
@@ -1523,6 +1527,8 @@ export class StudentsService {
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.student.update({ where: { id }, data: { portalPasswordHash } }),
     );
+    if (chosen) await keepChosenPassword(this.prisma, schoolId, { studentId: id }, password);
+    else await dropChosenPassword(this.prisma, schoolId, { studentId: id });
     return { password };
   }
 }

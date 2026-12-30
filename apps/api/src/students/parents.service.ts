@@ -3,7 +3,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import type { UpdateParentInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashPassword } from "../auth/password.util";
-import { revealIssuedPassword } from "../auth/password-reveal.util";
+import { answerPassword, dropChosenPassword, keepChosenPassword } from "../auth/chosen-password";
 import { onUniqueViolation } from "../academics/prisma-errors";
 
 /** The password every parent account starts on, and the reset falls back to. */
@@ -18,24 +18,27 @@ export class ParentsService {
    * parent's User account (previously the UI only generated one locally, so the
    * parent could never actually log in with it) and revokes old sessions.
    */
-  /** The portal password, if it is still the one the school issued. */
+  /** The portal password: the issued one, or for the Super Administrator the chosen one. */
   async viewPassword(
     schoolId: string,
     id: string,
-    actor?: { userId?: string; username?: string },
+    actor?: { userId?: string; username?: string; role?: string },
   ) {
     const parent = await this.prisma.forTenant(schoolId, (tx) =>
       tx.parent.findFirst({
         where: { id },
-        select: { code: true, phone: true, user: { select: { passwordHash: true } } },
+        select: { code: true, phone: true, userId: true, user: { select: { passwordHash: true } } },
       }),
     );
     if (!parent) throw new NotFoundException("Parent not found");
-    const result = await revealIssuedPassword(parent.user?.passwordHash, [
-      DEFAULT_PARENT_PASSWORD,
-      parent.code,
-      parent.phone,
-    ]);
+    const result = await answerPassword(
+      this.prisma,
+      schoolId,
+      { userId: parent.userId },
+      parent.user?.passwordHash,
+      [DEFAULT_PARENT_PASSWORD, parent.code, parent.phone],
+      actor?.role,
+    );
     await this.prisma.forTenant(schoolId, (tx) =>
       tx.auditLog.create({
         data: {
@@ -72,6 +75,9 @@ export class ParentsService {
       where: { userId: parent.userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    const owner = { userId: parent.userId };
+    if (password === DEFAULT_PARENT_PASSWORD) await dropChosenPassword(this.prisma, schoolId, owner);
+    else await keepChosenPassword(this.prisma, schoolId, owner, password);
     return { password };
   }
 

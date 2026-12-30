@@ -5297,7 +5297,7 @@ export const soGenerated: PartialDictionary = {
     passwordIsShownInPlainText: ". Password-ka waxaa lagu muujiyay qoraal cad oo tixraac maamul kaliya.",
     setNewPassword: "Sii password cusub",
     newPasswordPlaceholder: "Qor password cusub",
-    ownPasswordHint: "Password-ka macallinku isagu doorto lama muujiyo, xitaa admin-ka. Riix “Show password” si aad u ogaato inuu wali isticmaalo kii iskuulku siiyey; haddii uu ilaaway, halkan ku qor password cusub oo keydi.",
+    ownPasswordHint: "Password-ka macallinku isagu doorto waxaa arki kara maamulaha guud oo keliya; riix “Muuji furaha”. Shaqaalaha kale waxay arkaan kan iskuulku bixiyey oo keliya. Haddii uu ilaaway, halkan ku qor password cusub oo keydi.",
     newPasswordSaved: "Password-ka cusub waa la keydiyey. Sii qofka iska leh:",
     onlyActiveTeachersMayLogIn: "Kaliya macallimiinta firfircoon ayaa geli kara. Macallimiinta aan firfircoonayn waa la xannibay bogga.",
     resetTo: "Ku celi",

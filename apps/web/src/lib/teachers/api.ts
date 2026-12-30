@@ -1,6 +1,6 @@
 "use client";
 
-import { api } from "@/lib/api";
+import { api, setAccessToken, setRefreshToken } from "@/lib/api";
 import type {
   AssignmentShift,
   EmploymentStatus,
@@ -217,8 +217,12 @@ export async function apiChangePassword(body: {
   // The backend requires confirmPassword too (it re-checks the match
   // server-side rather than trusting the client) — the caller has already
   // confirmed newPassword against its own confirm field.
-  await api("/auth/change-password", {
-    method: "POST",
-    body: { ...body, confirmPassword: body.newPassword },
-  });
+  const session = await api<{ accessToken?: string; refreshToken?: string }>(
+    "/auth/change-password",
+    { method: "POST", body: { ...body, confirmPassword: body.newPassword } },
+  );
+  // Every earlier session has just been ended, this one's included; the
+  // server hands back a fresh one so the person stays where they are.
+  if (session.accessToken) setAccessToken(session.accessToken);
+  if (session.refreshToken) setRefreshToken(session.refreshToken);
 }

@@ -511,6 +511,7 @@ model User {
   refreshTokens RefreshToken[]
   parent        Parent?
   teacher       Teacher?
+  chosenPassword ChosenPassword?
 
   @@unique([schoolId, username])
   @@index([schoolId])
@@ -664,6 +665,7 @@ model Student {
   motherName           String?
   photoKey             String?
   portalPasswordHash   String?
+  chosenPassword       ChosenPassword?
   /// A second number the same student is known by (an exam roll number);
   /// ID verification accepts either.
   altCode              String?
@@ -1058,6 +1060,25 @@ model CardDesign {
 
 /// A whole ID card kept by name: template, layout, colour, wording and sheet.
 /// Any division can use it. Locked, it cannot be changed or deleted.
+/// An encrypted, readable copy of the password a parent, student or teacher
+/// chose, for the school's Super Administrator (auth/chosen-password.ts).
+/// Never used to sign in, and never included from users or students.
+model ChosenPassword {
+  id        String   @id @default(cuid())
+  schoolId  String
+  userId    String?  @unique
+  studentId String?  @unique
+  cipher    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("chosen_passwords")
+}
+
 model SavedCardDesign {
   id              String    @id @default(cuid())
   schoolId        String

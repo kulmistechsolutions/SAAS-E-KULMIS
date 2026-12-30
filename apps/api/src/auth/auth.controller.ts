@@ -102,11 +102,15 @@ export class AuthController {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    await this.auth.changePassword(
+    const session = await this.auth.changePassword(
       user.userId,
       parsed.data.currentPassword,
       parsed.data.newPassword,
     );
-    return { success: true };
+    return {
+      success: true,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+    };
   }
 }

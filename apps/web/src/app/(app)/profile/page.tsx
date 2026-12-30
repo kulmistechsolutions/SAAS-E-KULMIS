@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ChangePasswordForm } from "@/components/users/change-password-form";
 import {
   apiChangePassword,
   apiUpdateTeacherMe,
@@ -26,10 +27,6 @@ export default function TeacherProfilePage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [changingPw, setChangingPw] = useState(false);
 
   useEffect(() => {
     void loadTeacherMe(true)
@@ -57,36 +54,6 @@ export default function TeacherProfilePage() {
       toast("Could not update profile", "error");
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function changePassword() {
-    if (!newPassword || newPassword.length < 8) {
-      toast("New password must be at least 8 characters", "error");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast("Passwords do not match", "error");
-      return;
-    }
-    setChangingPw(true);
-    try {
-      await apiChangePassword({ currentPassword, newPassword });
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      toast("Password changed", "success");
-    } catch (e) {
-      // Show what the server said: it names the policy rule the new password
-      // breaks, which is the usual cause and nothing to do with the current one.
-      toast(
-        e instanceof Error && e.message
-          ? e.message
-          : "Could not change password — check current password",
-        "error",
-      );
-    } finally {
-      setChangingPw(false);
     }
   }
 
@@ -172,45 +139,11 @@ export default function TeacherProfilePage() {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           {tr("profile.changePassword")}
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Label htmlFor="currentPw">{tr("profile.currentPassword")}</Label>
-            <Input
-              id="currentPw"
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <Label htmlFor="newPw">{tr("profile.newPassword")}</Label>
-            <Input
-              id="newPw"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <Label htmlFor="confirmPw">{tr("profile.confirmPassword")}</Label>
-            <Input
-              id="confirmPw"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => void changePassword()}
-          disabled={changingPw}
-        >
-          {changingPw ? "Updating…" : "Update password"}
-        </Button>
+        <ChangePasswordForm
+          onSubmit={(currentPassword, newPassword) =>
+            apiChangePassword({ currentPassword, newPassword })
+          }
+        />
       </section>
 
       <section className="rounded-xl border bg-card p-6 space-y-4">

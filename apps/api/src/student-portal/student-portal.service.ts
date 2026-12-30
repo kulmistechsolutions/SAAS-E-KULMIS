@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -12,7 +13,9 @@ import { TimetableViewService } from "../timetable/timetable-view.service";
 import { QuizService } from "../quiz/quiz.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { StudentsService } from "../students/students.service";
-import { verifyPassword } from "../auth/password.util";
+import { hashPassword, verifyPassword } from "../auth/password.util";
+import { keepChosenPassword } from "../auth/chosen-password";
+import { PasswordPolicyService } from "../settings/password-policy.service";
 import { LoginAttemptsService } from "../auth/login-attempts.service";
 import type { JwtPayload } from "../auth/auth.types";
 import { whereStudentCode } from "../students/student-code";
@@ -39,6 +42,7 @@ export class StudentPortalService {
     private readonly students: StudentsService,
     private readonly notificationsService: NotificationsService,
     private readonly attempts: LoginAttemptsService,
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
 
   async login(schoolId: string, dto: StudentPortalLoginInput, ip: string | null = null) {
@@ -95,6 +99,41 @@ export class StudentPortalService {
         className: student.class.name,
       },
     };
+  }
+
+  /**
+   * A student changes their own portal password. Guesses at the current one
+   * count with the wrong sign-ins of the same student, so this is not a way
+   * round that limit.
+   */
+  async changePassword(
+    schoolId: string,
+    studentId: string,
+    currentPassword: string,
+    newPassword: string,
+    ip: string | null = null,
+  ): Promise<void> {
+    const student = await this.prisma.forTenant(schoolId, (tx) =>
+      tx.student.findFirst({
+        where: { id: studentId },
+        select: { code: true, status: true, portalPasswordHash: true },
+      }),
+    );
+    if (!student || student.status !== "ACTIVE" || !student.portalPasswordHash) {
+      throw new UnauthorizedException("Invalid credentials");
+    }
+    const account = `${schoolId}:${student.code}`;
+    this.attempts.assertAllowed(account, ip);
+    if (!(await verifyPassword(currentPassword, student.portalPasswordHash))) {
+      this.attempts.failed(account, ip);
+      throw new BadRequestException("Current password is incorrect");
+    }
+    await this.passwordPolicy.assertAllowed(schoolId, newPassword);
+    const portalPasswordHash = await hashPassword(newPassword);
+    await this.prisma.forTenant(schoolId, (tx) =>
+      tx.student.update({ where: { id: studentId }, data: { portalPasswordHash } }),
+    );
+    await keepChosenPassword(this.prisma, schoolId, { studentId }, newPassword);
   }
 
   private async requireActiveStudent(schoolId: string, studentId: string) {

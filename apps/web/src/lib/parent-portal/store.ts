@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api";
 import { attendanceHistory } from "@/lib/students/history";
 import {
-  changeParentPassword,
   getParent,
   getParentWithChildren,
   type ParentDashboardSummary,
@@ -355,16 +354,6 @@ export function portalDashboardSummary(
     activeQuizzes: null,
     latestGrade: known.map((o) => o?.latestResult?.grade).find(Boolean) ?? null,
   };
-}
-
-export function portalChangePassword(
-  parentId: string,
-  current: string,
-  next: string,
-): { ok: boolean; error?: string } {
-  const result = changeParentPassword(parentId, current, next);
-  if (result.ok) logPortalAudit(parentId, "PASSWORD_CHANGED");
-  return result;
 }
 
 export function listAnnouncements(): PortalAnnouncement[] {

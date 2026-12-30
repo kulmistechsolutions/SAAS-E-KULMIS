@@ -144,12 +144,26 @@ const PORTAL_LOGINS: [route: string, login: string][] = [
   ["/library-portal", "/library-portal/login"],
 ];
 
+/**
+ * The student and the library portal keep a session of their own, which the
+ * staff session says nothing about. Every page asks who the staff user is, and
+ * for a student the answer is nobody: refreshing the page or opening a link
+ * then sent a signed-in student back to the sign-in screen. While they hold
+ * their own token those portals decide for themselves.
+ */
+const OWN_SESSIONS: [route: string, tokenKey: string][] = [
+  ["/student-portal", "ekulmis_student_portal_token"],
+  ["/library-portal", "ekulmis_library_portal_token"],
+];
+
 export function redirectToLogin(): void {
   if (typeof window === "undefined") return;
   const path = window.location.pathname;
 
   if (PUBLIC_ROUTES.some((r) => isUnder(path, r))) return;
   if (isUnder(path, "/login") || isUnder(path, "/platform")) return;
+
+  if (OWN_SESSIONS.some(([r, k]) => isUnder(path, r) && window.localStorage.getItem(k))) return;
 
   for (const [route, login] of PORTAL_LOGINS) {
     if (isUnder(path, route)) {

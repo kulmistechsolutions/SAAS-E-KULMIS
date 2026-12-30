@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req, Res } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
-import { studentPortalLoginSchema, UserRole } from "@ekulmis/shared";
+import { changePasswordSchema, studentPortalLoginSchema, UserRole } from "@ekulmis/shared";
 import type { TenantContext } from "@ekulmis/shared";
 import { StudentPortalService } from "./student-portal.service";
 import { Public } from "../auth/public.decorator";
@@ -36,6 +36,28 @@ export class StudentPortalController {
   @Get("me")
   me(@CurrentUser() me: AuthUser) {
     return this.portal.me(me.schoolId, me.userId);
+  }
+
+  /** Limited like sign-in: it too answers whether a password is right. */
+  @Roles(UserRole.STUDENT)
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @Post("change-password")
+  @HttpCode(200)
+  async changePassword(
+    @CurrentUser() me: AuthUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    const parsed = changePasswordSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    await this.portal.changePassword(
+      me.schoolId,
+      me.userId,
+      parsed.data.currentPassword,
+      parsed.data.newPassword,
+      req.ip ?? null,
+    );
+    return { success: true };
   }
 
   @Roles(UserRole.STUDENT)

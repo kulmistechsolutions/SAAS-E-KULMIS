@@ -22,6 +22,7 @@ import { Roles } from "../auth/roles.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/auth.types";
 import { RequirePermission } from "../auth/require-permission.decorator";
+import { refuseTeacher } from "./refuse-teacher";
 
 const updateSelfSchema = z
   .object({
@@ -83,6 +84,7 @@ export class TeachersController {
   @RequirePermission("teachers.view")
   @Get()
   findAll(@CurrentUser() me: AuthUser, @Query("shift") shift?: string) {
+    refuseTeacher(me);
     return this.teachers.findAll(me.schoolId, shift);
   }
 
@@ -111,6 +113,7 @@ export class TeachersController {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
+    refuseTeacher(me);
     const parsed = updateTeacherSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.teachers.update(me.schoolId, id, parsed.data);
@@ -120,6 +123,7 @@ export class TeachersController {
   @RequirePermission("teachers.update")
   @Get(":id/password")
   viewPassword(@CurrentUser() me: AuthUser, @Param("id") id: string) {
+    refuseTeacher(me);
     return this.teachers.viewPassword(me.schoolId, id, me);
   }
 
@@ -131,6 +135,7 @@ export class TeachersController {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
+    refuseTeacher(me);
     const parsed = resetTeacherPasswordSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.teachers.resetPassword(me.schoolId, id, parsed.data.newPassword);
