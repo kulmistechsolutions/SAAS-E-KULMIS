@@ -59,9 +59,12 @@ const tooltipStyle = {
 };
 
 export function FeeCollectionCharts({
+  month,
   classId,
   sectionId,
 }: {
+  /** What a class owes is counted up to this month, like the cards above. */
+  month?: string;
   classId?: string;
   sectionId?: string;
 }) {
@@ -73,9 +76,10 @@ export function FeeCollectionCharts({
     if (classId) q.set("classId", classId);
     if (sectionId) q.set("sectionId", sectionId);
     if (division) q.set("divisionId", division);
+    if (month) q.set("month", month.slice(0, 7));
     const s = q.toString();
     return `/fees/analytics${s ? `?${s}` : ""}`;
-  }, [classId, sectionId, division]);
+  }, [month, classId, sectionId, division]);
 
   // Coming back to this page redraws last visit's charts on the first frame
   // and refreshes behind them. The skeleton below is for a school that has

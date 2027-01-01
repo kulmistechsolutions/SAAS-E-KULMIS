@@ -617,6 +617,8 @@ export interface StudentPosition {
 }
 
 export interface SchoolPosition {
+  /** The month the figures are for; absent from an older server. */
+  monthKey?: string;
   liveMonth: { year: number; month: number; monthKey: string; fromSetup: boolean };
   expected: number;
   expectedThisMonth: number;
@@ -645,11 +647,14 @@ export const apiSchoolPosition = (within?: {
   classId?: string;
   sectionId?: string;
   divisionId?: string;
+  /** A month other than the live one, as 2026-12. */
+  month?: string;
 }) => {
   const q = new URLSearchParams();
   if (within?.classId) q.set("classId", within.classId);
   if (within?.sectionId) q.set("sectionId", within.sectionId);
   if (within?.divisionId) q.set("divisionId", within.divisionId);
+  if (within?.month) q.set("month", within.month);
   const s = q.toString();
   return api<SchoolPosition>(`/fees/position${s ? `?${s}` : ""}`);
 };

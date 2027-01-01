@@ -93,6 +93,18 @@ export interface FeeAnalytics {
   byClass: ClassPoint[];
 }
 
+/** A month to answer for instead of the live one. */
+export interface AtMonth {
+  year: number;
+  month: number;
+}
+
+/** "2026-12" → that month; null when it is not one. */
+export function parseMonthKey(key: string): AtMonth | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(key);
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : null;
+}
+
 /** Everything true about one student's fees, in one shape. */
 export interface StudentPosition {
   studentId: string;
@@ -118,6 +130,8 @@ export interface StudentPosition {
 }
 
 export interface SchoolPosition {
+  /** The month these figures are for: the live one unless another was asked. */
+  monthKey: string;
   /** The month the school is collecting, and where that came from. */
   liveMonth: { year: number; month: number; monthKey: string; fromSetup: boolean };
   /** Everything due to date, arrears included. */
@@ -408,8 +422,10 @@ export class BalanceEngineService {
   async allPositions(
     schoolId: string,
     within: PositionFilter = {},
+    /** Due is then judged as of that month, so a card and its list agree. */
+    at?: AtMonth,
   ): Promise<StudentPosition[]> {
-    const live = await this.liveMonth(schoolId);
+    const live = at ?? (await this.liveMonth(schoolId));
     const liveYm = live.year * 100 + live.month;
 
     return this.prisma.forTenant(
@@ -503,8 +519,9 @@ export class BalanceEngineService {
   async analytics(
     schoolId: string,
     within: PositionFilter = {},
+    at?: AtMonth,
   ): Promise<FeeAnalytics> {
-    const positions = await this.allPositions(schoolId, within);
+    const positions = await this.allPositions(schoolId, within, at);
 
     const months = new Map<string, MonthPoint>();
     const classes = new Map<string, ClassPoint>();
@@ -557,10 +574,12 @@ export class BalanceEngineService {
   async schoolPosition(
     schoolId: string,
     within: PositionFilter = {},
+    at?: AtMonth,
   ): Promise<SchoolPosition> {
     const live = await this.liveMonth(schoolId);
-    const monthStart = new Date(Date.UTC(live.year, live.month - 1, 1));
-    const monthEnd = new Date(Date.UTC(live.year, live.month, 1));
+    const shown = at ?? live;
+    const monthStart = new Date(Date.UTC(shown.year, shown.month - 1, 1));
+    const monthEnd = new Date(Date.UTC(shown.year, shown.month, 1));
     const todayStart = new Date();
     todayStart.setUTCHours(0, 0, 0, 0);
 
@@ -579,7 +598,7 @@ export class BalanceEngineService {
         : {};
 
     const [positions, monthAgg, todayAgg, through] = await Promise.all([
-      this.allPositions(schoolId, within),
+      this.allPositions(schoolId, within, shown),
       this.prisma.forTenant(schoolId, (tx) =>
         tx.payment.aggregate({
           _sum: { amount: true },
@@ -595,17 +614,17 @@ export class BalanceEngineService {
       this.billedThrough(schoolId, live),
     ]);
 
-    // The live month on its own, and everything due. A card headed "expected
+    // The month shown on its own, and everything due by then. A card headed "expected
     // this month" that quietly included three months of arrears would read as
     // a fee rise nobody made.
-    const liveKey = live.monthKey;
+    const shownKey = monthKeyOf(shown.year, shown.month);
     const totals = positions.reduce(
       (acc, p) => {
         acc.expected = roundMoney(acc.expected + p.expected);
         acc.collected = roundMoney(acc.collected + p.paid);
         acc.outstanding = roundMoney(acc.outstanding + p.outstanding);
         for (const l of p.lines) {
-          if (l.monthKey !== liveKey || l.status === "INACTIVE") continue;
+          if (l.monthKey !== shownKey || l.status === "INACTIVE") continue;
           acc.expectedThisMonth = roundMoney(acc.expectedThisMonth + l.expected);
           acc.outstandingThisMonth = roundMoney(acc.outstandingThisMonth + l.outstanding);
         }
@@ -647,6 +666,7 @@ export class BalanceEngineService {
     );
 
     return {
+      monthKey: shownKey,
       liveMonth: live,
       expected: totals.expected,
       expectedThisMonth: totals.expectedThisMonth,

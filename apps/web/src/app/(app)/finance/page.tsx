@@ -33,6 +33,7 @@ import {
   recentPayments,
   refreshFinanceDashboard,
   refreshSchoolPosition,
+  showMonthPosition,
   useFeesState,
 } from "@/lib/fees/store";
 import { classesForYear, sectionsForClass, activeDivisionName, useAcademicsState } from "@/lib/academics/store";
@@ -96,6 +97,13 @@ export default function FeeManagementPage() {
       sectionId: filterSection || undefined,
     });
   }, [mounted, filterClass, filterSection, academics.activeDivisionId]);
+  useEffect(() => {
+    if (!mounted || !month) return;
+    showMonthPosition(month, {
+      classId: filterClass || undefined,
+      sectionId: filterSection || undefined,
+    });
+  }, [mounted, month, filterClass, filterSection, academics.activeDivisionId]);
   useOnDivisionChange(() => {
     setFilterClass("");
     setFilterSection("");
@@ -238,6 +246,7 @@ export default function FeeManagementPage() {
 
       {mounted && (
         <FeeCollectionCharts
+          month={month}
           classId={filterClass || undefined}
           sectionId={filterSection || undefined}
         />

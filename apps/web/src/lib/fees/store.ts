@@ -74,6 +74,46 @@ let loaded = false;
 let positionCache: import("./api").SchoolPosition | null = null;
 /** The division those figures are for; null is the whole school. */
 let positionDivision: string | null = null;
+/**
+ * The same answer for a month the page has been turned to that is not the live
+ * one. It used to be worked out here from the browser's charges, which counted
+ * the charge of a student who had left: on 1 January, with January live,
+ * Maankaab's December read $28 owed over a list that came to $18.
+ */
+let monthAsk: { month: string; classId?: string; sectionId?: string } | null = null;
+let monthPosition: { key: string; pos: import("./api").SchoolPosition } | null = null;
+const monthAskKey = () =>
+  monthAsk &&
+  [monthAsk.month, monthAsk.classId, monthAsk.sectionId, activeDivisionId()].join("|");
+
+async function loadMonthPosition(): Promise<void> {
+  const ask = monthAsk;
+  const key = monthAskKey();
+  if (!ask || !key) return;
+  try {
+    const pos = await apiSchoolPosition({
+      ...ask,
+      divisionId: activeDivisionId() ?? undefined,
+    });
+    // An older server ignores the month and answers for the live one.
+    if (key !== monthAskKey() || pos.monthKey !== ask.month) return;
+    monthPosition = { key, pos };
+    if (state) state = { ...state };
+    emit();
+  } catch {
+    /* the browser's own arithmetic stands in */
+  }
+}
+
+/** Ask for the month on screen; asked again whenever the money changes. */
+export function showMonthPosition(
+  month: string,
+  within?: { classId?: string; sectionId?: string },
+): void {
+  monthAsk = { month: month.slice(0, 7), ...within };
+  void loadMonthPosition();
+}
+
 /** Per student, keyed by id — what the collection lists read. */
 let studentPositions = new Map<string, import("./api").StudentPosition>();
 
@@ -82,6 +122,7 @@ export async function refreshSchoolPosition(within?: {
   sectionId?: string;
 }): Promise<void> {
   const divisionId = activeDivisionId();
+  void loadMonthPosition();
   try {
     const [school, all] = await Promise.all([
       apiSchoolPosition({ ...within, divisionId: divisionId ?? undefined }),
@@ -842,10 +883,19 @@ export function dashboardSummary(
 
   // The engine's answer, whenever we have one and the caller is asking about
   // the month the school is actually collecting. Everything below is the old
-  // browser-side arithmetic, kept only for a month the user has scrolled back
-  // to and for the moment before the first fetch lands.
-  const pos = positionDivision === activeDivisionId() ? positionCache : null;
-  if (pos && (!filterMonth || filterMonth === pos.liveMonth.monthKey)) {
+  // browser-side arithmetic, kept only for an academic year that is not the
+  // current one and for the moment before the first fetch lands.
+  const live = positionDivision === activeDivisionId() ? positionCache : null;
+  const asked =
+    filterMonth &&
+    (academicYear ?? s.academicYear) === s.academicYear &&
+    monthAsk?.month === filterMonth.slice(0, 7) &&
+    monthPosition?.key === monthAskKey()
+      ? monthPosition.pos
+      : null;
+  const pos =
+    live && (!filterMonth || filterMonth === live.liveMonth.monthKey) ? live : asked;
+  if (pos) {
     return {
       totalOutstanding: pos.outstanding,
       outstandingThisMonth: pos.outstandingThisMonth,
@@ -873,8 +923,11 @@ export function dashboardSummary(
   const students = shownActiveStudents(year);
   const today = new Date().toISOString().slice(0, 10);
 
+  // Only the students counted beside it: somebody who has left is in none of
+  // the counts, and their charge made the money disagree with the list.
+  const shown = new Set(students.map((st) => st.id));
   const monthCharges = s.charges.filter(
-    (c) => c.academicYear === year && c.monthKey === month,
+    (c) => c.academicYear === year && c.monthKey === month && shown.has(c.studentId),
   );
   const monthPayments = s.payments.filter(
     (p) =>

@@ -26,13 +26,21 @@ import {
   feeChangeSchema,
 } from "@ekulmis/shared";
 import { FeesService } from "./fees.service";
-import { BalanceEngineService } from "./balance-engine.service";
+import { BalanceEngineService, parseMonthKey } from "./balance-engine.service";
 import { FeeAdjustmentsService } from "./fee-adjustments.service";
 import { Roles } from "../auth/roles.decorator";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/auth.types";
 import { RequirePermission } from "../auth/require-permission.decorator";
 import { ScopeService } from "../scope/scope.service";
+
+/** The month a screen asked about; nothing asked means the live month. */
+function atMonth(key?: string) {
+  if (!key) return undefined;
+  const at = parseMonthKey(key);
+  if (!at) throw new BadRequestException("month must look like 2026-12");
+  return at;
+}
 
 @Roles(UserRole.ADMINISTRATOR, UserRole.FINANCE_OFFICER)
 @Controller("fees")
@@ -155,13 +163,14 @@ export class FeesController {
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
     @Query("divisionId") divisionId?: string,
+    @Query("month") month?: string,
   ) {
     // A filter chosen on screen narrows the question; it can never widen it
     // past what this person is allowed to see. So the class asked for is
     // honoured only if it is one of theirs, and a class outside their scope
     // returns their own scope rather than the school.
     const scoped = await this.narrowToScope(me, classId, sectionId, divisionId);
-    return this.balances.schoolPosition(me.schoolId, scoped);
+    return this.balances.schoolPosition(me.schoolId, scoped, atMonth(month));
   }
 
   /** The filter this person may actually have, given what they cover. */
@@ -190,9 +199,10 @@ export class FeesController {
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
     @Query("divisionId") divisionId?: string,
+    @Query("month") month?: string,
   ) {
     const within = await this.narrowToScope(me, classId, sectionId, divisionId);
-    return this.balances.analytics(me.schoolId, within);
+    return this.balances.analytics(me.schoolId, within, atMonth(month));
   }
 
   /** Every active student's position in one call, for the collection lists. */
@@ -211,10 +221,11 @@ export class FeesController {
     @Query("classId") classId?: string,
     @Query("sectionId") sectionId?: string,
     @Query("divisionId") divisionId?: string,
+    @Query("month") month?: string,
   ) {
     // Same narrowing the cards get, so a filtered card opens a filtered list.
     const within = await this.narrowToScope(me, classId, sectionId, divisionId);
-    const all = await this.balances.allPositions(me.schoolId, within);
+    const all = await this.balances.allPositions(me.schoolId, within, atMonth(month));
     const classIds = await this.scope.visibleClassIds(
       me.schoolId,
       me.userId,

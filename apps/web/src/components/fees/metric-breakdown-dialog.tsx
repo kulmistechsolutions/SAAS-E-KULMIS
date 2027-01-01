@@ -121,9 +121,10 @@ export function FeeMetricBreakdownDialog({
     if (classId) q.set("classId", classId);
     if (sectionId) q.set("sectionId", sectionId);
     if (division) q.set("divisionId", division);
+    if (month) q.set("month", month.slice(0, 7));
     const s = q.toString();
     return `/fees/positions${s ? `?${s}` : ""}`;
-  }, [metric, classId, sectionId, division]);
+  }, [metric, month, classId, sectionId, division]);
 
   const { data: positions, failed } = useCachedResource<StudentPosition[]>(
     positionsUrl,
