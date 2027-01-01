@@ -1,6 +1,8 @@
 /** Platform (Super Admin) access-token payload. Carries NO schoolId — the
  * platform layer operates above all tenants. */
-export type PlatformAdminRole = "SUPER_ADMIN" | "OPERATOR";
+export type PlatformAdminRole = "SUPER_ADMIN" | "OPERATOR" | "AGENT";
+
+export const PLATFORM_ROLES: readonly PlatformAdminRole[] = ["SUPER_ADMIN", "OPERATOR", "AGENT"];
 
 export interface PlatformJwtPayload {
   sub: string; // platformAdminId
@@ -15,4 +17,6 @@ export interface PlatformAdminCtx {
   username: string;
   role: PlatformAdminRole;
   name?: string;
+  /** An agent's own, read fresh on every request. */
+  permissions?: string[];
 }

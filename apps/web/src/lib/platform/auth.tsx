@@ -95,6 +95,7 @@ export function PlatformAuthProvider({ children }: { children: ReactNode }) {
         username: res.admin.username,
         name: res.admin.name,
         role: res.admin.role,
+        permissions: res.admin.permissions,
       });
       setIsPreviewSession(false);
       if (typeof window !== "undefined") {

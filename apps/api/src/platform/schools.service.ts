@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import type { CreateSchoolInput, UpdateSchoolInput } from "@ekulmis/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashPassword } from "../auth/password.util";
+import { AgentCommissionsService } from "./agent-commissions.service";
 
 function addDays(from: Date, days: number): Date {
   const d = new Date(from);
@@ -21,7 +22,10 @@ function addDays(from: Date, days: number): Date {
  */
 @Injectable()
 export class SchoolsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly commissions: AgentCommissionsService,
+  ) {}
 
   /** Every school with headline counts. */
   findAll() {
@@ -57,7 +61,7 @@ export class SchoolsService {
   }
 
   /** Provision a new school (tenant) together with its first Administrator. */
-  async create(dto: CreateSchoolInput) {
+  async create(dto: CreateSchoolInput, agentId?: string) {
     const passwordHash = await hashPassword(dto.adminPassword);
     // Default to a 7-day trial so a new school can start immediately; an
     // explicit 0 means "no trial — blocked until a plan is assigned".
@@ -70,6 +74,7 @@ export class SchoolsService {
             name: dto.name,
             subdomain: dto.subdomain.toLowerCase(),
             trialEndsAt,
+            ...(agentId && { agentId, agentSince: new Date() }),
           },
         });
         // The account provisioned for a new school is that school's OWNER, not
@@ -126,6 +131,8 @@ export class SchoolsService {
   /** Permanently delete a school and all of its tenant data. */
   async remove(id: string) {
     await this.findOne(id);
+    // Its payments go with it, so count what they earned an agent first.
+    await this.commissions.sync();
     await this.prisma.$transaction(async (tx) => {
       // Remove data first that either blocks cascade (students hold RESTRICT
       // FKs to class/section) or isn't linked to the school by an FK.

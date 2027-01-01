@@ -1,7 +1,7 @@
 "use client";
 
 
-import { useT } from "@/lib/i18n/provider";
+import { useT, type TranslationKey } from "@/lib/i18n/provider";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -27,9 +27,12 @@ import {
   ShieldCheck,
   Menu,
   X,
+  UsersRound,
+  HandCoins,
 } from "lucide-react";
 import { usePlatformAuth } from "@/lib/platform/auth";
 import { countUnread, fetchPlatformEvents, getLastSeenAt } from "@/lib/platform/notifications";
+import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,15 +43,18 @@ import { cn } from "@/lib/utils";
  * headings, not menus — nothing collapses, because a sidebar that hides where
  * you are is worse than a long one.
  */
-const NAV: {
+type Nav = {
   section: string | null;
   items: {
     href: string;
-    label: string;
+    label?: string;
+    labelKey?: TranslationKey;
     icon: typeof LayoutDashboard;
     exact?: boolean;
   }[];
-}[] = [
+}[];
+
+const NAV: Nav = [
   {
     section: null,
     items: [
@@ -60,6 +66,7 @@ const NAV: {
       { href: "/platform/system-health", label: "System Health", icon: Server },
       { href: "/platform/data-health", label: "Data Health", icon: HeartPulse },
       { href: "/platform/subscriptions", label: "Subscriptions", icon: Layers },
+      { href: "/platform/agents", labelKey: "platformAgents.title", icon: UsersRound },
     ],
   },
   {
@@ -82,6 +89,15 @@ const NAV: {
   },
 ];
 
+/** An agent has one page; the API refuses them all the others. */
+const AGENT_HOME = "/platform/agent";
+const AGENT_NAV: Nav = [
+  {
+    section: null,
+    items: [{ href: AGENT_HOME, labelKey: "platformAgents.myPage", icon: HandCoins, exact: true }],
+  },
+];
+
 const UNREAD_POLL_MS = 60_000;
 
 /**
@@ -94,11 +110,13 @@ const UNREAD_POLL_MS = 60_000;
 function PlatformNav({
   pathname,
   unread,
+  isAgent,
   onNavigate,
   onLogout,
 }: {
   pathname: string;
   unread: number;
+  isAgent: boolean;
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
@@ -115,13 +133,13 @@ function PlatformNav({
               {t("platformPlatformShell.ekulmis")}
             </p>
             <p className="text-[11px] text-violet-300">
-              {t("platformPlatformShell.platformSuperAdmin")}
+              {t(isAgent ? "platformAgents.agentConsole" : "platformPlatformShell.platformSuperAdmin")}
             </p>
           </div>
         </div>
       </div>
       <nav className="scrollbar-slim flex-1 space-y-1 overflow-y-auto p-3">
-        {NAV.map((group) => (
+        {(isAgent ? AGENT_NAV : NAV).map((group) => (
           <div key={group.section ?? "top"} className={group.section ? "pt-4" : ""}>
             {group.section && (
               <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
@@ -146,7 +164,7 @@ function PlatformNav({
                     )}
                   >
                     <item.icon className="h-4 w-4" />
-                    {item.label}
+                    {item.labelKey ? t(item.labelKey) : item.label}
                     {item.href === "/platform/notifications" && unread > 0 && (
                       <span className="ms-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold text-white">
                         {unread > 99 ? "99+" : unread}
@@ -186,6 +204,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { admin, logout, isPreview } = usePlatformAuth();
+  const isAgent = admin?.role === "AGENT";
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -199,11 +218,12 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
+    if (isAgent) return;
     void refreshUnread();
     const id = setInterval(() => void refreshUnread(), UNREAD_POLL_MS);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isAgent]);
 
   useEffect(() => {
     if (pathname === "/platform/notifications") setUnread(0);
@@ -225,6 +245,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
         <PlatformNav
           pathname={pathname}
           unread={unread}
+          isAgent={isAgent}
           onLogout={handleLogout}
         />
       </aside>
@@ -243,6 +264,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
             <PlatformNav
               pathname={pathname}
               unread={unread}
+              isAgent={isAgent}
               onNavigate={() => setMenuOpen(false)}
               onLogout={handleLogout}
             />
@@ -261,12 +283,19 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
             >
               {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <p className="text-sm font-bold text-white">{t("platformPlatformShell.platformSuperAdmin")}</p>
+            <p className="text-sm font-bold text-white">
+              {t(isAgent ? "platformAgents.agentConsole" : "platformPlatformShell.platformSuperAdmin")}
+            </p>
           </div>
-          <div className="ms-auto text-end text-sm">
+          {isAgent && <LanguageSwitcher className="ms-auto me-4" />}
+          <div className={cn("text-end text-sm", !isAgent && "ms-auto")}>
             <p className="font-medium text-white">{admin?.name ?? admin?.username}</p>
             <p className="text-xs text-slate-400">
-              {isPreview ? "Preview mode" : "Platform administrator"}
+              {isPreview
+                ? "Preview mode"
+                : isAgent
+                  ? t("platformAgents.agentRole")
+                  : "Platform administrator"}
             </p>
           </div>
         </header>
@@ -279,11 +308,17 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
 export function PlatformGuard({ children }: { children: React.ReactNode }) {
   const t = useT();
   const router = useRouter();
+  const pathname = usePathname();
   const { admin, loading, isPreview } = usePlatformAuth();
+  // Keep each of them on their own side of the console. This only decides
+  // what is drawn; what they may read is decided by the API.
+  const isAgent = admin?.role === "AGENT";
+  const astray = !!admin && isAgent !== (pathname === AGENT_HOME);
 
   useEffect(() => {
     if (!loading && !admin) router.replace("/platform/login");
-  }, [admin, loading, router]);
+    else if (astray) router.replace(isAgent ? AGENT_HOME : "/platform");
+  }, [admin, loading, router, astray, isAgent]);
 
   if (loading) {
     return (
@@ -293,7 +328,7 @@ export function PlatformGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!admin) return null;
+  if (!admin || astray) return null;
 
   return (
     <>

@@ -1,10 +1,13 @@
 export type SchoolStatus = "ACTIVE" | "SUSPENDED";
 
+export type PlatformRole = "SUPER_ADMIN" | "OPERATOR" | "AGENT";
+
 export interface PlatformAdmin {
   adminId: string;
   username: string;
   name?: string;
-  role?: "SUPER_ADMIN" | "OPERATOR";
+  role?: PlatformRole;
+  permissions?: string[];
 }
 
 export interface PlatformDashboard {
@@ -57,6 +60,7 @@ export interface PlatformLoginResponse {
     id: string;
     username: string;
     name?: string;
-    role?: "SUPER_ADMIN" | "OPERATOR";
+    role?: PlatformRole;
+    permissions?: string[];
   };
 }

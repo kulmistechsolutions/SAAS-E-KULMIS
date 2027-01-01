@@ -33,8 +33,7 @@ export default function PlatformLoginPage() {
   async function onSubmit(values: LoginInput) {
     try {
       await login(values.identifier, values.password);
-      toast("Welcome, Super Admin", "success");
-      router.push("/platform");
+      toast(t("platformLogin.welcome"), "success");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Login failed", "error");
     }

@@ -43,9 +43,39 @@ export function getPlatformRefreshToken(): string | null {
   return window.localStorage.getItem(REFRESH_KEY);
 }
 
-async function platformFetch<T>(
+let renewing: Promise<boolean> | null = null;
+
+/**
+ * Trade the refresh token for a new access token, which lasts only minutes.
+ * One at a time: each refresh token works once, so two calls that find the
+ * access token expired together have to share the same answer.
+ */
+function renewPlatformSession(): Promise<boolean> {
+  renewing ??= (async () => {
+    const refreshToken = getPlatformRefreshToken();
+    if (!refreshToken) return false;
+    try {
+      const res = await fetch(`${API_URL}/api/platform/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return false;
+      const next = (await res.json()) as PlatformLoginResponse;
+      setPlatformTokens(next.accessToken, next.refreshToken);
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+export async function platformFetch<T>(
   path: string,
-  opts: { method?: string; body?: unknown; auth?: boolean } = {},
+  opts: { method?: string; body?: unknown; auth?: boolean; renewed?: boolean } = {},
 ): Promise<T> {
   const token = getPlatformAccessToken();
   const headers: Record<string, string> = {
@@ -58,6 +88,15 @@ async function platformFetch<T>(
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
+
+  if (
+    res.status === 401 &&
+    opts.auth !== false &&
+    !opts.renewed &&
+    (await renewPlatformSession())
+  ) {
+    return platformFetch<T>(path, { ...opts, renewed: true });
+  }
 
   if (!res.ok) {
     let message = res.statusText;
@@ -140,13 +179,15 @@ export async function platformMe(): Promise<PlatformAdmin> {
     adminId: string;
     username: string;
     name?: string;
-    role?: "SUPER_ADMIN" | "OPERATOR";
+    role?: PlatformAdmin["role"];
+    permissions?: string[];
   }>("/platform/auth/me");
   return {
     adminId: me.adminId,
     username: me.username,
     name: me.name,
-    role: me.role === "OPERATOR" ? "OPERATOR" : "SUPER_ADMIN",
+    role: me.role,
+    permissions: me.permissions,
   };
 }
 

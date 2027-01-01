@@ -9,14 +9,16 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onSubmit: (values: CreateSchoolInput) => Promise<void>;
+  maxTrialDays?: number;
 }
 
-export function SchoolFormDialog({ open, onClose, onSubmit }: Props) {
+export function SchoolFormDialog({ open, onClose, onSubmit, maxTrialDays = 365 }: Props) {
   const t = useT();
   const {
     register,
@@ -42,7 +44,7 @@ export function SchoolFormDialog({ open, onClose, onSubmit }: Props) {
             {t("platformSchoolFormDialog.cancel")}
           </Button>
           <Button type="submit" form="platform-school-form" disabled={isSubmitting}>
-            {isSubmitting ? "Creating…" : "Create School"}
+            {t(isSubmitting ? "platformAgents.saving" : "platformAgents.registerSchool")}
           </Button>
         </>
       }
@@ -67,21 +69,25 @@ export function SchoolFormDialog({ open, onClose, onSubmit }: Props) {
           </div>
           <div>
             <Label>{t("platformSchoolFormDialog.adminPassword")}</Label>
-            <Input type="password" {...register("adminPassword")} />
+            <PasswordInput autoComplete="new-password" {...register("adminPassword")} />
             {errors.adminPassword && <p className="mt-1 text-xs text-destructive">{errors.adminPassword.message}</p>}
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label>{t("platformSchoolFormDialog.adminNameOptional")}</Label>
-            <Input {...register("adminName")} placeholder={t("platformSchoolFormDialog.schoolAdministrator")} />
+            <Input {...register("adminName", {
+                // Left empty is no name, not an empty one — which was refused
+                // without a word and left the button doing nothing.
+                setValueAs: (v?: string) => v?.trim() || undefined,
+              })} placeholder={t("platformSchoolFormDialog.schoolAdministrator")} />
           </div>
           <div>
             <Label>{t("platformSchoolFormDialog.freeTrialDays")}</Label>
             <Input
               type="number"
               min={0}
-              max={365}
+              max={maxTrialDays}
               defaultValue={7}
               {...register("trialDays", { valueAsNumber: true })}
             />

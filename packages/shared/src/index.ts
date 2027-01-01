@@ -26,6 +26,7 @@ export * from "./schemas/employee";
 export * from "./schemas/attendance";
 export * from "./schemas/finance";
 export * from "./schemas/platform";
+export * from "./schemas/platform-agents";
 export * from "./schemas/examination";
 export * from "./schemas/promotion";
 export * from "./schemas/quiz";

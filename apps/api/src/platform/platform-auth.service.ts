@@ -55,6 +55,10 @@ export class PlatformAuthService {
       throw new UnauthorizedException("Invalid credentials");
     }
     this.attempts.succeeded(account, ctx.ip);
+    if (!admin.isActive) {
+      await this.recordLogin("LOGIN_FAILED", admin.id, username, ctx, "account closed");
+      throw new UnauthorizedException("This account has been closed.");
+    }
     await this.recordLogin("LOGIN", admin.id, admin.username, ctx);
     return this.issueTokens(admin);
   }
@@ -92,7 +96,12 @@ export class PlatformAuthService {
       where: { tokenHash },
       include: { admin: true },
     });
-    if (!existing || existing.revokedAt || existing.expiresAt < new Date()) {
+    if (
+      !existing ||
+      existing.revokedAt ||
+      existing.expiresAt < new Date() ||
+      !existing.admin.isActive
+    ) {
       throw new UnauthorizedException("Invalid refresh token");
     }
     await this.prisma.platformRefreshToken.update({
@@ -113,25 +122,20 @@ export class PlatformAuthService {
   async getAdminProfile(adminId: string) {
     const admin = await this.prisma.platformAdmin.findUnique({
       where: { id: adminId },
-      select: { id: true, username: true, name: true, role: true },
+      select: { id: true, username: true, name: true, role: true, permissions: true },
     });
     if (!admin) return null;
     return {
       adminId: admin.id,
       username: admin.username,
       name: admin.name,
-      role:
-        admin.role === "OPERATOR"
-          ? ("OPERATOR" as const)
-          : ("SUPER_ADMIN" as const),
+      role: admin.role,
+      permissions: admin.permissions,
     };
   }
 
   private async issueTokens(admin: PlatformAdmin) {
-    const role =
-      admin.role === "OPERATOR"
-        ? ("OPERATOR" as const)
-        : ("SUPER_ADMIN" as const);
+    const role = admin.role;
     const payload: PlatformJwtPayload = {
       sub: admin.id,
       platform: true,
@@ -160,6 +164,7 @@ export class PlatformAuthService {
         username: admin.username,
         name: admin.name,
         role,
+        permissions: admin.permissions,
       },
     };
   }

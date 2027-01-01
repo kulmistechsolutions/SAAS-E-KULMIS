@@ -10,6 +10,11 @@ import { PlatformDashboardController } from "./platform-dashboard.controller";
 import { PlatformService } from "./platform.service";
 import { DataHealthService } from "./data-health.service";
 import { SystemHealthService } from "./system-health.service";
+import { AgentsController } from "./agents.controller";
+import { AgentPortalController } from "./agent-portal.controller";
+import { AgentsService } from "./agents.service";
+import { AgentCommissionsService } from "./agent-commissions.service";
+import { SubscriptionsModule } from "../subscriptions/subscriptions.module";
 import { PlatformGuard } from "./platform.guard";
 import { LoginAttemptsService } from "../auth/login-attempts.service";
 import { PlatformRolesGuard } from "./platform-roles.guard";
@@ -22,6 +27,7 @@ import {
 /** Platform (Super Admin) layer — manages all tenants, separate from schools. */
 @Module({
   imports: [
+    SubscriptionsModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -35,6 +41,8 @@ import {
   controllers: [
     PlatformAuthController,
     SchoolsController,
+    AgentsController,
+    AgentPortalController,
     PlatformDashboardController,
     PlatformPromptsAdminController,
     PlatformPromptsSchoolController,
@@ -44,6 +52,8 @@ import {
     LoginAttemptsService,
     SchoolsService,
     SchoolSignInService,
+    AgentsService,
+    AgentCommissionsService,
     PlatformService,
     PlatformGuard,
     PlatformRolesGuard,

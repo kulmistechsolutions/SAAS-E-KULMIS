@@ -13,6 +13,7 @@ import type { Request } from "express";
 import { loginSchema } from "@ekulmis/shared";
 import { PlatformAuthService } from "./platform-auth.service";
 import { PlatformGuard } from "./platform.guard";
+import { AgentRoute } from "./agent-route.decorator";
 import { CurrentPlatformAdmin } from "./current-platform-admin.decorator";
 import type { PlatformAdminCtx } from "./platform.types";
 import { Public } from "../auth/public.decorator";
@@ -51,6 +52,7 @@ export class PlatformAuthController {
   }
 
   @UseGuards(PlatformGuard)
+  @AgentRoute()
   @Get("me")
   async me(@CurrentPlatformAdmin() admin: PlatformAdminCtx) {
     const row = await this.auth.getAdminProfile(admin.adminId);

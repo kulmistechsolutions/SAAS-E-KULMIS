@@ -138,6 +138,12 @@ model School {
   /// subscription is assigned. Null = no trial was granted.
   trialEndsAt DateTime?
 
+  /// The platform user who brought this school; what it pays from agentSince
+  /// on earns them their commission.
+  agentId    String?
+  agentSince DateTime?
+  agent      PlatformAdmin? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
   /// Hormuud sender ID shown to recipients (defaults to school name when empty).
   smsSenderName String?
   smsEnabled    Boolean @default(true)
@@ -215,6 +221,7 @@ model School {
   divisions          SchoolDivision[]
   districts          District[]
 
+  @@index([agentId])
   @@map("schools")
 }
 
@@ -400,13 +407,13 @@ model Class {
   divisionId           String?
   /// The attendance shifts this class is registered in (see ClassAttendanceShift).
   attendanceShifts     ClassAttendanceShift[]
+  attendanceAssignments AttendanceAssignment[]
 
   @@unique([schoolId, academicYearId, name])
   @@index([schoolId])
   @@index([academicYearId])
   @@index([divisionId])
   @@map("classes")
-  attendanceAssignments AttendanceAssignment[]
 }
 
 /// An independent classroom within a Class (§10). Never shares students/marks.
@@ -431,12 +438,12 @@ model Section {
   /// Overrides the class shift, so 8A can be a morning group and 8B afternoon.
   shift            SchoolShift?        @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   shiftId          String?
+  attendanceAssignments AttendanceAssignment[]
 
   @@unique([schoolId, classId, name])
   @@index([schoolId])
   @@index([classId])
   @@map("sections")
-  attendanceAssignments AttendanceAssignment[]
 }
 
 /// School-level subject catalog. Linked to Class+Section via TeacherAssignment.
@@ -512,12 +519,12 @@ model User {
   parent        Parent?
   teacher       Teacher?
   chosenPassword ChosenPassword?
+  attendanceAssignments AttendanceAssignment[]
+  specialGroups         SpecialGroupStaff[]
 
   @@unique([schoolId, username])
   @@index([schoolId])
   @@map("users")
-  attendanceAssignments AttendanceAssignment[]
-  specialGroups         SpecialGroupStaff[]
 }
 
 /// Hashed refresh tokens for JWT session rotation. System-level (no RLS):
@@ -723,6 +730,8 @@ model Student {
   cardIssues   CardIssue[]
   specialGroups     SpecialGroupMember[]
   specialAttendance SpecialAttendance[]
+  feeAdjustments    FeeAdjustment[]
+  feeChangeLogs     FeeChangeLog[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -732,8 +741,6 @@ model Student {
   @@index([villageId])
   @@index([districtId])
   @@map("students")
-  feeAdjustments  FeeAdjustment[]
-  feeChangeLogs   FeeChangeLog[]
 }
 
 /// An ADDITIONAL class a student sits in, on top of their home class
@@ -1013,11 +1020,11 @@ model AttendanceShift {
   teachers           TeacherShift[]
   teacherAssignments TeacherAssignment[]
   teacherAttendance  TeacherAttendance[]
+  attendanceAssignments AttendanceAssignment[]
 
   @@unique([schoolId, name])
   @@index([schoolId])
   @@map("attendance_shifts")
-  attendanceAssignments AttendanceAssignment[]
 }
 
 /// Which shift(s) a teacher works — join table between Teacher and
@@ -2440,6 +2447,8 @@ enum StudentStatus {
 enum PlatformAdminRole {
   SUPER_ADMIN
   OPERATOR
+  /// Registers schools and earns a commission. Sees only what it is allowed.
+  AGENT
 }
 
 model PlatformAdmin {
@@ -2450,12 +2459,80 @@ model PlatformAdmin {
   /// SUPER_ADMIN: full platform control including subscription mutations.
   /// OPERATOR: read-only for billing/subscriptions (and other gated modules).
   role         PlatformAdminRole @default(SUPER_ADMIN)
+  phone        String?
+  isActive     Boolean           @default(true)
+  /// Read only for AGENT; see AGENT_PERMISSIONS.
+  permissions  String[]          @default([])
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
   refreshTokens PlatformRefreshToken[]
+  schools       School[]
+  rates         AgentRate[]
+  commissions   AgentCommission[]
+  payouts       AgentPayout[]
 
   @@map("platform_admins")
+}
+
+/// What was agreed with an agent for each paid month of a plan.
+model AgentRate {
+  id        String   @id @default(cuid())
+  agentId   String
+  planId    String
+  amountUsd Decimal  @db.Decimal(12, 2)
+  updatedAt DateTime @updatedAt
+
+  agent PlatformAdmin    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  plan  SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, planId])
+  @@map("agent_rates")
+}
+
+/// One row for each payment that earned something. The balance is the sum of
+/// the rows with no payout, so paying them brings it to zero by itself.
+model AgentCommission {
+  id         String   @id @default(cuid())
+  agentId    String
+  /// Kept as text, not linked: deleting a school must not undo what was earned.
+  schoolId   String
+  schoolName String
+  planName   String
+  /// Null for money the Super Admin recorded by hand.
+  orderId    String?  @unique
+  months     Int
+  paidUsd    Decimal  @db.Decimal(12, 2)
+  rateUsd    Decimal  @db.Decimal(12, 2)
+  amountUsd  Decimal  @db.Decimal(12, 2)
+  paidAt     DateTime
+  note       String?
+  payoutId   String?
+  createdAt  DateTime @default(now())
+
+  agent  PlatformAdmin @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  payout AgentPayout?  @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([agentId, payoutId])
+  @@map("agent_commissions")
+}
+
+model AgentPayout {
+  id             String   @id @default(cuid())
+  agentId        String
+  amountUsd      Decimal  @db.Decimal(12, 2)
+  payments       Int
+  method         String?
+  note           String?
+  paidByAdminId  String
+  paidByUsername String?
+  createdAt      DateTime @default(now())
+
+  agent       PlatformAdmin     @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  commissions AgentCommission[]
+
+  @@index([agentId, createdAt])
+  @@map("agent_payouts")
 }
 
 /// Rotating refresh tokens for platform Super Admin sessions.
@@ -3063,6 +3140,7 @@ model SubscriptionPlan {
   subscriptions SchoolSubscription[]
   paymentOrders SubscriptionPaymentOrder[]
   extensionOrders SubscriptionExtensionOrder[]
+  agentRates      AgentRate[]
 
   @@map("subscription_plans")
 }
